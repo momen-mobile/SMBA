@@ -77,7 +77,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       title: t.navGroups.execution,
       items: [
         { href: "/projects", labelKey: "projects", icon: HardHat, requiredPerm: "projects:view" },
-        { href: "/daily-reports", labelKey: "dailyReports", icon: ClipboardList, badge: "P4" },
+        { href: "/daily-reports", labelKey: "dailyReports", icon: ClipboardList },
       ],
     },
     {

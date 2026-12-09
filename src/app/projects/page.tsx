@@ -113,9 +113,10 @@ export default function ProjectsPage() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {projects.map((p) => (
-            <div
+            <Link
               key={p.id}
-              className="rounded-2xl border border-border bg-card p-5 space-y-4 shadow-xs"
+              href={`/projects/${p.id}`}
+              className="block rounded-2xl border border-border bg-card p-5 space-y-4 shadow-xs hover:border-primary/50 transition-colors"
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
@@ -195,7 +196,7 @@ export default function ProjectsPage() {
                   </span>
                 </div>
               )}
-            </div>
+            </Link>
           ))}
         </div>
       )}

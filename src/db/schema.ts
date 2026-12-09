@@ -333,3 +333,101 @@ export const paymentSchedule = pgTable(
   },
   (t) => [index("idx_ps_contract").on(t.contractId)]
 );
+
+export const wbsTasks = pgTable(
+  "wbs_tasks",
+  {
+    id: serial("id").primaryKey(),
+    projectId: integer("project_id").notNull(),
+    code: varchar("code", { length: 32 }).notNull(),
+    titleAr: varchar("title_ar", { length: 255 }).notNull(),
+    titleEn: varchar("title_en", { length: 255 }).notNull(),
+    startDate: varchar("start_date", { length: 32 }).notNull(),
+    endDate: varchar("end_date", { length: 32 }).notNull(),
+    plannedPct: integer("planned_pct").default(0).notNull(),
+    actualPct: integer("actual_pct").default(0).notNull(),
+    isMilestone: boolean("is_milestone").default(false).notNull(),
+    status: varchar("status", { length: 32 }).default("in_progress").notNull(),
+    sortOrder: integer("sort_order").default(0).notNull(),
+  },
+  (t) => [index("idx_wbs_project").on(t.projectId)]
+);
+
+export const progressEntries = pgTable(
+  "progress_entries",
+  {
+    id: serial("id").primaryKey(),
+    projectId: integer("project_id").notNull(),
+    periodLabel: varchar("period_label", { length: 64 }).notNull(),
+    plannedPct: integer("planned_pct").default(0).notNull(),
+    actualPct: integer("actual_pct").default(0).notNull(),
+    sortOrder: integer("sort_order").default(0).notNull(),
+  },
+  (t) => [index("idx_prog_project").on(t.projectId)]
+);
+
+export const dailyReports = pgTable(
+  "daily_reports",
+  {
+    id: serial("id").primaryKey(),
+    projectId: integer("project_id").notNull(),
+    reportNo: varchar("report_no", { length: 64 }).notNull(),
+    reportDate: varchar("report_date", { length: 32 }).notNull(),
+    weather: varchar("weather", { length: 64 }).default("صحو / Clear").notNull(),
+    laborCount: integer("labor_count").default(0).notNull(),
+    equipmentCount: integer("equipment_count").default(0).notNull(),
+    workSummaryAr: text("work_summary_ar").notNull(),
+    workSummaryEn: text("work_summary_en"),
+    notes: text("notes"),
+    signatureDataUrl: text("signature_data_url"),
+    createdByUserId: integer("created_by_user_id"),
+    createdByEmail: varchar("created_by_email", { length: 255 }),
+    status: varchar("status", { length: 32 }).default("submitted").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [index("idx_dr_project").on(t.projectId)]
+);
+
+export const risksIssues = pgTable(
+  "risks_issues",
+  {
+    id: serial("id").primaryKey(),
+    projectId: integer("project_id").notNull(),
+    titleAr: varchar("title_ar", { length: 255 }).notNull(),
+    titleEn: varchar("title_en", { length: 255 }).notNull(),
+    severity: varchar("severity", { length: 32 }).default("medium").notNull(),
+    mitigationAr: text("mitigation_ar"),
+    status: varchar("status", { length: 32 }).default("open").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [index("idx_risk_project").on(t.projectId)]
+);
+
+export const handovers = pgTable(
+  "handovers",
+  {
+    id: serial("id").primaryKey(),
+    projectId: integer("project_id").notNull(),
+    handoverType: varchar("handover_type", { length: 32 }).default("initial").notNull(),
+    handoverDate: varchar("handover_date", { length: 32 }).notNull(),
+    status: varchar("status", { length: 32 }).default("in_review").notNull(),
+    notes: text("notes"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [index("idx_handover_project").on(t.projectId)]
+);
+
+export const punchItems = pgTable(
+  "punch_items",
+  {
+    id: serial("id").primaryKey(),
+    handoverId: integer("handover_id"),
+    projectId: integer("project_id").notNull(),
+    location: varchar("location", { length: 150 }).notNull(),
+    descriptionAr: text("description_ar").notNull(),
+    severity: varchar("severity", { length: 32 }).default("minor").notNull(),
+    status: varchar("status", { length: 32 }).default("open").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [index("idx_punch_project").on(t.projectId)]
+);
