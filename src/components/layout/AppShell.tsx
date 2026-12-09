@@ -108,7 +108,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const roleDef = user ? ROLES_CATALOG.find((r) => r.code === user.roleCode) : null;
 
   return (
-    <div className="min-h-screen flex bg-background text-foreground">
+    <div className="h-screen overflow-hidden flex bg-background text-foreground print:h-auto print:overflow-visible">
       {sidebarOpen && (
         <div
           className="fixed inset-0 z-40 bg-black/50 lg:hidden"
@@ -118,7 +118,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <aside
         className={cn(
-          "no-print fixed inset-y-0 start-0 z-50 w-72 bg-card border-e border-border flex flex-col transition-transform duration-200 lg:static lg:translate-x-0",
+          "no-print fixed inset-y-0 start-0 z-50 w-72 h-full bg-card border-e border-border flex flex-col shrink-0 transition-transform duration-200 lg:static lg:translate-x-0",
           sidebarOpen
             ? "translate-x-0"
             : locale === "ar"
@@ -259,8 +259,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      <div className="flex-1 flex flex-col min-w-0">
-        <header className="no-print sticky top-0 z-30 h-16 bg-card/90 backdrop-blur border-b border-border px-4 lg:px-6 flex items-center justify-between gap-4">
+      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden print:h-auto print:overflow-visible">
+        <header className="no-print shrink-0 z-30 h-16 bg-card border-b border-border px-4 lg:px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 flex-1 min-w-0">
             <button
               onClick={() => setSidebarOpen(true)}
@@ -330,7 +330,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 p-4 lg:p-6">{children}</main>
+        <main className="flex-1 overflow-y-auto p-4 lg:p-6 print:overflow-visible">{children}</main>
       </div>
     </div>
   );
