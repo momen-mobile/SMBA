@@ -1,0 +1,296 @@
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  LayoutDashboard,
+  Building2,
+  Briefcase,
+  FileSpreadsheet,
+  FileCheck2,
+  ShieldCheck,
+  HardHat,
+  ClipboardList,
+  Receipt,
+  GitPullRequest,
+  ShoppingCart,
+  Users,
+  FolderOpen,
+  CheckSquare,
+  BarChart3,
+  Upload,
+  Lock,
+  Grid,
+  Search,
+  Bell,
+  Moon,
+  Sun,
+  Globe,
+  Menu,
+  X,
+  LogIn,
+} from "lucide-react";
+import { useApp } from "@/components/providers/AppProviders";
+import { formatDualDate } from "@/lib/dates";
+import { cn } from "@/lib/utils";
+
+interface NavItem {
+  href: string;
+  labelKey: keyof Omit<ReturnType<typeof useApp>["t"], "navGroups" | "phase0" | "companyPage">;
+  icon: React.ComponentType<{ className?: string }>;
+  badge?: string;
+}
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const { locale, t, toggleLocale, theme, toggleTheme } = useApp();
+  const pathname = usePathname();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+
+  const dualDate = formatDualDate(new Date(), locale);
+
+  const navGroups: { title: string; items: NavItem[] }[] = [
+    {
+      title: t.navGroups.overview,
+      items: [
+        { href: "/", labelKey: "dashboard", icon: LayoutDashboard },
+        { href: "/company", labelKey: "companyProfile", icon: Building2 },
+        { href: "/coverage", labelKey: "coverageMatrix", icon: Grid },
+      ],
+    },
+    {
+      title: t.navGroups.commercial,
+      items: [
+        { href: "/tenders", labelKey: "tenders", icon: Briefcase, badge: "P3" },
+        { href: "/quotations", labelKey: "quotations", icon: FileSpreadsheet, badge: "P3" },
+        { href: "/contracts", labelKey: "contracts", icon: FileCheck2, badge: "P3" },
+        { href: "/guarantees", labelKey: "guarantees", icon: ShieldCheck, badge: "P3" },
+      ],
+    },
+    {
+      title: t.navGroups.execution,
+      items: [
+        { href: "/projects", labelKey: "projects", icon: HardHat, badge: "P4" },
+        { href: "/daily-reports", labelKey: "dailyReports", icon: ClipboardList, badge: "P4" },
+      ],
+    },
+    {
+      title: t.navGroups.finance,
+      items: [
+        { href: "/ipcs", labelKey: "ipcs", icon: Receipt, badge: "P5" },
+        { href: "/change-orders", labelKey: "changeOrders", icon: GitPullRequest, badge: "P5" },
+        { href: "/procurement", labelKey: "procurement", icon: ShoppingCart, badge: "P7" },
+        { href: "/hr", labelKey: "hr", icon: Users, badge: "P7" },
+      ],
+    },
+    {
+      title: t.navGroups.governance,
+      items: [
+        { href: "/documents", labelKey: "documents", icon: FolderOpen, badge: "P6" },
+        { href: "/approvals", labelKey: "approvals", icon: CheckSquare, badge: "P7" },
+        { href: "/reports", labelKey: "reports", icon: BarChart3, badge: "P8" },
+        { href: "/imports", labelKey: "imports", icon: Upload, badge: "P2" },
+        { href: "/admin", labelKey: "admin", icon: Lock, badge: "P1" },
+      ],
+    },
+  ];
+
+  // Standalone login page doesn't need the full shell
+  if (pathname === "/login") {
+    return <>{children}</>;
+  }
+
+  return (
+    <div className="min-h-screen flex bg-background text-foreground">
+      {/* Mobile overlay */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/50 lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
+      {/* Sidebar */}
+      <aside
+        className={cn(
+          "no-print fixed inset-y-0 start-0 z-50 w-72 bg-card border-e border-border flex flex-col transition-transform duration-200 lg:static lg:translate-x-0",
+          sidebarOpen
+            ? "translate-x-0"
+            : locale === "ar"
+            ? "translate-x-full lg:translate-x-0"
+            : "-translate-x-full lg:translate-x-0"
+        )}
+      >
+        <div className="p-4 border-b border-border flex items-center justify-between gap-3">
+          <Link href="/" className="flex items-center gap-3 min-w-0">
+            <img
+              src="/brand/logo.png"
+              alt="SMBA Logo"
+              className="h-11 w-11 rounded-lg object-contain bg-white p-0.5 border border-border shrink-0"
+            />
+            <div className="min-w-0">
+              <div className="font-bold text-sm truncate text-foreground">
+                {t.companyShort}
+              </div>
+              <div className="text-[11px] text-muted-foreground truncate">
+                {t.appName}
+              </div>
+            </div>
+          </Link>
+          <button
+            onClick={() => setSidebarOpen(false)}
+            className="lg:hidden p-1.5 rounded-md hover:bg-muted"
+            aria-label="Close menu"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <div className="px-3 py-2 bg-secondary/50 border-b border-border">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-accent">
+            <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+            {t.demoBadge}
+          </span>
+        </div>
+
+        <nav className="flex-1 overflow-y-auto p-3 space-y-5">
+          {navGroups.map((group) => (
+            <div key={group.title}>
+              <div className="px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                {group.title}
+              </div>
+              <ul className="space-y-0.5">
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const active = pathname === item.href;
+                  return (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        onClick={() => setSidebarOpen(false)}
+                        className={cn(
+                          "flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-sm transition-colors",
+                          active
+                            ? "bg-primary text-primary-foreground font-semibold shadow-sm"
+                            : "text-foreground/80 hover:bg-muted hover:text-foreground"
+                        )}
+                      >
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <Icon className="h-4 w-4 shrink-0" />
+                          <span className="truncate">{String(t[item.labelKey])}</span>
+                        </span>
+                        {item.badge && (
+                          <span
+                            className={cn(
+                              "text-[10px] px-1.5 py-0.5 rounded font-mono",
+                              active
+                                ? "bg-primary-foreground/20 text-primary-foreground"
+                                : "bg-muted text-muted-foreground"
+                            )}
+                          >
+                            {item.badge}
+                          </span>
+                        )}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </nav>
+
+        <div className="p-3 border-t border-border">
+          <Link
+            href="/login"
+            className="flex items-center justify-center gap-2 w-full py-2 px-3 rounded-lg bg-secondary text-secondary-foreground hover:bg-secondary/80 text-sm font-medium transition-colors"
+          >
+            <LogIn className="h-4 w-4" />
+            <span>{t.login}</span>
+          </Link>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Top Header */}
+        <header className="no-print sticky top-0 z-30 h-16 bg-card/90 backdrop-blur border-b border-border px-4 lg:px-6 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 flex-1 min-w-0">
+            <button
+              onClick={() => setSidebarOpen(true)}
+              className="lg:hidden p-2 rounded-lg hover:bg-muted"
+              aria-label="Open menu"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+
+            <div className="relative max-w-md w-full hidden sm:block">
+              <Search className="h-4 w-4 absolute top-1/2 -translate-y-1/2 start-3 text-muted-foreground" />
+              <input
+                type="search"
+                placeholder={t.searchPlaceholder}
+                className="w-full h-9 ps-9 pe-3 rounded-lg bg-muted/60 border border-border text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {/* Dual Date Badge */}
+            <div className="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-muted/70 border border-border text-xs text-muted-foreground">
+              <span className="font-medium text-foreground">{dualDate.hijri}</span>
+              <span>|</span>
+              <span>{dualDate.gregorian}</span>
+            </div>
+
+            {/* Notifications */}
+            <div className="relative">
+              <button
+                onClick={() => setNotifOpen((v) => !v)}
+                className="p-2 rounded-lg hover:bg-muted border border-transparent hover:border-border transition-colors relative"
+                aria-label={t.notifications}
+              >
+                <Bell className="h-4 w-4" />
+                <span className="absolute top-1.5 end-1.5 h-2 w-2 rounded-full bg-accent" />
+              </button>
+              {notifOpen && (
+                <div className="absolute end-0 mt-2 w-72 rounded-xl bg-card border border-border shadow-lg p-3 z-50">
+                  <div className="font-semibold text-sm pb-2 border-b border-border">
+                    {t.notifications}
+                  </div>
+                  <div className="py-6 text-center text-xs text-muted-foreground">
+                    {t.noNotifications}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Language Toggle */}
+            <button
+              onClick={toggleLocale}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border hover:bg-muted text-xs font-medium transition-colors"
+            >
+              <Globe className="h-3.5 w-3.5" />
+              <span>{t.language}</span>
+            </button>
+
+            {/* Theme Toggle */}
+            <button
+              onClick={toggleTheme}
+              className="p-2 rounded-lg border border-border hover:bg-muted transition-colors"
+              aria-label={theme === "light" ? t.darkMode : t.lightMode}
+            >
+              {theme === "light" ? (
+                <Moon className="h-4 w-4" />
+              ) : (
+                <Sun className="h-4 w-4" />
+              )}
+            </button>
+          </div>
+        </header>
+
+        <main className="flex-1 p-4 lg:p-6">{children}</main>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,70 @@
+import { NextResponse } from "next/server";
+import { eq } from "drizzle-orm";
+import { z } from "zod";
+import { db, company } from "@/db";
+import { ensureCompanySeeded } from "@/db/seed-company";
+
+export const dynamic = "force-dynamic";
+
+const companyUpdateSchema = z.object({
+  nameAr: z.string().min(2).max(255),
+  nameEn: z.string().min(2).max(255),
+  aboutAr: z.string().nullable().optional(),
+  aboutEn: z.string().nullable().optional(),
+  specializationAr: z.string().nullable().optional(),
+  specializationEn: z.string().nullable().optional(),
+  hqAr: z.string().max(255).nullable().optional(),
+  hqEn: z.string().max(255).nullable().optional(),
+  website: z.string().max(255).nullable().optional(),
+  phone: z.string().max(50).nullable().optional(),
+  email: z.string().max(255).nullable().optional(),
+  crNumber: z.string().max(50).nullable().optional(),
+  vatNumber: z.string().max(50).nullable().optional(),
+  foundedYear: z.coerce.number().int().min(1900).max(2100).nullable().optional(),
+  employeesRange: z.string().max(50).nullable().optional(),
+  classification: z.string().max(100).nullable().optional(),
+});
+
+export async function GET() {
+  try {
+    const data = await ensureCompanySeeded();
+    return NextResponse.json({ data });
+  } catch (error) {
+    console.error("GET /api/company error:", error);
+    return NextResponse.json(
+      { error: "Failed to load company profile" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    const body = await request.json();
+    const parsed = companyUpdateSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Validation failed", details: parsed.error.flatten() },
+        { status: 400 }
+      );
+    }
+
+    const existing = await ensureCompanySeeded();
+    const [updated] = await db
+      .update(company)
+      .set({
+        ...parsed.data,
+        updatedAt: new Date(),
+      })
+      .where(eq(company.id, existing.id))
+      .returning();
+
+    return NextResponse.json({ data: updated });
+  } catch (error) {
+    console.error("PATCH /api/company error:", error);
+    return NextResponse.json(
+      { error: "Failed to update company profile" },
+      { status: 500 }
+    );
+  }
+}

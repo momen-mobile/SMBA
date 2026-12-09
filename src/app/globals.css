@@ -1,0 +1,84 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --background: #f5f6fa;
+  --foreground: #0d1036;
+  --card: #ffffff;
+  --card-foreground: #0d1036;
+  --popover: #ffffff;
+  --popover-foreground: #0d1036;
+  --primary: #0d1036;
+  --primary-foreground: #ffffff;
+  --secondary: #e7eaf4;
+  --secondary-foreground: #0d1036;
+  --muted: #eceff7;
+  --muted-foreground: #525b7a;
+  --accent: #b8861e;
+  --accent-foreground: #ffffff;
+  --border: #dce1ef;
+  --input: #dce1ef;
+  --ring: #2c387e;
+  --success: #15803d;
+  --warning: #b45309;
+  --danger: #b91c1c;
+}
+
+.dark {
+  --background: #07091c;
+  --foreground: #eef1fa;
+  --card: #0e1333;
+  --card-foreground: #eef1fa;
+  --popover: #0e1333;
+  --popover-foreground: #eef1fa;
+  --primary: #6c82ea;
+  --primary-foreground: #ffffff;
+  --secondary: #19214d;
+  --secondary-foreground: #e3e8f8;
+  --muted: #141a40;
+  --muted-foreground: #a4aed0;
+  --accent: #d9a73e;
+  --accent-foreground: #07091c;
+  --border: #232c5c;
+  --input: #232c5c;
+  --ring: #6c82ea;
+  --success: #22c55e;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --font-sans: "Tajawal", "Cairo", "Segoe UI", Tahoma, system-ui, sans-serif;
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: "Tajawal", "Cairo", "Segoe UI", Tahoma, system-ui, sans-serif;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+}

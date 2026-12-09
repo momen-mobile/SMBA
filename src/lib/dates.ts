@@ -1,0 +1,45 @@
+export type AppLocale = "ar" | "en";
+
+export function formatHijriDate(date: Date | string, locale: AppLocale = "ar"): string {
+  const d = typeof date === "string" ? new Date(date) : date;
+  if (Number.isNaN(d.getTime())) return "-";
+  try {
+    return new Intl.DateTimeFormat(
+      locale === "ar" ? "ar-SA-u-ca-islamic-umalqura" : "en-SA-u-ca-islamic-umalqura",
+      {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      }
+    ).format(d);
+  } catch {
+    return d.toISOString().slice(0, 10);
+  }
+}
+
+export function formatGregorianDate(date: Date | string, locale: AppLocale = "ar"): string {
+  const d = typeof date === "string" ? new Date(date) : date;
+  if (Number.isNaN(d.getTime())) return "-";
+  return new Intl.DateTimeFormat(locale === "ar" ? "ar-SA" : "en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(d);
+}
+
+export function formatDualDate(date: Date | string, locale: AppLocale = "ar") {
+  return {
+    hijri: formatHijriDate(date, locale),
+    gregorian: formatGregorianDate(date, locale),
+  };
+}
+
+export function formatSAR(amount: number | string | null | undefined, locale: AppLocale = "ar"): string {
+  const num = typeof amount === "string" ? parseFloat(amount) : (amount ?? 0);
+  if (Number.isNaN(num)) return locale === "ar" ? "0 ر.س" : "SAR 0";
+  const formatted = new Intl.NumberFormat(locale === "ar" ? "ar-SA" : "en-SA", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(num);
+  return locale === "ar" ? `${formatted} ر.س` : `SAR ${formatted}`;
+}
