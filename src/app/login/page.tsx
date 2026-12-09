@@ -2,29 +2,63 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { LogIn, ArrowLeft, ArrowRight, Shield } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { LogIn, ArrowLeft, ArrowRight, ShieldCheck, AlertCircle } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
+import { ROLES_CATALOG } from "@/lib/rbac";
+
+const DEMO_ACCOUNTS = [
+  { email: "gm@demo.sa", roleCode: "GeneralManager" },
+  { email: "pmo@demo.sa", roleCode: "ProjectsManagement" },
+  { email: "pm@demo.sa", roleCode: "ProjectManager" },
+  { email: "eng@demo.sa", roleCode: "SiteEngineer" },
+  { email: "proc@demo.sa", roleCode: "Procurement" },
+  { email: "fin@demo.sa", roleCode: "Finance" },
+  { email: "hr@demo.sa", roleCode: "HR" },
+  { email: "client@demo.sa", roleCode: "ClientViewer" },
+] as const;
 
 export default function LoginPage() {
-  const { locale, t, toggleLocale } = useApp();
+  const { locale, t, toggleLocale, refreshUser } = useApp();
+  const router = useRouter();
   const [email, setEmail] = useState("gm@demo.sa");
   const [password, setPassword] = useState("Demo@1234");
-  const [message, setMessage] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const BackArrow = locale === "ar" ? ArrowRight : ArrowLeft;
 
+  async function performLogin(targetEmail: string, targetPassword: string) {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: targetEmail, password: targetPassword }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error || "Login failed");
+        return;
+      }
+      await refreshUser();
+      router.push("/projects");
+    } catch {
+      setError(locale === "ar" ? "تعذر الاتصال بالخادم" : "Network error");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setMessage(
-      locale === "ar"
-        ? "سيتم تفعيل المصادقة الكاملة وصلاحيات RBAC في المرحلة 1 (Phase 1)."
-        : "Full authentication & RBAC enforcement will be activated in Phase 1."
-    );
+    performLogin(email, password);
   }
 
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-2 bg-background text-foreground">
-      {/* Left / Hero Cover */}
+      {/* Hero Cover */}
       <div className="relative hidden lg:flex flex-col justify-between p-10 bg-primary text-primary-foreground overflow-hidden">
         <img
           src="/brand/cover.jpg"
@@ -56,13 +90,11 @@ export default function LoginPage() {
           </p>
         </div>
 
-        <div className="relative z-10 text-xs opacity-75">
-          {t.demoBadge}
-        </div>
+        <div className="relative z-10 text-xs opacity-75">{t.demoBadge}</div>
       </div>
 
-      {/* Right / Form */}
-      <div className="flex flex-col justify-center p-6 sm:p-12 max-w-md w-full mx-auto space-y-6">
+      {/* Form & Demo Role Switcher */}
+      <div className="flex flex-col justify-center p-6 sm:p-10 max-w-lg w-full mx-auto space-y-6">
         <div className="flex items-center justify-between">
           <Link
             href="/"
@@ -91,12 +123,12 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           <h2 className="text-2xl font-extrabold">{t.login}</h2>
           <p className="text-sm text-muted-foreground">
             {locale === "ar"
-              ? "أدخل بيانات الدخول للوصول إلى بوابة الشركة"
-              : "Enter your credentials to access the company portal"}
+              ? "أدخل بيانات الدخول أو اختر دوراً تجريبياً للدخول السريع"
+              : "Sign in with credentials or pick a demo role for instant testing"}
           </p>
         </div>
 
@@ -128,21 +160,59 @@ export default function LoginPage() {
             />
           </div>
 
+          {error && (
+            <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-xs flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
           <button
             type="submit"
-            className="w-full h-11 rounded-xl bg-primary text-primary-foreground font-semibold text-sm flex items-center justify-center gap-2 hover:opacity-90 transition-opacity"
+            disabled={loading}
+            className="w-full h-11 rounded-xl bg-primary text-primary-foreground font-semibold text-sm flex items-center justify-center gap-2 hover:opacity-90 disabled:opacity-50"
           >
             <LogIn className="h-4 w-4" />
-            <span>{t.login}</span>
+            <span>{loading ? "..." : t.login}</span>
           </button>
         </form>
 
-        {message && (
-          <div className="p-3.5 rounded-xl bg-secondary text-secondary-foreground text-xs flex items-start gap-2">
-            <Shield className="h-4 w-4 shrink-0 mt-0.5 text-accent" />
-            <span>{message}</span>
+        {/* Quick Demo Role Buttons */}
+        <div className="pt-4 border-t border-border space-y-3">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+            <ShieldCheck className="h-4 w-4 text-accent" />
+            <span>
+              {locale === "ar"
+                ? "دخول تجريبي سريع حسب الدور (كلمة المرور: Demo@1234)"
+                : "Demo Mode Quick Sign-In (Password: Demo@1234)"}
+            </span>
           </div>
-        )}
+          <div className="grid grid-cols-2 gap-2">
+            {DEMO_ACCOUNTS.map((acc) => {
+              const role = ROLES_CATALOG.find((r) => r.code === acc.roleCode);
+              return (
+                <button
+                  key={acc.email}
+                  type="button"
+                  disabled={loading}
+                  onClick={() => {
+                    setEmail(acc.email);
+                    setPassword("Demo@1234");
+                    performLogin(acc.email, "Demo@1234");
+                  }}
+                  className="text-start p-2.5 rounded-xl border border-border bg-card hover:bg-muted transition-colors"
+                >
+                  <div className="text-xs font-bold truncate">
+                    {locale === "ar" ? role?.nameAr : role?.nameEn}
+                  </div>
+                  <div className="text-[11px] font-mono text-muted-foreground truncate" dir="ltr">
+                    {acc.email}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </div>
     </div>
   );

@@ -30,9 +30,12 @@ import {
   Menu,
   X,
   LogIn,
+  LogOut,
+  UserCheck,
 } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { formatDualDate } from "@/lib/dates";
+import { ROLES_CATALOG } from "@/lib/rbac";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -40,10 +43,11 @@ interface NavItem {
   labelKey: keyof Omit<ReturnType<typeof useApp>["t"], "navGroups" | "phase0" | "companyPage">;
   icon: React.ComponentType<{ className?: string }>;
   badge?: string;
+  requiredPerm?: string;
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { locale, t, toggleLocale, theme, toggleTheme } = useApp();
+  const { locale, t, toggleLocale, theme, toggleTheme, user, logout } = useApp();
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -62,48 +66,48 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     {
       title: t.navGroups.commercial,
       items: [
-        { href: "/tenders", labelKey: "tenders", icon: Briefcase, badge: "P3" },
-        { href: "/quotations", labelKey: "quotations", icon: FileSpreadsheet, badge: "P3" },
-        { href: "/contracts", labelKey: "contracts", icon: FileCheck2, badge: "P3" },
+        { href: "/tenders", labelKey: "tenders", icon: Briefcase, badge: "P3", requiredPerm: "tenders:view" },
+        { href: "/quotations", labelKey: "quotations", icon: FileSpreadsheet, badge: "P3", requiredPerm: "quotations:view" },
+        { href: "/contracts", labelKey: "contracts", icon: FileCheck2, badge: "P3", requiredPerm: "contracts:view" },
         { href: "/guarantees", labelKey: "guarantees", icon: ShieldCheck, badge: "P3" },
       ],
     },
     {
       title: t.navGroups.execution,
       items: [
-        { href: "/projects", labelKey: "projects", icon: HardHat, badge: "P4" },
+        { href: "/projects", labelKey: "projects", icon: HardHat, requiredPerm: "projects:view" },
         { href: "/daily-reports", labelKey: "dailyReports", icon: ClipboardList, badge: "P4" },
       ],
     },
     {
       title: t.navGroups.finance,
       items: [
-        { href: "/ipcs", labelKey: "ipcs", icon: Receipt, badge: "P5" },
+        { href: "/ipcs", labelKey: "ipcs", icon: Receipt, badge: "P5", requiredPerm: "ipcs:view" },
         { href: "/change-orders", labelKey: "changeOrders", icon: GitPullRequest, badge: "P5" },
-        { href: "/procurement", labelKey: "procurement", icon: ShoppingCart, badge: "P7" },
-        { href: "/hr", labelKey: "hr", icon: Users, badge: "P7" },
+        { href: "/procurement", labelKey: "procurement", icon: ShoppingCart, badge: "P7", requiredPerm: "procurement:view" },
+        { href: "/hr", labelKey: "hr", icon: Users, badge: "P7", requiredPerm: "hr:view" },
       ],
     },
     {
       title: t.navGroups.governance,
       items: [
-        { href: "/documents", labelKey: "documents", icon: FolderOpen, badge: "P6" },
+        { href: "/documents", labelKey: "documents", icon: FolderOpen, badge: "P6", requiredPerm: "documents:view" },
         { href: "/approvals", labelKey: "approvals", icon: CheckSquare, badge: "P7" },
         { href: "/reports", labelKey: "reports", icon: BarChart3, badge: "P8" },
         { href: "/imports", labelKey: "imports", icon: Upload, badge: "P2" },
-        { href: "/admin", labelKey: "admin", icon: Lock, badge: "P1" },
+        { href: "/admin", labelKey: "admin", icon: Lock, requiredPerm: "admin:manage" },
       ],
     },
   ];
 
-  // Standalone login page doesn't need the full shell
   if (pathname === "/login") {
     return <>{children}</>;
   }
 
+  const roleDef = user ? ROLES_CATALOG.find((r) => r.code === user.roleCode) : null;
+
   return (
     <div className="min-h-screen flex bg-background text-foreground">
-      {/* Mobile overlay */}
       {sidebarOpen && (
         <div
           className="fixed inset-0 z-40 bg-black/50 lg:hidden"
@@ -111,7 +115,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         />
       )}
 
-      {/* Sidebar */}
       <aside
         className={cn(
           "no-print fixed inset-y-0 start-0 z-50 w-72 bg-card border-e border-border flex flex-col transition-transform duration-200 lg:static lg:translate-x-0",
@@ -155,66 +158,107 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
 
         <nav className="flex-1 overflow-y-auto p-3 space-y-5">
-          {navGroups.map((group) => (
-            <div key={group.title}>
-              <div className="px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                {group.title}
-              </div>
-              <ul className="space-y-0.5">
-                {group.items.map((item) => {
-                  const Icon = item.icon;
-                  const active = pathname === item.href;
-                  return (
-                    <li key={item.href}>
-                      <Link
-                        href={item.href}
-                        onClick={() => setSidebarOpen(false)}
-                        className={cn(
-                          "flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-sm transition-colors",
-                          active
-                            ? "bg-primary text-primary-foreground font-semibold shadow-sm"
-                            : "text-foreground/80 hover:bg-muted hover:text-foreground"
-                        )}
-                      >
-                        <span className="flex items-center gap-2.5 min-w-0">
-                          <Icon className="h-4 w-4 shrink-0" />
-                          <span className="truncate">{String(t[item.labelKey])}</span>
-                        </span>
-                        {item.badge && (
-                          <span
-                            className={cn(
-                              "text-[10px] px-1.5 py-0.5 rounded font-mono",
-                              active
-                                ? "bg-primary-foreground/20 text-primary-foreground"
-                                : "bg-muted text-muted-foreground"
-                            )}
-                          >
-                            {item.badge}
+          {navGroups.map((group) => {
+            const visibleItems = group.items.filter((item) => {
+              if (!item.requiredPerm || !user) return true;
+              if (user.roleCode === "GeneralManager") return true;
+              return user.permissions.includes(item.requiredPerm);
+            });
+            if (visibleItems.length === 0) return null;
+
+            return (
+              <div key={group.title}>
+                <div className="px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  {group.title}
+                </div>
+                <ul className="space-y-0.5">
+                  {visibleItems.map((item) => {
+                    const Icon = item.icon;
+                    const active = pathname === item.href;
+                    return (
+                      <li key={item.href}>
+                        <Link
+                          href={item.href}
+                          onClick={() => setSidebarOpen(false)}
+                          className={cn(
+                            "flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-sm transition-colors",
+                            active
+                              ? "bg-primary text-primary-foreground font-semibold shadow-sm"
+                              : "text-foreground/80 hover:bg-muted hover:text-foreground"
+                          )}
+                        >
+                          <span className="flex items-center gap-2.5 min-w-0">
+                            <Icon className="h-4 w-4 shrink-0" />
+                            <span className="truncate">{String(t[item.labelKey])}</span>
                           </span>
-                        )}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
+                          {item.badge && (
+                            <span
+                              className={cn(
+                                "text-[10px] px-1.5 py-0.5 rounded font-mono",
+                                active
+                                  ? "bg-primary-foreground/20 text-primary-foreground"
+                                  : "bg-muted text-muted-foreground"
+                              )}
+                            >
+                              {item.badge}
+                            </span>
+                          )}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            );
+          })}
         </nav>
 
-        <div className="p-3 border-t border-border">
-          <Link
-            href="/login"
-            className="flex items-center justify-center gap-2 w-full py-2 px-3 rounded-lg bg-secondary text-secondary-foreground hover:bg-secondary/80 text-sm font-medium transition-colors"
-          >
-            <LogIn className="h-4 w-4" />
-            <span>{t.login}</span>
-          </Link>
+        <div className="p-3 border-t border-border space-y-2">
+          {user ? (
+            <div className="space-y-2">
+              <div className="p-2.5 rounded-xl bg-muted/70 border border-border flex items-center gap-2.5">
+                <div className="h-8 w-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center shrink-0">
+                  <UserCheck className="h-4 w-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-bold truncate">
+                    {locale === "ar" ? user.fullNameAr : user.fullNameEn}
+                  </div>
+                  <div className="text-[11px] text-accent font-medium truncate">
+                    {locale === "ar" ? roleDef?.nameAr : roleDef?.nameEn}
+                  </div>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                <Link
+                  href="/login"
+                  className="flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg bg-secondary text-secondary-foreground hover:bg-secondary/80 text-xs font-medium"
+                >
+                  <LogIn className="h-3.5 w-3.5" />
+                  <span>{locale === "ar" ? "تبديل الدور" : "Switch"}</span>
+                </Link>
+                <button
+                  onClick={logout}
+                  className="flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg border border-border hover:bg-muted text-xs font-medium text-red-600 dark:text-red-400"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span>{t.logout}</span>
+                </button>
+              </div>
+            </div>
+          ) : (
+            <Link
+              href="/login"
+              className="flex items-center justify-center gap-2 w-full py-2 px-3 rounded-lg bg-primary text-primary-foreground hover:opacity-90 text-sm font-medium transition-opacity"
+            >
+              <LogIn className="h-4 w-4" />
+              <span>{t.login}</span>
+            </Link>
+          )}
         </div>
       </aside>
 
-      {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Header */}
         <header className="no-print sticky top-0 z-30 h-16 bg-card/90 backdrop-blur border-b border-border px-4 lg:px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 flex-1 min-w-0">
             <button
@@ -236,14 +280,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Dual Date Badge */}
             <div className="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-muted/70 border border-border text-xs text-muted-foreground">
               <span className="font-medium text-foreground">{dualDate.hijri}</span>
               <span>|</span>
               <span>{dualDate.gregorian}</span>
             </div>
 
-            {/* Notifications */}
             <div className="relative">
               <button
                 onClick={() => setNotifOpen((v) => !v)}
@@ -265,7 +307,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               )}
             </div>
 
-            {/* Language Toggle */}
             <button
               onClick={toggleLocale}
               className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border hover:bg-muted text-xs font-medium transition-colors"
@@ -274,7 +315,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span>{t.language}</span>
             </button>
 
-            {/* Theme Toggle */}
             <button
               onClick={toggleTheme}
               className="p-2 rounded-lg border border-border hover:bg-muted transition-colors"

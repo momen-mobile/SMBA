@@ -1,0 +1,437 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { Lock, Users, Shield, History, UserPlus, Check } from "lucide-react";
+import { useApp } from "@/components/providers/AppProviders";
+import { ROLES_CATALOG } from "@/lib/rbac";
+
+interface UserRow {
+  id: number;
+  email: string;
+  fullNameAr: string;
+  fullNameEn: string;
+  roleCode: string;
+  department: string | null;
+  isActive: boolean;
+  projectIds: number[];
+}
+
+interface ProjectOption {
+  id: number;
+  code: string;
+  nameAr: string;
+  nameEn: string;
+}
+
+interface PermissionRow {
+  id: number;
+  module: string;
+  action: string;
+  labelAr: string;
+  labelEn: string;
+}
+
+interface MatrixEntry {
+  roleCode: string;
+  permissionId: number;
+  allowed: boolean;
+}
+
+interface AuditEntry {
+  id: number;
+  userEmail: string | null;
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  oldValues: unknown;
+  newValues: unknown;
+  createdAt: string;
+}
+
+export default function AdminPage() {
+  const { locale, user } = useApp();
+  const [tab, setTab] = useState<"users" | "matrix" | "audit">("users");
+  const [usersList, setUsersList] = useState<UserRow[]>([]);
+  const [projectsList, setProjectsList] = useState<ProjectOption[]>([]);
+  const [perms, setPerms] = useState<PermissionRow[]>([]);
+  const [matrix, setMatrix] = useState<MatrixEntry[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditEntry[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const [newUser, setNewUser] = useState({
+    email: "",
+    password: "Demo@1234",
+    fullNameAr: "",
+    fullNameEn: "",
+    roleCode: "SiteEngineer",
+  });
+
+  async function loadAll() {
+    setLoading(true);
+    setError(null);
+    try {
+      const [uRes, rRes, aRes] = await Promise.all([
+        fetch("/api/admin/users"),
+        fetch("/api/admin/roles"),
+        fetch("/api/admin/audit-logs"),
+      ]);
+      if (uRes.status === 401 || uRes.status === 403) {
+        setError(
+          locale === "ar"
+            ? "هذه الصفحة متاحة فقط للمدير العام أو من لديه صلاحية إدارة الأمان."
+            : "Access restricted to General Manager or Admin role."
+        );
+        return;
+      }
+      const uJson = await uRes.json();
+      const rJson = await rRes.json();
+      const aJson = await aRes.json();
+      setUsersList(uJson.users ?? []);
+      setProjectsList(uJson.projects ?? []);
+      setPerms(rJson.permissions ?? []);
+      setMatrix(rJson.matrix ?? []);
+      setAuditLogs(aJson.data ?? []);
+    } catch {
+      setError("Failed to load admin data");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadAll();
+  }, []);
+
+  async function togglePermission(roleCode: string, permissionId: number, current: boolean) {
+    const res = await fetch("/api/admin/roles", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ roleCode, permissionId, allowed: !current }),
+    });
+    if (res.ok) {
+      setMatrix((prev) =>
+        prev.map((m) =>
+          m.roleCode === roleCode && m.permissionId === permissionId
+            ? { ...m, allowed: !current }
+            : m
+        )
+      );
+    }
+  }
+
+  async function toggleProjectAssignment(targetUser: UserRow, projectId: number) {
+    const has = targetUser.projectIds.includes(projectId);
+    const updatedIds = has
+      ? targetUser.projectIds.filter((id) => id !== projectId)
+      : [...targetUser.projectIds, projectId];
+
+    const res = await fetch(`/api/admin/users/${targetUser.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ projectIds: updatedIds }),
+    });
+    if (res.ok) {
+      setUsersList((prev) =>
+        prev.map((u) => (u.id === targetUser.id ? { ...u, projectIds: updatedIds } : u))
+      );
+    }
+  }
+
+  async function handleCreateUser(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/admin/users", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(newUser),
+    });
+    if (res.ok) {
+      setNewUser({
+        email: "",
+        password: "Demo@1234",
+        fullNameAr: "",
+        fullNameEn: "",
+        roleCode: "SiteEngineer",
+      });
+      loadAll();
+    }
+  }
+
+  if (error) {
+    return (
+      <div className="max-w-3xl mx-auto rounded-2xl border border-border bg-card p-8 text-center space-y-4">
+        <Lock className="h-10 w-10 mx-auto text-accent" />
+        <h1 className="text-lg font-bold">{error}</h1>
+        {!user && (
+          <Link
+            href="/login"
+            className="inline-flex px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold"
+          >
+            {locale === "ar" ? "تسجيل الدخول" : "Sign In"}
+          </Link>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-7xl mx-auto space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-extrabold">
+            {locale === "ar" ? "لوحة الصلاحيات والأمان (RBAC)" : "RBAC & Security Console"}
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {locale === "ar"
+              ? "إدارة المستخدمين، صلاحيات المشاريع، مصفوفة الأدوار، وسجل التدقيق"
+              : "Manage users, project assignments, role permissions matrix, and audit logs"}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 bg-card border border-border p-1 rounded-xl">
+          <button
+            onClick={() => setTab("users")}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 ${
+              tab === "users" ? "bg-primary text-primary-foreground" : "hover:bg-muted"
+            }`}
+          >
+            <Users className="h-3.5 w-3.5" />
+            <span>{locale === "ar" ? "المستخدمون" : "Users"}</span>
+          </button>
+          <button
+            onClick={() => setTab("matrix")}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 ${
+              tab === "matrix" ? "bg-primary text-primary-foreground" : "hover:bg-muted"
+            }`}
+          >
+            <Shield className="h-3.5 w-3.5" />
+            <span>{locale === "ar" ? "الصلاحيات" : "Permissions"}</span>
+          </button>
+          <button
+            onClick={() => setTab("audit")}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 ${
+              tab === "audit" ? "bg-primary text-primary-foreground" : "hover:bg-muted"
+            }`}
+          >
+            <History className="h-3.5 w-3.5" />
+            <span>{locale === "ar" ? "سجل التدقيق" : "Audit Log"}</span>
+          </button>
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="p-8 text-center text-sm text-muted-foreground">...</div>
+      ) : tab === "users" ? (
+        <div className="space-y-6">
+          <form
+            onSubmit={handleCreateUser}
+            className="rounded-2xl border border-border bg-card p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end"
+          >
+            <div>
+              <label className="block text-xs font-semibold mb-1">
+                {locale === "ar" ? "الاسم (عربي)" : "Name (AR)"}
+              </label>
+              <input
+                required
+                value={newUser.fullNameAr}
+                onChange={(e) => setNewUser({ ...newUser, fullNameAr: e.target.value })}
+                className="w-full h-9 px-3 rounded-lg border border-input bg-background text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">
+                {locale === "ar" ? "الاسم (إنجليزي)" : "Name (EN)"}
+              </label>
+              <input
+                required
+                dir="ltr"
+                value={newUser.fullNameEn}
+                onChange={(e) => setNewUser({ ...newUser, fullNameEn: e.target.value })}
+                className="w-full h-9 px-3 rounded-lg border border-input bg-background text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">
+                {locale === "ar" ? "البريد" : "Email"}
+              </label>
+              <input
+                type="email"
+                required
+                dir="ltr"
+                value={newUser.email}
+                onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
+                className="w-full h-9 px-3 rounded-lg border border-input bg-background text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">
+                {locale === "ar" ? "الدور" : "Role"}
+              </label>
+              <select
+                value={newUser.roleCode}
+                onChange={(e) => setNewUser({ ...newUser, roleCode: e.target.value })}
+                className="w-full h-9 px-2 rounded-lg border border-input bg-background text-sm"
+              >
+                {ROLES_CATALOG.map((r) => (
+                  <option key={r.code} value={r.code}>
+                    {locale === "ar" ? r.nameAr : r.nameEn}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <button
+              type="submit"
+              className="h-9 px-4 rounded-lg bg-primary text-primary-foreground text-xs font-semibold flex items-center justify-center gap-1.5"
+            >
+              <UserPlus className="h-4 w-4" />
+              <span>{locale === "ar" ? "إضافة مستخدم" : "Add User"}</span>
+            </button>
+          </form>
+
+          <div className="rounded-2xl border border-border bg-card overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/60 border-b border-border text-xs">
+                <tr>
+                  <th className="p-3 text-start">{locale === "ar" ? "المستخدم" : "User"}</th>
+                  <th className="p-3 text-start">{locale === "ar" ? "البريد" : "Email"}</th>
+                  <th className="p-3 text-start">{locale === "ar" ? "الدور" : "Role"}</th>
+                  <th className="p-3 text-start">
+                    {locale === "ar" ? "المشاريع المسندة" : "Assigned Projects"}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {usersList.map((u) => {
+                  const r = ROLES_CATALOG.find((x) => x.code === u.roleCode);
+                  return (
+                    <tr key={u.id}>
+                      <td className="p-3 font-medium">
+                        {locale === "ar" ? u.fullNameAr : u.fullNameEn}
+                      </td>
+                      <td className="p-3 font-mono text-xs" dir="ltr">
+                        {u.email}
+                      </td>
+                      <td className="p-3">
+                        <span className="px-2 py-0.5 rounded-full bg-secondary text-secondary-foreground text-xs font-semibold">
+                          {locale === "ar" ? r?.nameAr : r?.nameEn}
+                        </span>
+                      </td>
+                      <td className="p-3">
+                        {r?.seeAllProjects ? (
+                          <span className="text-xs text-muted-foreground">
+                            {locale === "ar" ? "جميع المشاريع (تلقائي)" : "All Projects (Global)"}
+                          </span>
+                        ) : (
+                          <div className="flex flex-wrap gap-1.5">
+                            {projectsList.map((proj) => {
+                              const assigned = u.projectIds.includes(proj.id);
+                              return (
+                                <button
+                                  key={proj.id}
+                                  onClick={() => toggleProjectAssignment(u, proj.id)}
+                                  className={`px-2 py-0.5 rounded text-[11px] font-mono border transition-colors ${
+                                    assigned
+                                      ? "bg-primary text-primary-foreground border-primary"
+                                      : "bg-muted/50 text-muted-foreground border-border"
+                                  }`}
+                                >
+                                  {proj.code}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : tab === "matrix" ? (
+        <div className="rounded-2xl border border-border bg-card overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead className="bg-muted/60 border-b border-border">
+              <tr>
+                <th className="p-3 text-start">{locale === "ar" ? "الصلاحية" : "Permission"}</th>
+                {ROLES_CATALOG.map((r) => (
+                  <th key={r.code} className="p-2 text-center whitespace-nowrap">
+                    {locale === "ar" ? r.nameAr : r.nameEn}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {perms.map((p) => (
+                <tr key={p.id}>
+                  <td className="p-3 font-medium">
+                    {locale === "ar" ? p.labelAr : p.labelEn}
+                  </td>
+                  {ROLES_CATALOG.map((r) => {
+                    const entry = matrix.find(
+                      (m) => m.roleCode === r.code && m.permissionId === p.id
+                    );
+                    const allowed = entry?.allowed ?? false;
+                    return (
+                      <td key={r.code} className="p-2 text-center">
+                        <button
+                          onClick={() => togglePermission(r.code, p.id, allowed)}
+                          className={`h-6 w-6 rounded-md inline-flex items-center justify-center border ${
+                            allowed
+                              ? "bg-primary text-primary-foreground border-primary"
+                              : "bg-background border-border text-transparent"
+                          }`}
+                        >
+                          <Check className="h-3.5 w-3.5" />
+                        </button>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="rounded-2xl border border-border bg-card overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead className="bg-muted/60 border-b border-border">
+              <tr>
+                <th className="p-3 text-start">{locale === "ar" ? "الوقت" : "Timestamp"}</th>
+                <th className="p-3 text-start">{locale === "ar" ? "المستخدم" : "User"}</th>
+                <th className="p-3 text-start">{locale === "ar" ? "الإجراء" : "Action"}</th>
+                <th className="p-3 text-start">{locale === "ar" ? "الكيان" : "Entity"}</th>
+                <th className="p-3 text-start">{locale === "ar" ? "التفاصيل" : "Changes"}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {auditLogs.map((log) => (
+                <tr key={log.id}>
+                  <td className="p-3 font-mono whitespace-nowrap" dir="ltr">
+                    {new Date(log.createdAt).toLocaleString()}
+                  </td>
+                  <td className="p-3 font-mono" dir="ltr">
+                    {log.userEmail ?? "-"}
+                  </td>
+                  <td className="p-3">
+                    <span className="px-2 py-0.5 rounded bg-secondary text-secondary-foreground font-mono">
+                      {log.action}
+                    </span>
+                  </td>
+                  <td className="p-3 font-mono">
+                    {log.entityType}#{log.entityId ?? ""}
+                  </td>
+                  <td className="p-3 font-mono text-[11px] max-w-xs truncate" dir="ltr">
+                    {log.newValues ? JSON.stringify(log.newValues) : "-"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}

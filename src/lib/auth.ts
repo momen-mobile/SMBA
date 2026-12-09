@@ -1,0 +1,143 @@
+import { cookies } from "next/headers";
+import { SignJWT, jwtVerify } from "jose";
+import { and, eq } from "drizzle-orm";
+import { db, users, rolePermissions, permissions, auditLog, projectMembers } from "@/db";
+import { DEFAULT_ROLE_MATRIX, type RoleCode } from "./rbac";
+
+export const SESSION_COOKIE_NAME = "smba_session";
+
+function getJwtSecret(): Uint8Array {
+  const secret = process.env.AUTH_SECRET || "smba-fallback-dev-secret-2026";
+  return new TextEncoder().encode(secret);
+}
+
+export interface SessionPayload {
+  userId: number;
+  email: string;
+  roleCode: RoleCode;
+}
+
+export interface AuthenticatedUser {
+  id: number;
+  email: string;
+  fullNameAr: string;
+  fullNameEn: string;
+  roleCode: RoleCode;
+  department: string | null;
+  permissions: string[];
+  assignedProjectIds: number[];
+}
+
+export async function signSessionToken(payload: SessionPayload): Promise<string> {
+  return new SignJWT({ ...payload })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setExpirationTime("7d")
+    .sign(getJwtSecret());
+}
+
+export async function verifySessionToken(token: string): Promise<SessionPayload | null> {
+  try {
+    const { payload } = await jwtVerify(token, getJwtSecret());
+    if (
+      typeof payload.userId === "number" &&
+      typeof payload.email === "string" &&
+      typeof payload.roleCode === "string"
+    ) {
+      return {
+        userId: payload.userId,
+        email: payload.email,
+        roleCode: payload.roleCode as RoleCode,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export async function getRolePermissionsList(roleCode: RoleCode): Promise<string[]> {
+  try {
+    const rows = await db
+      .select({
+        module: permissions.module,
+        action: permissions.action,
+        allowed: rolePermissions.allowed,
+      })
+      .from(rolePermissions)
+      .innerJoin(permissions, eq(rolePermissions.permissionId, permissions.id))
+      .where(and(eq(rolePermissions.roleCode, roleCode), eq(rolePermissions.allowed, true)));
+
+    if (rows.length > 0) {
+      return rows.map((r) => `${r.module}:${r.action}`);
+    }
+  } catch {
+    // Fallback to default matrix if DB permissions aren't seeded yet
+  }
+  return DEFAULT_ROLE_MATRIX[roleCode] ?? [];
+}
+
+export async function getSessionUser(): Promise<AuthenticatedUser | null> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  if (!token) return null;
+
+  const payload = await verifySessionToken(token);
+  if (!payload) return null;
+
+  const [user] = await db
+    .select()
+    .from(users)
+    .where(eq(users.id, payload.userId))
+    .limit(1);
+
+  if (!user || !user.isActive) return null;
+
+  const roleCode = user.roleCode as RoleCode;
+  const perms = await getRolePermissionsList(roleCode);
+  const memberships = await db
+    .select({ projectId: projectMembers.projectId })
+    .from(projectMembers)
+    .where(eq(projectMembers.userId, user.id));
+
+  return {
+    id: user.id,
+    email: user.email,
+    fullNameAr: user.fullNameAr,
+    fullNameEn: user.fullNameEn,
+    roleCode,
+    department: user.department,
+    permissions: perms,
+    assignedProjectIds: memberships.map((m) => m.projectId),
+  };
+}
+
+export function hasPermission(user: AuthenticatedUser | null, module: string, action: string): boolean {
+  if (!user) return false;
+  if (user.roleCode === "GeneralManager") return true;
+  return user.permissions.includes(`${module}:${action}`);
+}
+
+export async function logAudit(entry: {
+  userId?: number | null;
+  userEmail?: string | null;
+  action: "CREATE" | "UPDATE" | "DELETE" | "LOGIN" | "LOGOUT";
+  entityType: string;
+  entityId?: string | number | null;
+  oldValues?: unknown;
+  newValues?: unknown;
+}) {
+  try {
+    await db.insert(auditLog).values({
+      userId: entry.userId ?? null,
+      userEmail: entry.userEmail ?? null,
+      action: entry.action,
+      entityType: entry.entityType,
+      entityId: entry.entityId != null ? String(entry.entityId) : null,
+      oldValues: entry.oldValues ?? null,
+      newValues: entry.newValues ?? null,
+    });
+  } catch (err) {
+    console.error("Failed to write audit log:", err);
+  }
+}

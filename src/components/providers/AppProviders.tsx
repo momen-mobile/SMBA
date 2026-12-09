@@ -1,9 +1,21 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { dictionary, type Dictionary, type Locale } from "@/lib/i18n";
+import type { RoleCode } from "@/lib/rbac";
 
 type Theme = "light" | "dark";
+
+export interface ClientUser {
+  id: number;
+  email: string;
+  fullNameAr: string;
+  fullNameEn: string;
+  roleCode: RoleCode;
+  department: string | null;
+  permissions: string[];
+  assignedProjectIds?: number[];
+}
 
 interface AppContextValue {
   locale: Locale;
@@ -13,6 +25,10 @@ interface AppContextValue {
   toggleLocale: () => void;
   theme: Theme;
   toggleTheme: () => void;
+  user: ClientUser | null;
+  authLoading: boolean;
+  refreshUser: () => Promise<void>;
+  logout: () => Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -20,6 +36,30 @@ const AppContext = createContext<AppContextValue | null>(null);
 export function AppProviders({ children }: { children: React.ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>("ar");
   const [theme, setTheme] = useState<Theme>("light");
+  const [user, setUser] = useState<ClientUser | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+
+  const refreshUser = useCallback(async () => {
+    try {
+      const res = await fetch("/api/auth/me", { cache: "no-store" });
+      if (res.ok) {
+        const json = await res.json();
+        setUser(json.user ?? null);
+      } else {
+        setUser(null);
+      }
+    } catch {
+      setUser(null);
+    } finally {
+      setAuthLoading(false);
+    }
+  }, []);
+
+  const logout = useCallback(async () => {
+    await fetch("/api/auth/logout", { method: "POST" });
+    setUser(null);
+    window.location.href = "/login";
+  }, []);
 
   useEffect(() => {
     const savedLocale = localStorage.getItem("smba_locale") as Locale | null;
@@ -30,7 +70,8 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     if (savedTheme === "dark" || savedTheme === "light") {
       setTheme(savedTheme);
     }
-  }, []);
+    refreshUser();
+  }, [refreshUser]);
 
   useEffect(() => {
     const dir = locale === "ar" ? "rtl" : "ltr";
@@ -62,6 +103,10 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
         toggleLocale,
         theme,
         toggleTheme,
+        user,
+        authLoading,
+        refreshUser,
+        logout,
       }}
     >
       {children}

@@ -7,6 +7,8 @@ import {
   boolean,
   integer,
   jsonb,
+  numeric,
+  index,
 } from "drizzle-orm/pg-core";
 
 export const company = pgTable("company", {
@@ -42,30 +44,104 @@ export const roles = pgTable("roles", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
-export const users = pgTable("users", {
+export const permissions = pgTable("permissions", {
   id: serial("id").primaryKey(),
-  email: varchar("email", { length: 255 }).notNull().unique(),
-  passwordHash: text("password_hash").notNull(),
-  fullNameAr: varchar("full_name_ar", { length: 255 }).notNull(),
-  fullNameEn: varchar("full_name_en", { length: 255 }).notNull(),
-  roleCode: varchar("role_code", { length: 64 }).notNull(),
-  department: varchar("department", { length: 100 }),
-  phone: varchar("phone", { length: 50 }),
-  isActive: boolean("is_active").default(true).notNull(),
-  lastLoginAt: timestamp("last_login_at"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  module: varchar("module", { length: 64 }).notNull(),
+  action: varchar("action", { length: 32 }).notNull(),
+  labelAr: varchar("label_ar", { length: 128 }).notNull(),
+  labelEn: varchar("label_en", { length: 128 }).notNull(),
 });
 
-export const auditLog = pgTable("audit_log", {
+export const rolePermissions = pgTable(
+  "role_permissions",
+  {
+    id: serial("id").primaryKey(),
+    roleCode: varchar("role_code", { length: 64 }).notNull(),
+    permissionId: integer("permission_id").notNull(),
+    allowed: boolean("allowed").default(false).notNull(),
+  },
+  (t) => [index("idx_role_perm_role").on(t.roleCode)]
+);
+
+export const departments = pgTable("departments", {
   id: serial("id").primaryKey(),
-  userId: integer("user_id"),
-  userEmail: varchar("user_email", { length: 255 }),
-  action: varchar("action", { length: 32 }).notNull(),
-  entityType: varchar("entity_type", { length: 64 }).notNull(),
-  entityId: varchar("entity_id", { length: 64 }),
-  oldValues: jsonb("old_values"),
-  newValues: jsonb("new_values"),
-  ipAddress: varchar("ip_address", { length: 64 }),
+  code: varchar("code", { length: 64 }).notNull().unique(),
+  nameAr: varchar("name_ar", { length: 128 }).notNull(),
+  nameEn: varchar("name_en", { length: 128 }).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
+
+export const users = pgTable(
+  "users",
+  {
+    id: serial("id").primaryKey(),
+    email: varchar("email", { length: 255 }).notNull().unique(),
+    passwordHash: text("password_hash").notNull(),
+    fullNameAr: varchar("full_name_ar", { length: 255 }).notNull(),
+    fullNameEn: varchar("full_name_en", { length: 255 }).notNull(),
+    roleCode: varchar("role_code", { length: 64 }).notNull(),
+    department: varchar("department", { length: 100 }),
+    phone: varchar("phone", { length: 50 }),
+    isActive: boolean("is_active").default(true).notNull(),
+    lastLoginAt: timestamp("last_login_at"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (t) => [index("idx_users_role").on(t.roleCode)]
+);
+
+export const projects = pgTable("projects", {
+  id: serial("id").primaryKey(),
+  code: varchar("code", { length: 32 }).notNull().unique(),
+  nameAr: varchar("name_ar", { length: 255 }).notNull(),
+  nameEn: varchar("name_en", { length: 255 }).notNull(),
+  clientNameAr: varchar("client_name_ar", { length: 255 }),
+  clientNameEn: varchar("client_name_en", { length: 255 }),
+  sector: varchar("sector", { length: 32 }).default("private").notNull(),
+  region: varchar("region", { length: 100 }),
+  category: varchar("category", { length: 64 }),
+  status: varchar("status", { length: 32 }).default("active").notNull(),
+  ragStatus: varchar("rag_status", { length: 16 }).default("green").notNull(),
+  progressPct: integer("progress_pct").default(0).notNull(),
+  plannedPct: integer("planned_pct").default(0).notNull(),
+  contractValue: numeric("contract_value", { precision: 14, scale: 2 }).default("0"),
+  budgetCost: numeric("budget_cost", { precision: 14, scale: 2 }).default("0"),
+  actualCost: numeric("actual_cost", { precision: 14, scale: 2 }).default("0"),
+  expectedProfit: numeric("expected_profit", { precision: 14, scale: 2 }).default("0"),
+  startDate: varchar("start_date", { length: 32 }),
+  endDate: varchar("end_date", { length: 32 }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const projectMembers = pgTable(
+  "project_members",
+  {
+    id: serial("id").primaryKey(),
+    projectId: integer("project_id").notNull(),
+    userId: integer("user_id").notNull(),
+    roleInProject: varchar("role_in_project", { length: 64 }).default("member").notNull(),
+    canViewFinancials: boolean("can_view_financials").default(false).notNull(),
+    assignedAt: timestamp("assigned_at").defaultNow().notNull(),
+  },
+  (t) => [
+    index("idx_pm_project").on(t.projectId),
+    index("idx_pm_user").on(t.userId),
+  ]
+);
+
+export const auditLog = pgTable(
+  "audit_log",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id"),
+    userEmail: varchar("user_email", { length: 255 }),
+    action: varchar("action", { length: 32 }).notNull(),
+    entityType: varchar("entity_type", { length: 64 }).notNull(),
+    entityId: varchar("entity_id", { length: 64 }),
+    oldValues: jsonb("old_values"),
+    newValues: jsonb("new_values"),
+    ipAddress: varchar("ip_address", { length: 64 }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [index("idx_audit_entity").on(t.entityType, t.entityId)]
+);

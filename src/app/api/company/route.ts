@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, company } from "@/db";
 import { ensureCompanySeeded } from "@/db/seed-company";
+import { getSessionUser, hasPermission, logAudit } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +41,14 @@ export async function GET() {
 
 export async function PATCH(request: Request) {
   try {
+    const actor = await getSessionUser();
+    if (!actor) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    if (!hasPermission(actor, "company", "edit")) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
     const body = await request.json();
     const parsed = companyUpdateSchema.safeParse(body);
     if (!parsed.success) {
@@ -58,6 +67,16 @@ export async function PATCH(request: Request) {
       })
       .where(eq(company.id, existing.id))
       .returning();
+
+    await logAudit({
+      userId: actor.id,
+      userEmail: actor.email,
+      action: "UPDATE",
+      entityType: "company",
+      entityId: existing.id,
+      oldValues: { nameAr: existing.nameAr, nameEn: existing.nameEn, hqAr: existing.hqAr },
+      newValues: { nameAr: updated.nameAr, nameEn: updated.nameEn, hqAr: updated.hqAr },
+    });
 
     return NextResponse.json({ data: updated });
   } catch (error) {
