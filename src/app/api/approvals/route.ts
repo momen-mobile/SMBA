@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { asc, desc, eq } from "drizzle-orm";
 import { db, approvalsWorkflow, approvalSteps } from "@/db";
 import { ensureOperationsSeeded } from "@/db/seed-operations";
-import { getSessionUser, logAudit } from "@/lib/auth";
+import { getSessionUser, hasPermission, logAudit } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +11,9 @@ export async function GET() {
     await ensureOperationsSeeded();
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!hasPermission(user, "approvals", "view") && !hasPermission(user, "approvals", "approve")) {
+      return NextResponse.json({ error: "غير مصرح لك بعرض الموافقات" }, { status: 403 });
+    }
 
     const workflows = await db.select().from(approvalsWorkflow).orderBy(desc(approvalsWorkflow.id));
     const steps = await db.select().from(approvalSteps).orderBy(asc(approvalSteps.stepOrder));

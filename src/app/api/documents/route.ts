@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
-import { desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, documents, correspondence, projects } from "@/db";
 import { ensureOperationsSeeded } from "@/db/seed-operations";
 import { getSessionUser, logAudit } from "@/lib/auth";
 import { seesAllProjects } from "@/lib/rbac";
+import { formatSerial } from "@/lib/sequences";
 
 export const dynamic = "force-dynamic";
 
@@ -28,19 +29,30 @@ export async function GET() {
 
     const allAccess = seesAllProjects(user.roleCode);
     const accessibleProjects = allAccess
-      ? await db.select().from(projects)
+      ? await db.select().from(projects).where(eq(projects.isArchived, false))
       : user.assignedProjectIds.length > 0
-      ? await db.select().from(projects).where(inArray(projects.id, user.assignedProjectIds))
+      ? await db
+          .select()
+          .from(projects)
+          .where(and(inArray(projects.id, user.assignedProjectIds), eq(projects.isArchived, false)))
       : [];
 
     const projIds = accessibleProjects.map((p) => p.id);
     const docs =
       projIds.length > 0
-        ? await db.select().from(documents).where(inArray(documents.projectId, projIds)).orderBy(desc(documents.id))
+        ? await db
+            .select()
+            .from(documents)
+            .where(and(inArray(documents.projectId, projIds), eq(documents.isArchived, false)))
+            .orderBy(desc(documents.id))
         : [];
     const letters =
       projIds.length > 0
-        ? await db.select().from(correspondence).where(inArray(correspondence.projectId, projIds)).orderBy(desc(correspondence.id))
+        ? await db
+            .select()
+            .from(correspondence)
+            .where(inArray(correspondence.projectId, projIds))
+            .orderBy(desc(correspondence.id))
         : [];
 
     const projMap = new Map(accessibleProjects.map((p) => [p.id, p]));
@@ -52,7 +64,7 @@ export async function GET() {
     });
   } catch (error) {
     console.error("GET /api/documents error:", error);
-    return NextResponse.json({ error: "Failed to load documents" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل الوثائق" }, { status: 500 });
   }
 }
 
@@ -67,13 +79,24 @@ export async function POST(request: Request) {
     const body = await request.json();
     const parsed = createDocSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: "Validation failed" }, { status: 400 });
+      return NextResponse.json({ error: "بيانات الوثيقة غير صالحة" }, { status: 400 });
     }
 
-    const suffix = String(Date.now()).slice(-4);
+    if (parsed.data.projectId) {
+      const [proj] = await db
+        .select({ id: projects.id })
+        .from(projects)
+        .where(and(eq(projects.id, parsed.data.projectId), eq(projects.isArchived, false)))
+        .limit(1);
+      if (!proj) {
+        return NextResponse.json({ error: "المشروع غير موجود" }, { status: 400 });
+      }
+    }
+
     if (parsed.data.kind === "correspondence") {
-      const prefix = parsed.data.direction === "outgoing" ? "SMBA-OUT-2026" : "SMBA-IN-2026";
-      const serialNo = `${prefix}-${suffix}`;
+      const prefix = parsed.data.direction === "outgoing" ? "SMBA-OUT" : "SMBA-IN";
+      const seqKey = parsed.data.direction === "outgoing" ? "out" : "in";
+      const serialNo = await formatSerial(prefix, seqKey, 4);
       const [created] = await db
         .insert(correspondence)
         .values({
@@ -101,7 +124,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ data: created }, { status: 201 });
     }
 
-    const serialNo = `DOC-2026-${suffix}`;
+    const serialNo = await formatSerial("DOC", "doc", 4);
     const [created] = await db
       .insert(documents)
       .values({
@@ -128,7 +151,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ data: created }, { status: 201 });
   } catch (error) {
     console.error("POST /api/documents error:", error);
-    return NextResponse.json({ error: "Failed to save document" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر حفظ الوثيقة" }, { status: 500 });
   }
 }
 
@@ -136,9 +159,23 @@ export async function PATCH(request: Request) {
   try {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (user.roleCode === "ClientViewer") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
     const body = await request.json();
     const docId = Number(body.docId);
     if (!docId) return NextResponse.json({ error: "Invalid docId" }, { status: 400 });
+
+    const [doc] = await db.select().from(documents).where(eq(documents.id, docId)).limit(1);
+    if (!doc) return NextResponse.json({ error: "الوثيقة غير موجودة" }, { status: 404 });
+
+    if (
+      !seesAllProjects(user.roleCode) &&
+      doc.projectId &&
+      !user.assignedProjectIds.includes(doc.projectId)
+    ) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
 
     await db
       .update(documents)
@@ -151,5 +188,37 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ ok: true });
   } catch {
     return NextResponse.json({ error: "Failed to track open" }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    const user = await getSessionUser();
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (user.roleCode === "ClientViewer") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    const { searchParams } = new URL(request.url);
+    const id = Number(searchParams.get("id"));
+    if (!id) return NextResponse.json({ error: "Invalid id" }, { status: 400 });
+
+    const [updated] = await db
+      .update(documents)
+      .set({ isArchived: true })
+      .where(eq(documents.id, id))
+      .returning();
+
+    await logAudit({
+      userId: user.id,
+      userEmail: user.email,
+      action: "DELETE",
+      entityType: "document",
+      entityId: id,
+      newValues: { isArchived: true },
+    });
+
+    return NextResponse.json({ data: updated });
+  } catch {
+    return NextResponse.json({ error: "تعذر أرشفة الوثيقة" }, { status: 500 });
   }
 }

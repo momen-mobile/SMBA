@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { desc } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, contracts, clients, projects, paymentSchedule } from "@/db";
 import { ensureCommercialSeeded } from "@/db/seed-commercial";
-import { getSessionUser, logAudit } from "@/lib/auth";
+import { getSessionUser, hasPermission, logAudit } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -26,8 +26,15 @@ export async function GET() {
     await ensureCommercialSeeded();
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!hasPermission(user, "contracts", "view")) {
+      return NextResponse.json({ error: "غير مصرح لك بعرض العقود" }, { status: 403 });
+    }
 
-    const allContracts = await db.select().from(contracts).orderBy(desc(contracts.id));
+    const allContracts = await db
+      .select()
+      .from(contracts)
+      .where(eq(contracts.isArchived, false))
+      .orderBy(desc(contracts.id));
     const allClients = await db.select().from(clients);
     const allProjects = await db.select().from(projects);
     const allSchedules = await db.select().from(paymentSchedule);
@@ -92,6 +99,45 @@ export async function POST(request: Request) {
     return NextResponse.json({ data: created }, { status: 201 });
   } catch (error) {
     console.error("POST /api/contracts error:", error);
-    return NextResponse.json({ error: "Failed to create contract" }, { status: 500 });
+    const msg = error instanceof Error ? error.message : "";
+    if (msg.includes("unique") || msg.includes("duplicate")) {
+      return NextResponse.json(
+        { error: "رقم العقد مستخدم بالفعل، يرجى اختيار رقم آخر" },
+        { status: 409 }
+      );
+    }
+    return NextResponse.json({ error: "تعذر إنشاء العقد" }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    const user = await getSessionUser();
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!hasPermission(user, "contracts", "view") || user.roleCode === "SiteEngineer") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    const { searchParams } = new URL(request.url);
+    const id = Number(searchParams.get("id"));
+    if (!id) return NextResponse.json({ error: "Invalid id" }, { status: 400 });
+
+    const [updated] = await db
+      .update(contracts)
+      .set({ isArchived: true })
+      .where(eq(contracts.id, id))
+      .returning();
+
+    await logAudit({
+      userId: user.id,
+      userEmail: user.email,
+      action: "DELETE",
+      entityType: "contract",
+      entityId: id,
+      newValues: { isArchived: true },
+    });
+
+    return NextResponse.json({ data: updated });
+  } catch {
+    return NextResponse.json({ error: "تعذر أرشفة العقد" }, { status: 500 });
   }
 }

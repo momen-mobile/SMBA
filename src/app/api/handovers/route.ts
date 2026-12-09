@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { db, punchItems } from "@/db";
-import { getSessionUser, logAudit } from "@/lib/auth";
+import { db, punchItems, projects } from "@/db";
+import { getSessionUser, hasPermission, logAudit } from "@/lib/auth";
 
 const punchCreateSchema = z.object({
   projectId: z.coerce.number().int(),
@@ -15,14 +15,23 @@ export async function POST(request: Request) {
   try {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    if (user.roleCode === "ClientViewer") {
+    if (user.roleCode === "ClientViewer" || !hasPermission(user, "projects", "view")) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const body = await request.json();
     const parsed = punchCreateSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: "Validation failed" }, { status: 400 });
+      return NextResponse.json({ error: "بيانات الملاحظة غير صالحة" }, { status: 400 });
+    }
+
+    const [proj] = await db
+      .select({ id: projects.id })
+      .from(projects)
+      .where(and(eq(projects.id, parsed.data.projectId), eq(projects.isArchived, false)))
+      .limit(1);
+    if (!proj) {
+      return NextResponse.json({ error: "المشروع غير موجود" }, { status: 400 });
     }
 
     const [created] = await db
@@ -42,7 +51,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ data: created }, { status: 201 });
   } catch (error) {
     console.error("POST /api/handovers error:", error);
-    return NextResponse.json({ error: "Failed to create punch item" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر إضافة الملاحظة" }, { status: 500 });
   }
 }
 
@@ -50,13 +59,19 @@ export async function PATCH(request: Request) {
   try {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (user.roleCode === "ClientViewer" || !hasPermission(user, "projects", "view")) {
+      return NextResponse.json({ error: "غير مصرح لك بتعديل بنود الملاحظات" }, { status: 403 });
+    }
 
     const body = await request.json();
     const id = Number(body.id);
     const status = String(body.status ?? "");
     if (!id || !["open", "rectified", "verified"].includes(status)) {
-      return NextResponse.json({ error: "Invalid punch status" }, { status: 400 });
+      return NextResponse.json({ error: "حالة غير صالحة" }, { status: 400 });
     }
+
+    const [existing] = await db.select().from(punchItems).where(eq(punchItems.id, id)).limit(1);
+    if (!existing) return NextResponse.json({ error: "البند غير موجود" }, { status: 404 });
 
     const [updated] = await db
       .update(punchItems)
@@ -70,12 +85,13 @@ export async function PATCH(request: Request) {
       action: "UPDATE",
       entityType: "punch_item",
       entityId: id,
+      oldValues: { status: existing.status },
       newValues: { status },
     });
 
     return NextResponse.json({ data: updated });
   } catch (error) {
     console.error("PATCH /api/handovers error:", error);
-    return NextResponse.json({ error: "Failed to update punch item" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحديث الملاحظة" }, { status: 500 });
   }
 }

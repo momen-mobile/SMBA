@@ -5,7 +5,8 @@ import Link from "next/link";
 import { CheckSquare, Check, X, Lock } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
-import { formatSAR } from "@/lib/dates";
+import { formatSAR, formatNumber } from "@/lib/dates";
+import { translateRole, translateStatus } from "@/lib/i18n";
 
 interface WorkflowRow {
   id: number;
@@ -118,7 +119,7 @@ export default function ApprovalsPage() {
                     ? "bg-red-500/15 text-red-700"
                     : "bg-amber-500/15 text-amber-700"
                 }`}>
-                  {wf.status}
+                  {translateStatus(wf.status, locale)}
                 </span>
               </div>
             </div>
@@ -138,10 +139,10 @@ export default function ApprovalsPage() {
                     }`}
                   >
                     <div className="font-bold">
-                      {st.stepOrder}. {st.roleCode}
+                      {formatNumber(st.stepOrder, locale)}. {translateRole(st.roleCode, locale)}
                     </div>
-                    <div className="text-muted-foreground font-mono">
-                      {st.decision} {st.approverEmail ? `(${st.approverEmail})` : ""}
+                    <div className="text-muted-foreground">
+                      {translateStatus(st.decision, locale)} {st.approverEmail ? `(${st.approverEmail})` : ""}
                     </div>
                   </div>
                 );

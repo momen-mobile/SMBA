@@ -45,13 +45,14 @@ interface AuditEntry {
   action: string;
   entityType: string;
   entityId: string | null;
+  ipAddress: string | null;
   oldValues: unknown;
   newValues: unknown;
   createdAt: string;
 }
 
 export default function AdminPage() {
-  const { locale, user } = useApp();
+  const { locale, user, showToast } = useApp();
   const [tab, setTab] = useState<"users" | "matrix" | "audit">("users");
   const [usersList, setUsersList] = useState<UserRow[]>([]);
   const [projectsList, setProjectsList] = useState<ProjectOption[]>([]);
@@ -63,7 +64,7 @@ export default function AdminPage() {
 
   const [newUser, setNewUser] = useState({
     email: "",
-    password: "Demo@1234",
+    password: "",
     fullNameAr: "",
     fullNameEn: "",
     roleCode: "SiteEngineer",
@@ -142,20 +143,33 @@ export default function AdminPage() {
 
   async function handleCreateUser(e: React.FormEvent) {
     e.preventDefault();
+    if (newUser.password.length < 8 || !/[A-Za-z]/.test(newUser.password) || !/[0-9]/.test(newUser.password)) {
+      showToast(
+        locale === "ar"
+          ? "كلمة المرور يجب أن تكون 8 أحرف على الأقل وتحتوي على حرف ورقم"
+          : "Password must be at least 8 chars with letter & number",
+        "error"
+      );
+      return;
+    }
     const res = await fetch("/api/admin/users", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(newUser),
     });
+    const json = await res.json();
     if (res.ok) {
+      showToast(locale === "ar" ? "تم إنشاء المستخدم بنجاح" : "User created successfully");
       setNewUser({
         email: "",
-        password: "Demo@1234",
+        password: "",
         fullNameAr: "",
         fullNameEn: "",
         roleCode: "SiteEngineer",
       });
       loadAll();
+    } else {
+      showToast(json.error || "تعذر إنشاء المستخدم", "error");
     }
   }
 
@@ -227,7 +241,7 @@ export default function AdminPage() {
         <div className="space-y-6">
           <form
             onSubmit={handleCreateUser}
-            className="rounded-2xl border border-border bg-card p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end"
+            className="rounded-2xl border border-border bg-card p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end"
           >
             <div>
               <label className="block text-xs font-semibold mb-1">
@@ -262,6 +276,20 @@ export default function AdminPage() {
                 dir="ltr"
                 value={newUser.email}
                 onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
+                className="w-full h-9 px-3 rounded-lg border border-input bg-background text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">
+                {locale === "ar" ? "كلمة المرور (8+)" : "Password (8+)"}
+              </label>
+              <input
+                type="password"
+                required
+                minLength={8}
+                dir="ltr"
+                value={newUser.password}
+                onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
                 className="w-full h-9 px-3 rounded-lg border border-input bg-background text-sm"
               />
             </div>
@@ -352,48 +380,60 @@ export default function AdminPage() {
           </div>
         </div>
       ) : tab === "matrix" ? (
-        <div className="rounded-2xl border border-border bg-card overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead className="bg-muted/60 border-b border-border">
-              <tr>
-                <th className="p-3 text-start">{locale === "ar" ? "الصلاحية" : "Permission"}</th>
-                {ROLES_CATALOG.map((r) => (
-                  <th key={r.code} className="p-2 text-center whitespace-nowrap">
-                    {locale === "ar" ? r.nameAr : r.nameEn}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {perms.map((p) => (
-                <tr key={p.id}>
-                  <td className="p-3 font-medium">
-                    {locale === "ar" ? p.labelAr : p.labelEn}
-                  </td>
-                  {ROLES_CATALOG.map((r) => {
-                    const entry = matrix.find(
-                      (m) => m.roleCode === r.code && m.permissionId === p.id
-                    );
-                    const allowed = entry?.allowed ?? false;
-                    return (
-                      <td key={r.code} className="p-2 text-center">
-                        <button
-                          onClick={() => togglePermission(r.code, p.id, allowed)}
-                          className={`h-6 w-6 rounded-md inline-flex items-center justify-center border ${
-                            allowed
-                              ? "bg-primary text-primary-foreground border-primary"
-                              : "bg-background border-border text-transparent"
-                          }`}
-                        >
-                          <Check className="h-3.5 w-3.5" />
-                        </button>
-                      </td>
-                    );
-                  })}
+        <div className="space-y-3">
+          <div className="p-3 rounded-xl bg-secondary/60 border border-border text-xs font-semibold text-secondary-foreground">
+            {locale === "ar"
+              ? "ملاحظة: صلاحيات المدير العام ثابتة وشاملة ولا يمكن تعديلها."
+              : "Note: General Manager permissions are locked and cannot be disabled."}
+          </div>
+          <div className="rounded-2xl border border-border bg-card overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead className="bg-muted/60 border-b border-border">
+                <tr>
+                  <th className="p-3 text-start">{locale === "ar" ? "الصلاحية" : "Permission"}</th>
+                  {ROLES_CATALOG.map((r) => (
+                    <th key={r.code} className="p-2 text-center whitespace-nowrap">
+                      {locale === "ar" ? r.nameAr : r.nameEn}
+                    </th>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {perms.map((p) => (
+                  <tr key={p.id}>
+                    <td className="p-3 font-medium">
+                      {locale === "ar" ? p.labelAr : p.labelEn}
+                    </td>
+                    {ROLES_CATALOG.map((r) => {
+                      const isGm = r.code === "GeneralManager";
+                      const entry = matrix.find(
+                        (m) => m.roleCode === r.code && m.permissionId === p.id
+                      );
+                      const allowed = isGm ? true : (entry?.allowed ?? false);
+                      return (
+                        <td key={r.code} className="p-2 text-center">
+                          <button
+                            disabled={isGm}
+                            title={isGm ? (locale === "ar" ? "صلاحيات المدير العام ثابتة" : "Locked for GM") : undefined}
+                            onClick={() => !isGm && togglePermission(r.code, p.id, allowed)}
+                            className={`h-6 w-6 rounded-md inline-flex items-center justify-center border ${
+                              isGm
+                                ? "bg-primary/60 text-primary-foreground border-primary/50 cursor-not-allowed opacity-75"
+                                : allowed
+                                ? "bg-primary text-primary-foreground border-primary"
+                                : "bg-background border-border text-transparent"
+                            }`}
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                          </button>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       ) : (
         <div className="rounded-2xl border border-border bg-card overflow-x-auto">
@@ -402,6 +442,7 @@ export default function AdminPage() {
               <tr>
                 <th className="p-3 text-start">{locale === "ar" ? "الوقت" : "Timestamp"}</th>
                 <th className="p-3 text-start">{locale === "ar" ? "المستخدم" : "User"}</th>
+                <th className="p-3 text-start">{locale === "ar" ? "عنوان IP" : "IP Address"}</th>
                 <th className="p-3 text-start">{locale === "ar" ? "الإجراء" : "Action"}</th>
                 <th className="p-3 text-start">{locale === "ar" ? "الكيان" : "Entity"}</th>
                 <th className="p-3 text-start">{locale === "ar" ? "التفاصيل" : "Changes"}</th>
@@ -415,6 +456,9 @@ export default function AdminPage() {
                   </td>
                   <td className="p-3 font-mono" dir="ltr">
                     {log.userEmail ?? "-"}
+                  </td>
+                  <td className="p-3 font-mono text-muted-foreground" dir="ltr">
+                    {log.ipAddress ?? "-"}
                   </td>
                   <td className="p-3">
                     <span className="px-2 py-0.5 rounded bg-secondary text-secondary-foreground font-mono">

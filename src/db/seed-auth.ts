@@ -39,13 +39,17 @@ async function runAuthSeed() {
     );
   }
 
-  // 2. Permissions & Role-Permissions Matrix
-  const existingPerms = await db.select().from(permissions).limit(1);
-  if (existingPerms.length === 0) {
+  // 2. Permissions & Role-Permissions Matrix (sync any newly added permissions)
+  const existingPerms = await db.select().from(permissions);
+  const existingKeys = new Set(existingPerms.map((p) => `${p.module}:${p.action}`));
+  const missingPerms = PERMISSION_MODULES.filter(
+    (p) => !existingKeys.has(`${p.module}:${p.action}`)
+  );
+  if (missingPerms.length > 0) {
     const insertedPerms = await db
       .insert(permissions)
       .values(
-        PERMISSION_MODULES.map((p) => ({
+        missingPerms.map((p) => ({
           module: p.module,
           action: p.action,
           labelAr: p.labelAr,

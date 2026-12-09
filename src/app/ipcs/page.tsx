@@ -2,10 +2,11 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Receipt, Plus, Printer, Banknote, AlertTriangle, Lock } from "lucide-react";
+import { Receipt, Plus, Printer, Banknote, AlertTriangle, Lock, Archive } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
-import { formatSAR } from "@/lib/dates";
+import { formatSAR, formatNumber, formatPercent } from "@/lib/dates";
+import { translateStatus } from "@/lib/i18n";
 
 interface IpcRow {
   id: number;
@@ -24,7 +25,7 @@ interface IpcRow {
 }
 
 export default function IpcsPage() {
-  const { locale } = useApp();
+  const { locale, showToast } = useApp();
   const [ipcs, setIpcs] = useState<IpcRow[]>([]);
   const [projects, setProjects] = useState<{ id: number; code: string; nameAr: string; nameEn: string }[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -68,21 +69,57 @@ export default function IpcsPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(form),
     });
+    const json = await res.json();
     if (res.ok) {
+      showToast(locale === "ar" ? "تم إنشاء المستخلص بنجاح" : "IPC created successfully");
       setShowAdd(false);
       loadData();
+    } else {
+      showToast(json.error || "تعذر إنشاء المستخلص", "error");
     }
   }
 
   async function recordCollection(ipc: IpcRow) {
-    const remaining = Math.max(0, Number(ipc.netPayable) - Number(ipc.paidAmount));
+    const remaining = Number((Number(ipc.netPayable) - Number(ipc.paidAmount)).toFixed(2));
     if (remaining <= 0) return;
-    await fetch("/api/ipcs", {
+    const entered = window.prompt(
+      locale === "ar"
+        ? `أدخل مبلغ التحصيل (المتبقي على المستخلص: ${formatSAR(remaining, locale)})`
+        : `Enter collection amount (Remaining: ${remaining})`,
+      String(remaining)
+    );
+    if (!entered) return;
+    const val = Number(entered);
+    if (Number.isNaN(val) || val <= 0 || val > remaining) {
+      showToast(
+        locale === "ar"
+          ? `المبلغ غير صالح أو أكبر من المتبقي (${formatSAR(remaining, locale)})`
+          : `Invalid or exceeds remaining (${remaining})`,
+        "error"
+      );
+      return;
+    }
+    const res = await fetch("/api/ipcs", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ipcId: ipc.id, collectAmount: remaining }),
+      body: JSON.stringify({ ipcId: ipc.id, collectAmount: val }),
     });
-    loadData();
+    const json = await res.json();
+    if (res.ok) {
+      showToast(locale === "ar" ? "تم تسجيل التحصيل بنجاح" : "Collection recorded");
+      loadData();
+    } else {
+      showToast(json.error || "تعذر تسجيل التحصيل", "error");
+    }
+  }
+
+  async function archiveIpc(ipc: IpcRow) {
+    if (!window.confirm(locale === "ar" ? `أرشفة المستخلص ${ipc.ipcNo}؟` : `Archive ${ipc.ipcNo}?`)) return;
+    const res = await fetch(`/api/ipcs?id=${ipc.id}`, { method: "DELETE" });
+    if (res.ok) {
+      showToast(locale === "ar" ? "تمت أرشفة المستخلص" : "IPC archived");
+      loadData();
+    }
   }
 
   if (error) {
@@ -160,7 +197,7 @@ export default function IpcsPage() {
             <div className="text-xs font-semibold text-red-700 dark:text-red-300">
               {locale === "ar" ? "مستخلصات متأخرة السداد" : "Overdue IPCs"}
             </div>
-            <div className="text-2xl font-extrabold text-red-700 dark:text-red-300 mt-1">{overdueCount}</div>
+            <div className="text-2xl font-extrabold text-red-700 dark:text-red-300 mt-1">{formatNumber(overdueCount, locale)}</div>
           </div>
           <AlertTriangle className="h-6 w-6 text-red-600" />
         </div>
@@ -194,7 +231,7 @@ export default function IpcsPage() {
                 <th className="p-3 text-start">{locale === "ar" ? "رقم المستخلص" : "IPC No."}</th>
                 <th className="p-3 text-start">{locale === "ar" ? "المشروع" : "Project"}</th>
                 <th className="p-3 text-end">{locale === "ar" ? "الأعمال الحالية" : "Current"}</th>
-                <th className="p-3 text-end">{locale === "ar" ? "الضريبة 15%" : "VAT 15%"}</th>
+                <th className="p-3 text-end">{locale === "ar" ? `الضريبة ${formatPercent(15, locale)}` : "VAT 15%"}</th>
                 <th className="p-3 text-end">{locale === "ar" ? "الصافي المستحق" : "Net Payable"}</th>
                 <th className="p-3 text-end">{locale === "ar" ? "المحصّل" : "Collected"}</th>
                 <th className="p-3 text-center">{locale === "ar" ? "الحالة" : "Status"}</th>
@@ -218,19 +255,28 @@ export default function IpcsPage() {
                         ? "bg-red-500/15 text-red-700"
                         : "bg-amber-500/15 text-amber-700"
                     }`}>
-                      {ipc.status}
+                      {translateStatus(ipc.status, locale)}
                     </span>
                   </td>
                   <td className="p-3 text-center no-print">
-                    {Number(ipc.paidAmount) < Number(ipc.netPayable) && (
+                    <div className="inline-flex items-center gap-1.5">
+                      {Number(ipc.paidAmount) < Number(ipc.netPayable) && (
+                        <button
+                          onClick={() => recordCollection(ipc)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-secondary text-secondary-foreground hover:bg-secondary/80 font-semibold"
+                        >
+                          <Banknote className="h-3.5 w-3.5" />
+                          <span>{locale === "ar" ? "تحصيل" : "Collect"}</span>
+                        </button>
+                      )}
                       <button
-                        onClick={() => recordCollection(ipc)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-secondary text-secondary-foreground hover:bg-secondary/80 font-semibold"
+                        onClick={() => archiveIpc(ipc)}
+                        title={locale === "ar" ? "أرشفة" : "Archive"}
+                        className="p-1 rounded-lg hover:bg-red-500/10 text-red-600"
                       >
-                        <Banknote className="h-3.5 w-3.5" />
-                        <span>{locale === "ar" ? "تحصيل" : "Collect"}</span>
+                        <Archive className="h-3.5 w-3.5" />
                       </button>
-                    )}
+                    </div>
                   </td>
                 </tr>
               ))}

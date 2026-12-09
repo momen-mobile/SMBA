@@ -7,6 +7,8 @@ import { LogIn, ArrowLeft, ArrowRight, ShieldCheck, AlertCircle } from "lucide-r
 import { useApp } from "@/components/providers/AppProviders";
 import { ROLES_CATALOG } from "@/lib/rbac";
 
+const IS_DEMO_MODE = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+
 const DEMO_ACCOUNTS = [
   { email: "gm@demo.sa", roleCode: "GeneralManager" },
   { email: "pmo@demo.sa", roleCode: "ProjectsManagement" },
@@ -21,8 +23,8 @@ const DEMO_ACCOUNTS = [
 export default function LoginPage() {
   const { locale, t, toggleLocale, refreshUser } = useApp();
   const router = useRouter();
-  const [email, setEmail] = useState("gm@demo.sa");
-  const [password, setPassword] = useState("Demo@1234");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -39,11 +41,11 @@ export default function LoginPage() {
       });
       const json = await res.json();
       if (!res.ok) {
-        setError(json.error || "Login failed");
+        setError(json.error || "فشل تسجيل الدخول");
         return;
       }
       await refreshUser();
-      router.push("/projects");
+      router.push("/reports");
     } catch {
       setError(locale === "ar" ? "تعذر الاتصال بالخادم" : "Network error");
     } finally {
@@ -93,7 +95,7 @@ export default function LoginPage() {
         <div className="relative z-10 text-xs opacity-75">{t.demoBadge}</div>
       </div>
 
-      {/* Form & Demo Role Switcher */}
+      {/* Form */}
       <div className="flex flex-col justify-center p-6 sm:p-10 max-w-lg w-full mx-auto space-y-6">
         <div className="flex items-center justify-between">
           <Link
@@ -127,8 +129,8 @@ export default function LoginPage() {
           <h2 className="text-2xl font-extrabold">{t.login}</h2>
           <p className="text-sm text-muted-foreground">
             {locale === "ar"
-              ? "أدخل بيانات الدخول أو اختر دوراً تجريبياً للدخول السريع"
-              : "Sign in with credentials or pick a demo role for instant testing"}
+              ? "أدخل البريد الإلكتروني وكلمة المرور للوصول إلى بوابة الشركة"
+              : "Enter your email and password to access the company portal"}
           </p>
         </div>
 
@@ -141,6 +143,7 @@ export default function LoginPage() {
               type="email"
               dir="ltr"
               required
+              placeholder="name@smba.sa"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="w-full h-11 px-3 rounded-xl border border-input bg-card text-sm focus:outline-none focus:ring-2 focus:ring-ring"
@@ -177,42 +180,43 @@ export default function LoginPage() {
           </button>
         </form>
 
-        {/* Quick Demo Role Buttons */}
-        <div className="pt-4 border-t border-border space-y-3">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-            <ShieldCheck className="h-4 w-4 text-accent" />
-            <span>
-              {locale === "ar"
-                ? "دخول تجريبي سريع حسب الدور (كلمة المرور: Demo@1234)"
-                : "Demo Mode Quick Sign-In (Password: Demo@1234)"}
-            </span>
+        {/* Quick Demo Role Buttons (only when NEXT_PUBLIC_DEMO_MODE === "true") */}
+        {IS_DEMO_MODE && (
+          <div className="pt-4 border-t border-border space-y-3">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+              <ShieldCheck className="h-4 w-4 text-accent" />
+              <span>
+                {locale === "ar"
+                  ? "دخول تجريبي سريع حسب الدور (وضع العرض)"
+                  : "Demo Mode Quick Sign-In"}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {DEMO_ACCOUNTS.map((acc) => {
+                const role = ROLES_CATALOG.find((r) => r.code === acc.roleCode);
+                return (
+                  <button
+                    key={acc.email}
+                    type="button"
+                    disabled={loading}
+                    onClick={() => {
+                      setEmail(acc.email);
+                      performLogin(acc.email, "Demo@1234");
+                    }}
+                    className="text-start p-2.5 rounded-xl border border-border bg-card hover:bg-muted transition-colors"
+                  >
+                    <div className="text-xs font-bold truncate">
+                      {locale === "ar" ? role?.nameAr : role?.nameEn}
+                    </div>
+                    <div className="text-[11px] font-mono text-muted-foreground truncate" dir="ltr">
+                      {acc.email}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            {DEMO_ACCOUNTS.map((acc) => {
-              const role = ROLES_CATALOG.find((r) => r.code === acc.roleCode);
-              return (
-                <button
-                  key={acc.email}
-                  type="button"
-                  disabled={loading}
-                  onClick={() => {
-                    setEmail(acc.email);
-                    setPassword("Demo@1234");
-                    performLogin(acc.email, "Demo@1234");
-                  }}
-                  className="text-start p-2.5 rounded-xl border border-border bg-card hover:bg-muted transition-colors"
-                >
-                  <div className="text-xs font-bold truncate">
-                    {locale === "ar" ? role?.nameAr : role?.nameEn}
-                  </div>
-                  <div className="text-[11px] font-mono text-muted-foreground truncate" dir="ltr">
-                    {acc.email}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        )}
       </div>
     </div>
   );

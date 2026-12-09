@@ -5,6 +5,8 @@ import Link from "next/link";
 import { FolderOpen, Search, ExternalLink, Plus, Mail, Lock } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
+import { translateDocCategory } from "@/lib/i18n";
+import { formatNumber } from "@/lib/dates";
 
 interface DocRow {
   id: number;
@@ -236,9 +238,9 @@ export default function DocumentsPage() {
                 <tr key={d.id} className="hover:bg-muted/30">
                   <td className="p-3 font-mono">{d.serialNo}</td>
                   <td className="p-3 font-semibold">{locale === "ar" ? d.titleAr : d.titleEn}</td>
-                  <td className="p-3"><span className="px-2 py-0.5 rounded bg-secondary text-secondary-foreground">{d.category}</span></td>
+                  <td className="p-3"><span className="px-2 py-0.5 rounded bg-secondary text-secondary-foreground">{translateDocCategory(d.category, locale)}</span></td>
                   <td className="p-3 font-mono">{d.revision}</td>
-                  <td className="p-3 text-center font-mono">{d.openCount}</td>
+                  <td className="p-3 text-center font-mono">{formatNumber(d.openCount, locale)}</td>
                   <td className="p-3 text-center">
                     {d.driveUrl && (
                       <a href={d.driveUrl} target="_blank" rel="noreferrer" onClick={() => trackOpen(d.id)} className="inline-flex items-center gap-1 text-primary hover:underline font-semibold">

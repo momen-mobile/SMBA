@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { asc, desc } from "drizzle-orm";
+import { asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, quotations, boqItems, clients } from "@/db";
 import { ensureCommercialSeeded } from "@/db/seed-commercial";
-import { getSessionUser, logAudit } from "@/lib/auth";
+import { getSessionUser, hasPermission, logAudit } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -38,8 +38,15 @@ export async function GET() {
     await ensureCommercialSeeded();
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!hasPermission(user, "quotations", "view")) {
+      return NextResponse.json({ error: "غير مصرح لك بعرض عروض الأسعار" }, { status: 403 });
+    }
 
-    const allQuotes = await db.select().from(quotations).orderBy(desc(quotations.id));
+    const allQuotes = await db
+      .select()
+      .from(quotations)
+      .where(eq(quotations.isArchived, false))
+      .orderBy(desc(quotations.id));
     const allItems = await db.select().from(boqItems).orderBy(asc(boqItems.sortOrder), asc(boqItems.id));
     const allClients = await db.select().from(clients);
     const clientMap = new Map(allClients.map((c) => [c.id, c]));
@@ -160,6 +167,46 @@ export async function POST(request: Request) {
     return NextResponse.json({ data: createdQuote }, { status: 201 });
   } catch (error) {
     console.error("POST /api/quotations error:", error);
-    return NextResponse.json({ error: "Failed to create quotation" }, { status: 500 });
+    const msg = error instanceof Error ? error.message : "";
+    if (msg.includes("unique") || msg.includes("duplicate")) {
+      return NextResponse.json(
+        { error: "رقم عرض السعر مستخدم بالفعل، يرجى اختيار رقم آخر" },
+        { status: 409 }
+      );
+    }
+    return NextResponse.json({ error: "تعذر إنشاء عرض السعر" }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    const user = await getSessionUser();
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!hasPermission(user, "quotations", "view") || user.roleCode === "SiteEngineer") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    const { searchParams } = new URL(request.url);
+    const id = Number(searchParams.get("id"));
+    if (!id) return NextResponse.json({ error: "Invalid id" }, { status: 400 });
+
+    const [updated] = await db
+      .update(quotations)
+      .set({ isArchived: true })
+      .where(eq(quotations.id, id))
+      .returning();
+
+    await logAudit({
+      userId: user.id,
+      userEmail: user.email,
+      action: "DELETE",
+      entityType: "quotation",
+      entityId: id,
+      newValues: { isArchived: true },
+    });
+
+    return NextResponse.json({ data: updated });
+  } catch (error) {
+    console.error("DELETE /api/quotations error:", error);
+    return NextResponse.json({ error: "تعذر أرشفة عرض السعر" }, { status: 500 });
   }
 }

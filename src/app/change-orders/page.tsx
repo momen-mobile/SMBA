@@ -5,7 +5,8 @@ import Link from "next/link";
 import { GitPullRequest, Plus, Lock } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
-import { formatSAR } from "@/lib/dates";
+import { formatSAR, formatNumber } from "@/lib/dates";
+import { translateStatus } from "@/lib/i18n";
 
 interface ChangeOrderRow {
   id: number;
@@ -117,7 +118,7 @@ export default function ChangeOrdersPage() {
           <table className="w-full text-sm">
           <thead className="bg-muted/60 border-b border-border text-xs">
             <tr>
-              <th className="p-3 text-start">CO No.</th>
+              <th className="p-3 text-start">{locale === "ar" ? "رقم الأمر" : "CO No."}</th>
               <th className="p-3 text-start">{locale === "ar" ? "المشروع" : "Project"}</th>
               <th className="p-3 text-start">{locale === "ar" ? "الوصف" : "Description"}</th>
               <th className="p-3 text-end">{locale === "ar" ? "القيمة" : "Amount"}</th>
@@ -132,12 +133,12 @@ export default function ChangeOrdersPage() {
                 <td className="p-3 font-mono text-xs">{c.project?.code ?? "-"}</td>
                 <td className="p-3 font-semibold">{locale === "ar" ? c.titleAr : c.titleEn}</td>
                 <td className="p-3 text-end font-bold">{formatSAR(c.amount, locale)}</td>
-                <td className="p-3 text-center font-mono">{c.timeExtensionDays}</td>
+                <td className="p-3 text-center font-mono">{formatNumber(c.timeExtensionDays, locale)}</td>
                 <td className="p-3 text-center">
                   <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
                     c.status === "approved" ? "bg-emerald-500/15 text-emerald-700" : "bg-amber-500/15 text-amber-700"
                   }`}>
-                    {c.status}
+                    {translateStatus(c.status, locale)}
                   </span>
                 </td>
               </tr>

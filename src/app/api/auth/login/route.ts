@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { db, users } from "@/db";
+import { db, users, loginAttempts } from "@/db";
 import { getUserByEmail } from "@/db/seed-auth";
 import {
   SESSION_COOKIE_NAME,
@@ -17,28 +17,100 @@ const loginSchema = z.object({
   password: z.string().min(1),
 });
 
+const MAX_FAILED_ATTEMPTS = 5;
+const LOCK_MINUTES = 15;
+
 export async function POST(request: Request) {
   try {
     const body = await request.json();
     const parsed = loginSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Invalid email or password format" },
+        { error: "صيغة البريد الإلكتروني أو كلمة المرور غير صحيحة" },
         { status: 400 }
       );
     }
 
-    const user = await getUserByEmail(parsed.data.email.trim().toLowerCase());
-    if (!user || !user.isActive) {
+    const email = parsed.data.email.trim().toLowerCase();
+
+    // T18: Check brute-force lockout
+    const [attempt] = await db
+      .select()
+      .from(loginAttempts)
+      .where(eq(loginAttempts.email, email))
+      .limit(1);
+
+    if (attempt?.lockedUntil && new Date(attempt.lockedUntil) > new Date()) {
       return NextResponse.json(
-        { error: "Invalid credentials or inactive account" },
+        {
+          error:
+            "تم تجاوز الحد الأقصى لمحاولات الدخول الفاشلة. يرجى المحاولة بعد 15 دقيقة.",
+        },
+        { status: 429 }
+      );
+    }
+
+    const user = await getUserByEmail(email);
+    const valid =
+      user && user.isActive
+        ? await bcrypt.compare(parsed.data.password, user.passwordHash)
+        : false;
+
+    if (!user || !user.isActive || !valid) {
+      const nextCount = (attempt?.failedCount ?? 0) + 1;
+      const shouldLock = nextCount >= MAX_FAILED_ATTEMPTS;
+      const lockedUntil = shouldLock
+        ? new Date(Date.now() + LOCK_MINUTES * 60 * 1000)
+        : null;
+
+      if (attempt) {
+        await db
+          .update(loginAttempts)
+          .set({
+            failedCount: nextCount,
+            lockedUntil,
+            updatedAt: new Date(),
+          })
+          .where(eq(loginAttempts.id, attempt.id));
+      } else {
+        await db.insert(loginAttempts).values({
+          email,
+          failedCount: nextCount,
+          lockedUntil,
+        });
+      }
+
+      await logAudit({
+        userId: user?.id ?? null,
+        userEmail: email,
+        action: "LOGIN",
+        entityType: "session",
+        entityId: user?.id ?? null,
+        newValues: { success: false, failedCount: nextCount, locked: shouldLock },
+      });
+
+      if (shouldLock) {
+        return NextResponse.json(
+          {
+            error:
+              "محاولات كثيرة فاشلة. تم قفل الحساب مؤقتاً، جرّب بعد 15 دقيقة.",
+          },
+          { status: 429 }
+        );
+      }
+
+      return NextResponse.json(
+        { error: "بيانات الدخول غير صحيحة" },
         { status: 401 }
       );
     }
 
-    const valid = await bcrypt.compare(parsed.data.password, user.passwordHash);
-    if (!valid) {
-      return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
+    // Reset failed attempts on success
+    if (attempt) {
+      await db
+        .update(loginAttempts)
+        .set({ failedCount: 0, lockedUntil: null, updatedAt: new Date() })
+        .where(eq(loginAttempts.id, attempt.id));
     }
 
     const token = await signSessionToken({
@@ -58,6 +130,7 @@ export async function POST(request: Request) {
       action: "LOGIN",
       entityType: "session",
       entityId: user.id,
+      newValues: { success: true },
     });
 
     const perms = await getRolePermissionsList(user.roleCode as RoleCode);
@@ -89,6 +162,6 @@ export async function POST(request: Request) {
     return res;
   } catch (error) {
     console.error("POST /api/auth/login error:", error);
-    return NextResponse.json({ error: "Login failed" }, { status: 500 });
+    return NextResponse.json({ error: "فشل تسجيل الدخول" }, { status: 500 });
   }
 }

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { inArray, asc } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { db, projects } from "@/db";
 import { getSessionUser, hasPermission } from "@/lib/auth";
 import { ensureMasterSeeded } from "@/db/seed-master";
@@ -20,12 +20,12 @@ export async function GET() {
 
     const allAccess = seesAllProjects(user.roleCode);
     const rows = allAccess
-      ? await db.select().from(projects).orderBy(asc(projects.id))
+      ? await db.select().from(projects).where(eq(projects.isArchived, false)).orderBy(asc(projects.id))
       : user.assignedProjectIds.length > 0
       ? await db
           .select()
           .from(projects)
-          .where(inArray(projects.id, user.assignedProjectIds))
+          .where(and(inArray(projects.id, user.assignedProjectIds), eq(projects.isArchived, false)))
           .orderBy(asc(projects.id))
       : [];
 

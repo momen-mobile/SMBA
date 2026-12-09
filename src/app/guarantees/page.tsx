@@ -5,7 +5,8 @@ import Link from "next/link";
 import { ShieldCheck, AlertTriangle, Lock } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
-import { formatSAR } from "@/lib/dates";
+import { formatSAR, formatNumber } from "@/lib/dates";
+import { translateGuaranteeType } from "@/lib/i18n";
 
 interface GuaranteeRow {
   id: number;
@@ -190,7 +191,7 @@ export default function GuaranteesPage() {
               {items.map((g) => (
                 <tr key={g.id} className="hover:bg-muted/30">
                   <td className="p-3 font-mono text-xs">{g.referenceNo}</td>
-                  <td className="p-3 text-xs font-semibold">{g.guaranteeType}</td>
+                  <td className="p-3 text-xs font-semibold">{translateGuaranteeType(g.guaranteeType, locale)}</td>
                   <td className="p-3 text-xs">{g.issuerBank}</td>
                   <td className="p-3 font-mono text-xs">{g.contract?.contractNo ?? "-"}</td>
                   <td className="p-3 font-bold">{formatSAR(g.amount, locale)}</td>
@@ -207,7 +208,7 @@ export default function GuaranteesPage() {
                           : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                       }`}
                     >
-                      {g.daysRemaining} {locale === "ar" ? "يوم" : "days"}
+                      {formatNumber(g.daysRemaining, locale)} {locale === "ar" ? "يوم" : "days"}
                     </span>
                   </td>
                 </tr>

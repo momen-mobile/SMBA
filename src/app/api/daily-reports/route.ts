@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
-import { desc, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db, dailyReports, projects } from "@/db";
 import { ensureExecutionSeeded } from "@/db/seed-execution";
 import { getSessionUser, logAudit } from "@/lib/auth";
 import { seesAllProjects } from "@/lib/rbac";
+import { formatSerial } from "@/lib/sequences";
 
 export const dynamic = "force-dynamic";
 
@@ -71,11 +72,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Validation failed", details: parsed.error.flatten() }, { status: 400 });
     }
 
-    if (!seesAllProjects(user.roleCode) && !user.assignedProjectIds.includes(parsed.data.projectId)) {
-      return NextResponse.json({ error: "Forbidden for this project" }, { status: 403 });
+    const [proj] = await db
+      .select({ id: projects.id })
+      .from(projects)
+      .where(and(eq(projects.id, parsed.data.projectId), eq(projects.isArchived, false)))
+      .limit(1);
+    if (!proj) {
+      return NextResponse.json({ error: "المشروع غير موجود" }, { status: 400 });
     }
 
-    const reportNo = `DR-${parsed.data.projectId}-${String(Date.now()).slice(-4)}`;
+    if (!seesAllProjects(user.roleCode) && !user.assignedProjectIds.includes(parsed.data.projectId)) {
+      return NextResponse.json({ error: "غير مصرح لك بهذا المشروع" }, { status: 403 });
+    }
+
+    const reportNo = await formatSerial(`DR-${parsed.data.projectId}`, "dr", 3);
     const [created] = await db
       .insert(dailyReports)
       .values({

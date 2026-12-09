@@ -22,7 +22,7 @@ export async function GET() {
     return NextResponse.json({ data: jobs });
   } catch (error) {
     console.error("GET /api/imports error:", error);
-    return NextResponse.json({ error: "Failed to load import jobs" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل سجل الاستيراد" }, { status: 500 });
   }
 }
 
@@ -39,7 +39,7 @@ export async function POST(request: Request) {
     const parsed = importRequestSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Invalid import payload", details: parsed.error.flatten() },
+        { error: "بيانات الاستيراد غير صالحة", details: parsed.error.flatten() },
         { status: 400 }
       );
     }
@@ -54,9 +54,9 @@ export async function POST(request: Request) {
       try {
         if (entityType === "clients") {
           if (!r.code || !r.nameAr || !r.nameEn) {
-            throw new Error("Missing required columns: code, nameAr, nameEn");
+            throw new Error("أعمدة مطلوبة مفقودة: code, nameAr, nameEn");
           }
-          await db
+          const ins = await db
             .insert(clients)
             .values({
               code: r.code.trim(),
@@ -68,13 +68,18 @@ export async function POST(request: Request) {
               email: r.email?.trim() || null,
               city: r.city?.trim() || null,
             })
-            .onConflictDoNothing();
-          successRows++;
+            .onConflictDoNothing()
+            .returning({ id: clients.id });
+          if (ins.length === 0) {
+            errors.push({ row: rowNum, message: `تم تخطيه: الكود ${r.code.trim()} موجود بالفعل` });
+          } else {
+            successRows++;
+          }
         } else if (entityType === "suppliers") {
           if (!r.code || !r.nameAr || !r.nameEn) {
-            throw new Error("Missing required columns: code, nameAr, nameEn");
+            throw new Error("أعمدة مطلوبة مفقودة: code, nameAr, nameEn");
           }
-          await db
+          const ins = await db
             .insert(suppliers)
             .values({
               code: r.code.trim(),
@@ -86,13 +91,18 @@ export async function POST(request: Request) {
               email: r.email?.trim() || null,
               city: r.city?.trim() || null,
             })
-            .onConflictDoNothing();
-          successRows++;
+            .onConflictDoNothing()
+            .returning({ id: suppliers.id });
+          if (ins.length === 0) {
+            errors.push({ row: rowNum, message: `تم تخطيه: الكود ${r.code.trim()} موجود بالفعل` });
+          } else {
+            successRows++;
+          }
         } else if (entityType === "projects") {
           if (!r.code || !r.nameAr || !r.nameEn) {
-            throw new Error("Missing required columns: code, nameAr, nameEn");
+            throw new Error("أعمدة مطلوبة مفقودة: code, nameAr, nameEn");
           }
-          await db
+          const ins = await db
             .insert(projects)
             .values({
               code: r.code.trim(),
@@ -105,13 +115,18 @@ export async function POST(request: Request) {
               status: "active",
               ragStatus: "green",
             })
-            .onConflictDoNothing();
-          successRows++;
+            .onConflictDoNothing()
+            .returning({ id: projects.id });
+          if (ins.length === 0) {
+            errors.push({ row: rowNum, message: `تم تخطيه: الكود ${r.code.trim()} موجود بالفعل` });
+          } else {
+            successRows++;
+          }
         } else if (entityType === "contracts") {
           if (!r.contractNo || !r.titleAr || !r.titleEn) {
-            throw new Error("Missing required columns: contractNo, titleAr, titleEn");
+            throw new Error("أعمدة مطلوبة مفقودة: contractNo, titleAr, titleEn");
           }
-          await db
+          const ins = await db
             .insert(contracts)
             .values({
               contractNo: r.contractNo.trim(),
@@ -122,13 +137,18 @@ export async function POST(request: Request) {
               durationDays: Number(r.durationDays) || 365,
               status: "active",
             })
-            .onConflictDoNothing();
-          successRows++;
+            .onConflictDoNothing()
+            .returning({ id: contracts.id });
+          if (ins.length === 0) {
+            errors.push({ row: rowNum, message: `تم تخطيه: رقم العقد ${r.contractNo.trim()} موجود بالفعل` });
+          } else {
+            successRows++;
+          }
         }
       } catch (err) {
         errors.push({
           row: rowNum,
-          message: err instanceof Error ? err.message : "Row import failed",
+          message: err instanceof Error ? err.message : "فشل استيراد الصف",
         });
       }
     }
@@ -159,6 +179,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ data: job }, { status: 201 });
   } catch (error) {
     console.error("POST /api/imports error:", error);
-    return NextResponse.json({ error: "Import failed" }, { status: 500 });
+    return NextResponse.json({ error: "فشل الاستيراد" }, { status: 500 });
   }
 }

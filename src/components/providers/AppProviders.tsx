@@ -3,6 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { dictionary, type Dictionary, type Locale } from "@/lib/i18n";
 import type { RoleCode } from "@/lib/rbac";
+import { ToastContainer, type ToastItem } from "@/components/ui/Toast";
 
 type Theme = "light" | "dark";
 
@@ -29,6 +30,7 @@ interface AppContextValue {
   authLoading: boolean;
   refreshUser: () => Promise<void>;
   logout: () => Promise<void>;
+  showToast: (message: string, type?: "success" | "error") => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -38,6 +40,19 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<Theme>("light");
   const [user, setUser] = useState<ClientUser | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+
+  const showToast = useCallback((message: string, type: "success" | "error" = "success") => {
+    const id = Date.now() + Math.floor(Math.random() * 1000);
+    setToasts((prev) => [...prev, { id, message, type }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((item) => item.id !== id));
+    }, 4000);
+  }, []);
+
+  const dismissToast = useCallback((id: number) => {
+    setToasts((prev) => prev.filter((item) => item.id !== id));
+  }, []);
 
   const refreshUser = useCallback(async () => {
     try {
@@ -107,9 +122,11 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
         authLoading,
         refreshUser,
         logout,
+        showToast,
       }}
     >
       {children}
+      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </AppContext.Provider>
   );
 }

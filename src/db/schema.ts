@@ -110,6 +110,7 @@ export const projects = pgTable("projects", {
   expectedProfit: numeric("expected_profit", { precision: 14, scale: 2 }).default("0"),
   startDate: varchar("start_date", { length: 32 }),
   endDate: varchar("end_date", { length: 32 }),
+  isArchived: boolean("is_archived").default(false).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -214,6 +215,7 @@ export const contracts = pgTable(
     delayPenaltyCapPct: numeric("delay_penalty_cap_pct", { precision: 5, scale: 2 }).default("10"),
     status: varchar("status", { length: 32 }).default("active").notNull(),
     notes: text("notes"),
+    isArchived: boolean("is_archived").default(false).notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (t) => [
@@ -269,6 +271,7 @@ export const quotations = pgTable("quotations", {
   status: varchar("status", { length: 32 }).default("draft").notNull(),
   convertedContractId: integer("converted_contract_id"),
   convertedProjectId: integer("converted_project_id"),
+  isArchived: boolean("is_archived").default(false).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -314,6 +317,7 @@ export const contractGuarantees = pgTable(
     expiryDate: varchar("expiry_date", { length: 32 }).notNull(),
     status: varchar("status", { length: 32 }).default("active").notNull(),
     notes: text("notes"),
+    isArchived: boolean("is_archived").default(false).notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (t) => [index("idx_guarantee_contract").on(t.contractId)]
@@ -455,6 +459,7 @@ export const ipcs = pgTable(
     dueDate: varchar("due_date", { length: 32 }),
     status: varchar("status", { length: 32 }).default("draft").notNull(),
     notes: text("notes"),
+    isArchived: boolean("is_archived").default(false).notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (t) => [index("idx_ipc_project").on(t.projectId)]
@@ -608,6 +613,7 @@ export const employees = pgTable("employees", {
   insuranceExpiry: varchar("insurance_expiry", { length: 32 }),
   salary: numeric("salary", { precision: 10, scale: 2 }).default("0"),
   status: varchar("status", { length: 32 }).default("active").notNull(),
+  isArchived: boolean("is_archived").default(false).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -621,4 +627,19 @@ export const notifications = pgTable("notifications", {
   isRead: boolean("is_read").default(false).notNull(),
   linkUrl: varchar("link_url", { length: 255 }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const documentSequences = pgTable("document_sequences", {
+  id: serial("id").primaryKey(),
+  docType: varchar("doc_type", { length: 32 }).notNull(),
+  year: integer("year").notNull(),
+  lastNumber: integer("last_number").default(0).notNull(),
+});
+
+export const loginAttempts = pgTable("login_attempts", {
+  id: serial("id").primaryKey(),
+  email: varchar("email", { length: 255 }).notNull().unique(),
+  failedCount: integer("failed_count").default(0).notNull(),
+  lockedUntil: timestamp("locked_until"),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

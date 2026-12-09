@@ -5,7 +5,8 @@ import Link from "next/link";
 import { HardHat, Lock, EyeOff, ShieldCheck } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
-import { formatSAR } from "@/lib/dates";
+import { formatSAR, formatPercent } from "@/lib/dates";
+import { translateRole } from "@/lib/i18n";
 
 interface ProjectItem {
   id: number;
@@ -89,7 +90,7 @@ export default function ProjectsPage() {
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="px-3 py-1.5 rounded-lg bg-secondary text-secondary-foreground font-semibold inline-flex items-center gap-1.5">
               <ShieldCheck className="h-3.5 w-3.5" />
-              {user?.roleCode}
+              {translateRole(user?.roleCode, locale)}
             </span>
             {!meta.financialsVisible && (
               <span className="px-3 py-1.5 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-400 font-semibold inline-flex items-center gap-1.5">
@@ -158,7 +159,7 @@ export default function ProjectsPage() {
               <div className="space-y-1.5">
                 <div className="flex justify-between text-xs">
                   <span>{locale === "ar" ? "الإنجاز الفعلي" : "Actual Progress"}</span>
-                  <span className="font-bold">{p.progressPct}%</span>
+                  <span className="font-bold">{formatPercent(p.progressPct, locale)}</span>
                 </div>
                 <div className="h-2 rounded-full bg-muted overflow-hidden">
                   <div

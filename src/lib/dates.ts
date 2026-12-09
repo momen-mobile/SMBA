@@ -34,9 +34,24 @@ export function formatDualDate(date: Date | string, locale: AppLocale = "ar") {
   };
 }
 
+export function formatNumber(val: number | string | null | undefined, locale: AppLocale = "ar"): string {
+  const num = typeof val === "string" ? parseFloat(val) : (val ?? 0);
+  if (Number.isNaN(num)) return locale === "ar" ? "٠" : "0";
+  return new Intl.NumberFormat(locale === "ar" ? "ar-SA" : "en-SA").format(num);
+}
+
+export function formatPercent(val: number | string | null | undefined, locale: AppLocale = "ar"): string {
+  const num = typeof val === "string" ? parseFloat(val) : (val ?? 0);
+  if (Number.isNaN(num)) return locale === "ar" ? "٠٪" : "0%";
+  const formatted = new Intl.NumberFormat(locale === "ar" ? "ar-SA" : "en-SA", {
+    maximumFractionDigits: 1,
+  }).format(num);
+  return locale === "ar" ? `${formatted}٪` : `${formatted}%`;
+}
+
 export function formatSAR(amount: number | string | null | undefined, locale: AppLocale = "ar"): string {
   const num = typeof amount === "string" ? parseFloat(amount) : (amount ?? 0);
-  if (Number.isNaN(num)) return locale === "ar" ? "0 ر.س" : "SAR 0";
+  if (Number.isNaN(num)) return locale === "ar" ? "٠٫٠٠ ر.س" : "SAR 0.00";
   const formatted = new Intl.NumberFormat(locale === "ar" ? "ar-SA" : "en-SA", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,

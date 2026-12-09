@@ -5,7 +5,7 @@ import Link from "next/link";
 import { FileSpreadsheet, Printer, ArrowRightCircle, CheckCircle2, Lock } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
-import { formatSAR } from "@/lib/dates";
+import { formatSAR, formatPercent } from "@/lib/dates";
 
 interface BoqItemRow {
   id: number;
@@ -46,7 +46,7 @@ interface QuotationRow {
 }
 
 export default function QuotationsPage() {
-  const { locale, user } = useApp();
+  const { locale, user, showToast } = useApp();
   const [quotes, setQuotes] = useState<QuotationRow[]>([]);
   const [clients, setClients] = useState<{ id: number; nameAr: string; nameEn: string }[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -111,11 +111,14 @@ export default function QuotationsPage() {
         ],
       }),
     });
+    const json = await res.json();
     if (res.ok) {
-      const json = await res.json();
+      showToast(locale === "ar" ? "تم حفظ عرض السعر بنجاح" : "Quotation saved");
       setShowNew(false);
       setSelectedId(json.data?.id ?? null);
       loadQuotes();
+    } else {
+      showToast(json.error || "تعذر حفظ عرض السعر", "error");
     }
   }
 
@@ -124,18 +127,25 @@ export default function QuotationsPage() {
   }, []);
 
   async function handleConvert(quoteId: number) {
+    if (converting) return;
     setConverting(true);
     setConvertMsg(null);
     try {
       const res = await fetch(`/api/quotations/${quoteId}/convert`, { method: "POST" });
       const json = await res.json();
       if (res.ok) {
-        setConvertMsg(
-          locale === "ar"
-            ? `تم تحويل العرض بنجاح إلى عقد (${json.contract?.contractNo ?? ""}) ومشروع (${json.project?.code ?? ""})!`
-            : `Converted to Contract (${json.contract?.contractNo ?? ""}) and Project (${json.project?.code ?? ""})!`
-        );
+        const msg = json.alreadyConverted
+          ? locale === "ar"
+            ? `العرض ده اتحوّل قبل كده (${json.contract?.contractNo ?? ""} / ${json.project?.code ?? ""})`
+            : `Already converted (${json.contract?.contractNo ?? ""})`
+          : locale === "ar"
+          ? `تم تحويل العرض بنجاح إلى عقد (${json.contract?.contractNo ?? ""}) ومشروع (${json.project?.code ?? ""})!`
+          : `Converted to Contract (${json.contract?.contractNo ?? ""}) and Project (${json.project?.code ?? ""})!`;
+        setConvertMsg(msg);
+        showToast(msg);
         loadQuotes();
+      } else {
+        showToast(json.error || "تعذر التحويل", "error");
       }
     } finally {
       setConverting(false);

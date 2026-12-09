@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { Grid, CheckCircle2, Clock, Sparkles } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
+import { formatNumber } from "@/lib/dates";
 
 type FeatureStatus = "working" | "prototype" | "planned";
 
@@ -16,47 +17,86 @@ interface FeatureRow {
   status: FeatureStatus;
 }
 
-const MODULES_SPEC: { module: string; count: number; route: string; ar: string; en: string; status: FeatureStatus }[] = [
-  { module: "Auth & RBAC", count: 10, route: "/admin", ar: "المصادقة وصلاحيات الأدوار والمشاريع وسجل التدقيق", en: "Auth, 8-role RBAC, project isolation & audit log", status: "working" },
-  { module: "Company & Brand", count: 6, route: "/company", ar: "ملف الشركة والهوية والهيكل التنظيمي والترويسة", en: "Company profile, org chart & print header", status: "working" },
-  { module: "Clients & Tenders", count: 10, route: "/tenders", ar: "سجل العملاء وخط أنابيب المناقصات وحالاتها", en: "Client registry & tender pipeline", status: "working" },
-  { module: "BOQ & Quotations", count: 12, route: "/quotations", ar: "جداول الكميات الهرمية وتحليل الأسعار وVAT 15% والتحويل لعقد", en: "Hierarchical BOQ, pricing, 15% VAT & convert to contract", status: "working" },
-  { module: "Contracts & Bonds", count: 12, route: "/contracts", ar: "العقود وجدول الدفعات والضمانات وتنبيهات 30/60/90 يوم", en: "Contracts, payment schedules & 30/60/90d bond alerts", status: "working" },
-  { module: "Projects & WBS", count: 14, route: "/projects", ar: "ملف المشروع وWBS/Gantt ومنحنى S والمخاطر والاستلام", en: "Project file, WBS/Gantt, S-curve, risks & handovers", status: "working" },
-  { module: "Daily Site Reports", count: 10, route: "/daily-reports", ar: "التقرير اليومي للموقع والتوقيع الإلكتروني والطباعة", en: "Mobile daily site report, e-signature & PDF print", status: "working" },
-  { module: "IPCs & Collections", count: 12, route: "/ipcs", ar: "المستخلصات وخصم المقدمة والمحجوز والتحصيل والمتأخرات", en: "IPCs, deductions, collections & overdue alerts", status: "working" },
-  { module: "Change Orders", count: 6, route: "/change-orders", ar: "أوامر التغيير ومطالبات التمديد الزمني", en: "Change orders & time-extension claims", status: "working" },
-  { module: "Documents & Letters", count: 12, route: "/documents", ar: "مستودع الوثائق والترقيم المسلسل وGoogle Drive", en: "Document hub, serial letters & Google Drive links", status: "working" },
-  { module: "DOA Approvals", count: 7, route: "/approvals", ar: "محرك الموافقات (إدارة المشاريع ← مدير المشروع ← المدير العام)", en: "DOA approval workflow chain", status: "working" },
-  { module: "Procurement & HR", count: 8, route: "/procurement", ar: "طلبات التسعير RFQ والموردون والعمالة وتنبيهات الإقامات", en: "RFQs, suppliers, subcontractors & HR iqama alerts", status: "working" },
-  { module: "Dashboards & Import", count: 8, route: "/reports", ar: "لوحات الإدارة الـ8 وتقارير الإنجاز وJob Costing والاستيراد", en: "8 dashboards, KPIs, WIP & CSV import center", status: "prototype" },
+const FEATURES_LIST: Omit<FeatureRow, "id">[] = [
+  // Auth & RBAC
+  { module: "Auth & RBAC", titleAr: "تسجيل الدخول والخروج بجلسات JWT آمنة", titleEn: "JWT Sign-in & Sign-out", route: "/login", status: "working" },
+  { module: "Auth & RBAC", titleAr: "نظام 8 أدوار وظيفية معتمدة (RBAC)", titleEn: "8-Role RBAC System", route: "/admin", status: "working" },
+  { module: "Auth & RBAC", titleAr: "عزل المشاريع على مستوى أعضاء المشروع", titleEn: "Project-Level Isolation", route: "/projects", status: "working" },
+  { module: "Auth & RBAC", titleAr: "إخفاء الأسعار والأرباح عن مهندس الموقع والعميل", titleEn: "Sensitive Financial Field Masking", route: "/projects", status: "working" },
+  { module: "Auth & RBAC", titleAr: "مصفوفة صلاحيات تفاعلية من الخادم", titleEn: "Server-side Permissions Matrix", route: "/admin", status: "working" },
+  { module: "Auth & RBAC", titleAr: "سجل التدقيق الكامل (من/متى/IP/التغيير)", titleEn: "Audit Log with IP & Diff", route: "/admin", status: "working" },
+  { module: "Auth & RBAC", titleAr: "الحماية من محاولات الدخول المتكررة (429)", titleEn: "Login Rate Limiting", route: "/login", status: "working" },
+  // Company & Brand
+  { module: "Company & Brand", titleAr: "تعديل ملف الشركة والهوية المؤسسية", titleEn: "Editable Company Profile", route: "/company", status: "working" },
+  { module: "Company & Brand", titleAr: "الهيكل التنظيمي المعتمد للشركة", titleEn: "Company Organization Chart", route: "/company", status: "working" },
+  { module: "Company & Brand", titleAr: "ترويسة الطباعة الرسمية بالشعار والرقم الضريبي", titleEn: "Official Print Header with Logo & VAT", route: "/company", status: "working" },
+  // Clients & Tenders
+  { module: "Clients & Tenders", titleAr: "سجل العملاء (خاص / حكومي / شبه حكومي)", titleEn: "Client Registry", route: "/clients", status: "working" },
+  { module: "Clients & Tenders", titleAr: "إنشاء وأرشفة العملاء مع التحقق", titleEn: "Client Create & Archive", route: "/clients", status: "working" },
+  { module: "Clients & Tenders", titleAr: "خط أنابيب المناقصات وحالاتها الخمس", titleEn: "Tender Pipeline & Statuses", route: "/tenders", status: "working" },
+  { module: "Clients & Tenders", titleAr: "تحديث حالة المناقصة بصلاحيات الاعتماد", titleEn: "Tender Status Transition", route: "/tenders", status: "working" },
+  // BOQ & Quotations
+  { module: "BOQ & Quotations", titleAr: "جدول كميات هرمي (أقسام وبنود)", titleEn: "Hierarchical BOQ Structure", route: "/quotations", status: "working" },
+  { module: "BOQ & Quotations", titleAr: "تحليل سعر البند (مواد/عمالة/معدات/مقاول/مصاريف)", titleEn: "Item Cost Breakdown Analysis", route: "/quotations", status: "working" },
+  { module: "BOQ & Quotations", titleAr: "حساب المصاريف الإدارية والأرباح والاحتياطي وVAT 15%", titleEn: "Overhead, Profit, Contingency & 15% VAT", route: "/quotations", status: "working" },
+  { module: "BOQ & Quotations", titleAr: "طباعة عرض السعر PDF بقالب الشركة", titleEn: "Printable Quotation PDF", route: "/quotations", status: "working" },
+  { module: "BOQ & Quotations", titleAr: "تحويل العرض الفائز إلى عقد + مشروع بضغطة واحدة", titleEn: "1-Click Convert Quote to Contract + Project", route: "/quotations", status: "working" },
+  // Contracts & Bonds
+  { module: "Contracts & Bonds", titleAr: "سجل العقود (مقطوعية/وحدات/تكلفة+نسبة/تسليم مفتاح)", titleEn: "Contracts Registry & Types", route: "/contracts", status: "working" },
+  { module: "Contracts & Bonds", titleAr: "نسب الدفعة المقدمة والمحجوز وغرامات التأخير", titleEn: "Advance, Retention & Delay Cap", route: "/contracts", status: "working" },
+  { module: "Contracts & Bonds", titleAr: "الضمانات البنكية وبوالص التأمين", titleEn: "Bank Guarantees & Insurance", route: "/guarantees", status: "working" },
+  { module: "Contracts & Bonds", titleAr: "تنبيهات انتهاء الضمانات (30 / 60 / 90 يوماً)", titleEn: "30/60/90-Day Guarantee Expiry Alerts", route: "/guarantees", status: "working" },
+  // Projects & Execution
+  { module: "Projects & WBS", titleAr: "ملف المشروع الموحد مع حالة RAG", titleEn: "Unified Project File & RAG Status", route: "/projects", status: "working" },
+  { module: "Projects & WBS", titleAr: "هيكل تجزئة العمل والجدول الزمني (WBS / Gantt)", titleEn: "WBS & Gantt Timeline", route: "/projects/1", status: "working" },
+  { module: "Projects & WBS", titleAr: "منحنى S (المخطط مقابل الفعلي) وتحذير التأخير المبكر", titleEn: "S-Curve & Early Delay Warning", route: "/projects/1", status: "working" },
+  { module: "Projects & WBS", titleAr: "سجل المخاطر والقضايا وخطط المعالجة", titleEn: "Risks & Issues Register", route: "/projects/1", status: "working" },
+  { module: "Projects & WBS", titleAr: "محاضر الاستلام وقائمة الملاحظات (Punch List)", titleEn: "Handovers & Punch List", route: "/projects/1", status: "working" },
+  // Daily Reports
+  { module: "Daily Site Reports", titleAr: "التقرير اليومي للموقع المتوافق مع الجوال", titleEn: "Mobile-Friendly Daily Site Report", route: "/daily-reports", status: "working" },
+  { module: "Daily Site Reports", titleAr: "التوقيع الإلكتروني المرسوم على التقرير اليومي", titleEn: "Drawn E-Signature on Daily Reports", route: "/daily-reports", status: "working" },
+  { module: "Daily Site Reports", titleAr: "التجميع الأسبوعي والشهري للعمالة والمعدات", titleEn: "Weekly/Monthly Labor Roll-ups", route: "/daily-reports", status: "working" },
+  { module: "Daily Site Reports", titleAr: "طباعة التقرير اليومي بشعار الشركة والتوقيع", titleEn: "Printable Daily Report PDF", route: "/daily-reports", status: "working" },
+  // IPCs & Collections
+  { module: "IPCs & Collections", titleAr: "المستخلص الجاري والختامي بترقيم تسلسلي", titleEn: "Interim & Final IPCs with Serial No.", route: "/ipcs", status: "working" },
+  { module: "IPCs & Collections", titleAr: "خصم الدفعة المقدمة والمحجوز آلياً من نسب العقد", titleEn: "Contract-Driven Advance & Retention Deductions", route: "/ipcs", status: "working" },
+  { module: "IPCs & Collections", titleAr: "التحصيل الفعلي والدفعات الجزئية ومنع التجاوز", titleEn: "Collections & Over-Collection Guard", route: "/ipcs", status: "working" },
+  { module: "IPCs & Collections", titleAr: "تنبيهات المستخلصات المتأخرة وطباعة PDF", titleEn: "Overdue IPC Alerts & Print", route: "/ipcs", status: "working" },
+  { module: "Change Orders", titleAr: "أوامر التغيير ومطالبات التمديد الزمني (EOT)", titleEn: "Change Orders & Time Extensions", route: "/change-orders", status: "working" },
+  // Documents & Letters
+  { module: "Documents & Letters", titleAr: "مستودع الوثائق الموحد لكل مشروع", titleEn: "Per-Project Document Hub", route: "/documents", status: "working" },
+  { module: "Documents & Letters", titleAr: "ترقيم مسلسل تلقائي للخطابات الصادرة والواردة", titleEn: "Serial-Numbered Outgoing/Incoming Letters", route: "/documents", status: "working" },
+  { module: "Documents & Letters", titleAr: "ربط مجلدات وملفات Google Drive", titleEn: "Google Drive Link Integration", route: "/documents", status: "working" },
+  { module: "Documents & Letters", titleAr: "تتبع عدد مرات الفتح والبحث والتصفية", titleEn: "Open Tracking, Search & Category Filter", route: "/documents", status: "working" },
+  // Approvals, Procurement, HR
+  { module: "DOA Approvals", titleAr: "محرك الموافقات (إدارة المشاريع ← مدير المشروع ← المدير العام)", titleEn: "Multi-Step DOA Approval Chain", route: "/approvals", status: "working" },
+  { module: "Procurement & HR", titleAr: "سجل الموردين ومقاولي الباطن", titleEn: "Suppliers & Subcontractors Registry", route: "/procurement", status: "working" },
+  { module: "Procurement & HR", titleAr: "طلبات التسعير (RFQ) ومقارنة العروض والترسية", titleEn: "RFQ Quote Comparison & Award", route: "/procurement", status: "working" },
+  { module: "Procurement & HR", titleAr: "ملفات الموظفين وتوزيعهم وتنبيهات الإقامات (30 يوم)", titleEn: "Employee Roster & Iqama Expiry Alerts", route: "/hr", status: "working" },
+  // Dashboards, Import & Planned
+  { module: "Dashboards & Import", titleAr: "لوحات الإدارة الـ 8 وتقارير الإنجاز والربحية (WIP)", titleEn: "8 Role Dashboards & Job Costing WIP", route: "/reports", status: "working" },
+  { module: "Dashboards & Import", titleAr: "مركز استيراد CSV/Excel مع المعاينة وكشف المكرر", titleEn: "CSV/Excel Import with Duplicate Detection", route: "/imports", status: "working" },
+  { module: "Dashboards & Import", titleAr: "تصدير التقارير CSV وطباعة PDF + التواريخ الهجرية", titleEn: "CSV/PDF Export & Hijri-Gregorian Dates", route: "/reports", status: "working" },
+  { module: "Dashboards & Import", titleAr: "اللودر المعماري المخصص وتحسين الأداء", titleEn: "Branded SMBA Loader & Performance", route: "/", status: "working" },
+  // Interactive Prototypes
+  { module: "Dashboards & Import", titleAr: "محاكاة إشعارات واتساب والبريد الإلكتروني", titleEn: "Simulated WhatsApp & Email Notification Log", route: "/reports", status: "prototype" },
+  { module: "Documents & Letters", titleAr: "رفع ملفات مباشرة على السحابة (S3/Blob)", titleEn: "Direct Cloud File Upload (S3/Blob)", route: "/documents", status: "prototype" },
+  { module: "Daily Site Reports", titleAr: "تطبيق الموقع دون اتصال (Offline PWA Sync)", titleEn: "Offline PWA Site Sync", route: "/daily-reports", status: "prototype" },
+  // Planned Phase 2+
+  { module: "Planned Phase 2+", titleAr: "الربط مع الفوترة الإلكترونية (ZATCA المرحلة الثانية)", titleEn: "ZATCA Phase 2 E-Invoicing Integration", route: "/ipcs", status: "planned" },
+  { module: "Planned Phase 2+", titleAr: "التكامل مع منصة اعتماد الحكومية", titleEn: "Etimad Platform Integration", route: "/tenders", status: "planned" },
+  { module: "Planned Phase 2+", titleAr: "الربط المحاسبي الكامل (دفتر الأستاذ والقيود)", titleEn: "Full General Ledger & Accounting Integration", route: "/reports", status: "planned" },
+  { module: "Planned Phase 2+", titleAr: "الربط المباشر مع Google Drive API (OAuth)", titleEn: "Live Google Drive API OAuth Sync", route: "/documents", status: "planned" },
 ];
 
-const ALL_FEATURES: FeatureRow[] = (() => {
-  const list: FeatureRow[] = [];
-  let idx = 1;
-  for (const m of MODULES_SPEC) {
-    for (let k = 1; k <= m.count; k++) {
-      const status: FeatureStatus =
-        idx > 112 ? "planned" : idx > 96 ? "prototype" : m.status;
-      list.push({
-        id: idx++,
-        module: m.module,
-        titleAr: `${m.ar} — بند #${k}`,
-        titleEn: `${m.en} — Item #${k}`,
-        route: m.route,
-        status,
-      });
-    }
-  }
-  return list;
-})();
+const ALL_FEATURES: FeatureRow[] = FEATURES_LIST.map((f, i) => ({ id: i + 1, ...f }));
 
 export default function CoveragePage() {
   const { locale } = useApp();
   const [moduleFilter, setModuleFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
 
+  const modules = Array.from(new Set(ALL_FEATURES.map((f) => f.module)));
   const filtered = ALL_FEATURES.filter((f) => {
     const mOk = moduleFilter === "all" || f.module === moduleFilter;
     const sOk = statusFilter === "all" || f.status === statusFilter;
@@ -72,12 +112,16 @@ export default function CoveragePage() {
       <div>
         <h1 className="text-2xl font-extrabold flex items-center gap-2">
           <Grid className="h-6 w-6 text-primary" />
-          <span>{locale === "ar" ? `مصفوفة التغطية الكاملة (${ALL_FEATURES.length} ميزة)` : `Full Coverage Matrix (${ALL_FEATURES.length} Features)`}</span>
+          <span>
+            {locale === "ar"
+              ? `مصفوفة التغطية الكاملة (${formatNumber(ALL_FEATURES.length, locale)} ميزة فعلية)`
+              : `Coverage Matrix (${ALL_FEATURES.length} Features)`}
+          </span>
         </h1>
         <p className="text-sm text-muted-foreground">
           {locale === "ar"
-            ? "ربط شفاف لكل ميزة مطلوبة في الوثيقة بشاشتها الفعلية في النظام وحالة تنفيذها"
-            : "Transparent mapping of every requested feature to its live screen and implementation status"}
+            ? "ربط شفاف لكل ميزة مطلوبة بشاشتها الفعلية وحالتها الحقيقية في النظام"
+            : "Transparent mapping of every feature to its live screen and actual status"}
         </p>
       </div>
 
@@ -85,9 +129,9 @@ export default function CoveragePage() {
         <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 flex items-center justify-between">
           <div>
             <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-              {locale === "ar" ? "✅ تعمل بالكامل (CRUD + DB)" : "✅ Working (Full CRUD + DB)"}
+              {locale === "ar" ? "✅ تعمل بالكامل (DB + RBAC)" : "✅ Working (DB + RBAC)"}
             </div>
-            <div className="text-2xl font-extrabold mt-1">{workingCount}</div>
+            <div className="text-2xl font-extrabold mt-1">{formatNumber(workingCount, locale)}</div>
           </div>
           <CheckCircle2 className="h-6 w-6 text-emerald-600" />
         </div>
@@ -96,7 +140,7 @@ export default function CoveragePage() {
             <div className="text-xs font-semibold text-amber-700 dark:text-amber-300">
               {locale === "ar" ? "🟡 نموذج تفاعلي" : "🟡 Interactive Prototype"}
             </div>
-            <div className="text-2xl font-extrabold mt-1">{protoCount}</div>
+            <div className="text-2xl font-extrabold mt-1">{formatNumber(protoCount, locale)}</div>
           </div>
           <Sparkles className="h-6 w-6 text-amber-600" />
         </div>
@@ -105,7 +149,7 @@ export default function CoveragePage() {
             <div className="text-xs font-semibold text-muted-foreground">
               {locale === "ar" ? "⏳ مخطط لها (المرحلة 2)" : "⏳ Planned (Phase 2+)"}
             </div>
-            <div className="text-2xl font-extrabold mt-1">{plannedCount}</div>
+            <div className="text-2xl font-extrabold mt-1">{formatNumber(plannedCount, locale)}</div>
           </div>
           <Clock className="h-6 w-6 text-muted-foreground" />
         </div>
@@ -114,8 +158,8 @@ export default function CoveragePage() {
       <div className="flex flex-wrap gap-3">
         <select value={moduleFilter} onChange={(e) => setModuleFilter(e.target.value)} className="h-10 px-3 rounded-xl border border-border bg-card text-sm">
           <option value="all">{locale === "ar" ? "جميع الوحدات" : "All Modules"}</option>
-          {MODULES_SPEC.map((m) => (
-            <option key={m.module} value={m.module}>{m.module}</option>
+          {modules.map((m) => (
+            <option key={m} value={m}>{m}</option>
           ))}
         </select>
         <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="h-10 px-3 rounded-xl border border-border bg-card text-sm">
@@ -132,7 +176,7 @@ export default function CoveragePage() {
             <tr>
               <th className="p-3 text-start">#</th>
               <th className="p-3 text-start">{locale === "ar" ? "الوحدة" : "Module"}</th>
-              <th className="p-3 text-start">{locale === "ar" ? "الميزة المطلوبة" : "Feature"}</th>
+              <th className="p-3 text-start">{locale === "ar" ? "الميزة" : "Feature"}</th>
               <th className="p-3 text-start">{locale === "ar" ? "الحالة" : "Status"}</th>
               <th className="p-3 text-start">{locale === "ar" ? "الشاشة" : "Screen"}</th>
             </tr>
@@ -140,7 +184,7 @@ export default function CoveragePage() {
           <tbody className="divide-y divide-border">
             {filtered.map((f) => (
               <tr key={f.id} className="hover:bg-muted/30">
-                <td className="p-3 font-mono">{f.id}</td>
+                <td className="p-3 font-mono">{formatNumber(f.id, locale)}</td>
                 <td className="p-3 font-semibold">{f.module}</td>
                 <td className="p-3">{locale === "ar" ? f.titleAr : f.titleEn}</td>
                 <td className="p-3">

@@ -5,6 +5,8 @@ import Link from "next/link";
 import { ShoppingCart, Star, Lock, Plus } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
+import { formatSAR, formatNumber } from "@/lib/dates";
+import { translateStatus } from "@/lib/i18n";
 
 interface SupplierRow {
   id: number;
@@ -238,7 +240,7 @@ export default function ProcurementPage() {
                     <span className="font-mono text-muted-foreground me-2">{rfq.rfqNo}</span>
                     {locale === "ar" ? rfq.titleAr : rfq.titleEn}
                   </div>
-                  <span className="px-2.5 py-0.5 rounded-full bg-secondary text-xs font-semibold">{rfq.status}</span>
+                  <span className="px-2.5 py-0.5 rounded-full bg-secondary text-xs font-semibold">{translateStatus(rfq.status, locale)}</span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   {rfq.quotes.map((q) => (
@@ -249,8 +251,8 @@ export default function ProcurementPage() {
                       }`}
                     >
                       <div className="font-bold">{q.supplier ? (locale === "ar" ? q.supplier.nameAr : q.supplier.nameEn) : "-"}</div>
-                      <div className="font-mono text-sm font-extrabold">{q.quotedAmount} SAR</div>
-                      <div className="text-muted-foreground">{q.deliveryDays} {locale === "ar" ? "يوم توريد" : "days"}</div>
+                      <div className="font-mono text-sm font-extrabold">{formatSAR(q.quotedAmount, locale)}</div>
+                      <div className="text-muted-foreground">{formatNumber(q.deliveryDays, locale)} {locale === "ar" ? "يوم توريد" : "days"}</div>
                       {!q.isSelected && (
                         <button
                           onClick={async () => {

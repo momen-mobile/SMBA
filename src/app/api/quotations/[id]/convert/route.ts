@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { db, quotations, projects, contracts, boqItems, clients } from "@/db";
 import { getSessionUser, logAudit } from "@/lib/auth";
+import { formatSerial } from "@/lib/sequences";
 
 export async function POST(
   _request: Request,
@@ -20,34 +21,63 @@ export async function POST(
 
     const { id } = await context.params;
     const quoteId = Number(id);
-    const [quote] = await db
-      .select()
-      .from(quotations)
-      .where(eq(quotations.id, quoteId))
-      .limit(1);
-
-    if (!quote) {
-      return NextResponse.json({ error: "Quotation not found" }, { status: 404 });
+    if (!Number.isInteger(quoteId)) {
+      return NextResponse.json({ error: "معرّف العرض غير صالح" }, { status: 400 });
     }
-    if (quote.convertedContractId && quote.convertedProjectId) {
+
+    // T6: Atomic conditional lock prevents duplicate concurrent conversion
+    const [lockedQuote] = await db
+      .update(quotations)
+      .set({ status: "won" })
+      .where(and(eq(quotations.id, quoteId), isNull(quotations.convertedProjectId)))
+      .returning();
+
+    if (!lockedQuote) {
+      const [existingQuote] = await db
+        .select()
+        .from(quotations)
+        .where(eq(quotations.id, quoteId))
+        .limit(1);
+
+      if (!existingQuote) {
+        return NextResponse.json({ error: "عرض السعر غير موجود" }, { status: 404 });
+      }
+
+      const [existingProj] = existingQuote.convertedProjectId
+        ? await db.select().from(projects).where(eq(projects.id, existingQuote.convertedProjectId)).limit(1)
+        : [];
+      const [existingCnt] = existingQuote.convertedContractId
+        ? await db.select().from(contracts).where(eq(contracts.id, existingQuote.convertedContractId)).limit(1)
+        : [];
+
       return NextResponse.json({
-        message: "Already converted",
-        contractId: quote.convertedContractId,
-        projectId: quote.convertedProjectId,
+        alreadyConverted: true,
+        message: "العرض ده اتحوّل قبل كده",
+        project: existingProj ?? null,
+        contract: existingCnt ?? null,
       });
     }
 
-    const [client] = quote.clientId
-      ? await db.select().from(clients).where(eq(clients.id, quote.clientId)).limit(1)
+    const [client] = lockedQuote.clientId
+      ? await db.select().from(clients).where(eq(clients.id, lockedQuote.clientId)).limit(1)
       : [];
 
-    const suffix = String(Date.now()).slice(-4);
+    const projectCode = await formatSerial("PRJ-QT", "prj", 4);
+    const contractNo = await formatSerial("CNT-QT", "cnt", 4);
+
+    // T12: Expected profit excludes overhead & contingency
+    const totalBeforeVat = Number(lockedQuote.totalBeforeVat);
+    const subtotalCost = Number(lockedQuote.subtotalCost);
+    const overheadPct = Number(lockedQuote.overheadPct);
+    const costWithOverhead = subtotalCost * (1 + overheadPct / 100);
+    const expectedProfit = Math.max(0, Number((totalBeforeVat - costWithOverhead).toFixed(2)));
+
     const [newProject] = await db
       .insert(projects)
       .values({
-        code: `PRJ-QT-${suffix}`,
-        nameAr: quote.titleAr.replace(/^عرض سعر:\s*/u, ""),
-        nameEn: quote.titleEn.replace(/^Quotation:\s*/iu, ""),
+        code: projectCode,
+        nameAr: lockedQuote.titleAr.replace(/^عرض سعر:\s*/u, ""),
+        nameEn: lockedQuote.titleEn.replace(/^Quotation:\s*/iu, ""),
         clientNameAr: client?.nameAr ?? null,
         clientNameEn: client?.nameEn ?? null,
         sector: client?.sector ?? "private",
@@ -57,12 +87,10 @@ export async function POST(
         ragStatus: "green",
         progressPct: 0,
         plannedPct: 5,
-        contractValue: quote.totalBeforeVat,
-        budgetCost: quote.subtotalCost,
+        contractValue: totalBeforeVat.toFixed(2),
+        budgetCost: costWithOverhead.toFixed(2),
         actualCost: "0.00",
-        expectedProfit: (
-          Number(quote.totalBeforeVat) - Number(quote.subtotalCost)
-        ).toFixed(2),
+        expectedProfit: expectedProfit.toFixed(2),
         startDate: new Date().toISOString().slice(0, 10),
       })
       .returning();
@@ -70,13 +98,13 @@ export async function POST(
     const [newContract] = await db
       .insert(contracts)
       .values({
-        contractNo: `CNT-QT-${suffix}`,
+        contractNo,
         projectId: newProject.id,
-        clientId: quote.clientId,
+        clientId: lockedQuote.clientId,
         titleAr: `عقد: ${newProject.nameAr}`,
         titleEn: `Contract: ${newProject.nameEn}`,
         contractType: "lump_sum",
-        value: quote.totalBeforeVat,
+        value: totalBeforeVat.toFixed(2),
         durationDays: 365,
         startDate: new Date().toISOString().slice(0, 10),
         advancePct: "10.00",
@@ -89,28 +117,28 @@ export async function POST(
     await db
       .update(boqItems)
       .set({ projectId: newProject.id })
-      .where(eq(boqItems.quotationId, quote.id));
+      .where(eq(boqItems.quotationId, lockedQuote.id));
 
     await db
       .update(quotations)
       .set({
-        status: "won",
         convertedContractId: newContract.id,
         convertedProjectId: newProject.id,
       })
-      .where(eq(quotations.id, quote.id));
+      .where(eq(quotations.id, lockedQuote.id));
 
     await logAudit({
       userId: user.id,
       userEmail: user.email,
       action: "UPDATE",
       entityType: "quotation_convert",
-      entityId: quote.id,
+      entityId: lockedQuote.id,
       newValues: {
         projectId: newProject.id,
         projectCode: newProject.code,
         contractId: newContract.id,
         contractNo: newContract.contractNo,
+        expectedProfit,
       },
     });
 
@@ -120,6 +148,6 @@ export async function POST(
     });
   } catch (error) {
     console.error("POST /api/quotations/[id]/convert error:", error);
-    return NextResponse.json({ error: "Conversion failed" }, { status: 500 });
+    return NextResponse.json({ error: "فشل تحويل العرض إلى عقد ومشروع" }, { status: 500 });
   }
 }

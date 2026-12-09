@@ -1,17 +1,18 @@
 import { NextResponse } from "next/server";
-import { desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
-import { db, ipcs, collections, projects } from "@/db";
+import { db, ipcs, collections, projects, contracts } from "@/db";
 import { ensureOperationsSeeded } from "@/db/seed-operations";
 import { getSessionUser, logAudit } from "@/lib/auth";
 import { isFinancialViewer, seesAllProjects } from "@/lib/rbac";
+import { formatSerial } from "@/lib/sequences";
 
 export const dynamic = "force-dynamic";
 
 const createIpcSchema = z.object({
   projectId: z.coerce.number().int(),
   ipcType: z.enum(["interim", "final"]).default("interim"),
-  currentAmount: z.coerce.number().positive(),
+  currentAmount: z.coerce.number().positive("قيمة الأعمال الحالية يجب أن تكون أكبر من صفر"),
   changeOrdersAmount: z.coerce.number().min(0).default(0),
   dueDate: z.string().optional(),
   notes: z.string().optional(),
@@ -23,20 +24,27 @@ export async function GET() {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     if (!isFinancialViewer(user.roleCode)) {
-      return NextResponse.json({ error: "Forbidden: Financial access required" }, { status: 403 });
+      return NextResponse.json({ error: "غير مصرح لك بعرض المستخلصات" }, { status: 403 });
     }
 
     const allAccess = seesAllProjects(user.roleCode);
     const allProjects = allAccess
-      ? await db.select().from(projects)
+      ? await db.select().from(projects).where(eq(projects.isArchived, false))
       : user.assignedProjectIds.length > 0
-      ? await db.select().from(projects).where(inArray(projects.id, user.assignedProjectIds))
+      ? await db
+          .select()
+          .from(projects)
+          .where(and(inArray(projects.id, user.assignedProjectIds), eq(projects.isArchived, false)))
       : [];
 
     const projIds = allProjects.map((p) => p.id);
     const ipcList =
       projIds.length > 0
-        ? await db.select().from(ipcs).where(inArray(ipcs.projectId, projIds)).orderBy(desc(ipcs.id))
+        ? await db
+            .select()
+            .from(ipcs)
+            .where(and(inArray(ipcs.projectId, projIds), eq(ipcs.isArchived, false)))
+            .orderBy(desc(ipcs.id))
         : [];
     const colList = await db.select().from(collections).orderBy(desc(collections.id));
     const projMap = new Map(allProjects.map((p) => [p.id, p]));
@@ -50,7 +58,7 @@ export async function GET() {
     return NextResponse.json({ data, projects: allProjects });
   } catch (error) {
     console.error("GET /api/ipcs error:", error);
-    return NextResponse.json({ error: "Failed to load IPCs" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل المستخلصات" }, { status: 500 });
   }
 }
 
@@ -66,26 +74,65 @@ export async function POST(request: Request) {
     const body = await request.json();
     const parsed = createIpcSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: "Validation failed", details: parsed.error.flatten() }, { status: 400 });
+      return NextResponse.json(
+        { error: "بيانات المستخلص غير مكتملة", details: parsed.error.flatten() },
+        { status: 400 }
+      );
     }
 
-    const prevIpcs = await db.select().from(ipcs).where(eq(ipcs.projectId, parsed.data.projectId));
+    // T14: Verify project exists
+    const [proj] = await db
+      .select()
+      .from(projects)
+      .where(and(eq(projects.id, parsed.data.projectId), eq(projects.isArchived, false)))
+      .limit(1);
+    if (!proj) {
+      return NextResponse.json({ error: "المشروع غير موجود" }, { status: 400 });
+    }
+
+    // T13: Read advance & retention percentages from contract
+    const [contract] = await db
+      .select()
+      .from(contracts)
+      .where(and(eq(contracts.projectId, proj.id), eq(contracts.isArchived, false)))
+      .limit(1);
+    if (!contract) {
+      return NextResponse.json(
+        { error: "لا يوجد عقد مرتبط بهذا المشروع" },
+        { status: 400 }
+      );
+    }
+
+    const prevIpcs = await db
+      .select()
+      .from(ipcs)
+      .where(and(eq(ipcs.projectId, proj.id), eq(ipcs.isArchived, false)));
     const prevCum = prevIpcs.reduce((max, i) => Math.max(max, Number(i.cumulativeAmount)), 0);
+    const totalAdvanceRecovered = prevIpcs.reduce(
+      (sum, i) => sum + Number(i.advanceDeduction),
+      0
+    );
 
     const cur = parsed.data.currentAmount;
     const co = parsed.data.changeOrdersAmount;
-    const advDed = Number((cur * 0.1).toFixed(2));
-    const retDed = Number((cur * 0.1).toFixed(2));
+    const advPct = Number(contract.advancePct ?? 10) / 100;
+    const retPct = Number(contract.retentionPct ?? 10) / 100;
+    const maxAdvanceTotal = Number(contract.value) * advPct;
+    const remainingAdvanceToRecover = Math.max(0, maxAdvanceTotal - totalAdvanceRecovered);
+
+    const advDed = Number(Math.min(cur * advPct, remainingAdvanceToRecover).toFixed(2));
+    const retDed = Number((cur * retPct).toFixed(2));
     const netBeforeVat = Number((cur + co - advDed - retDed).toFixed(2));
     const vat = Number((netBeforeVat * 0.15).toFixed(2));
     const netPayable = Number((netBeforeVat + vat).toFixed(2));
-    const ipcNo = `IPC-2026-${String(Date.now()).slice(-4)}`;
+    const ipcNo = await formatSerial("IPC", "ipc", 3);
 
     const [created] = await db
       .insert(ipcs)
       .values({
         ipcNo,
-        projectId: parsed.data.projectId,
+        projectId: proj.id,
+        contractId: contract.id,
         ipcType: parsed.data.ipcType,
         previousCumulative: prevCum.toFixed(2),
         currentAmount: cur.toFixed(2),
@@ -98,7 +145,7 @@ export async function POST(request: Request) {
         netPayable: netPayable.toFixed(2),
         paidAmount: "0.00",
         dueDate: parsed.data.dueDate ?? new Date().toISOString().slice(0, 10),
-        status: "submitted",
+        status: "draft",
         notes: parsed.data.notes ?? null,
       })
       .returning();
@@ -109,13 +156,13 @@ export async function POST(request: Request) {
       action: "CREATE",
       entityType: "ipc",
       entityId: created.id,
-      newValues: { ipcNo, netPayable },
+      newValues: { ipcNo, netPayable, advDed, retDed },
     });
 
     return NextResponse.json({ data: created }, { status: 201 });
   } catch (error) {
     console.error("POST /api/ipcs error:", error);
-    return NextResponse.json({ error: "Failed to create IPC" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر إنشاء المستخلص" }, { status: 500 });
   }
 }
 
@@ -128,30 +175,50 @@ export async function PATCH(request: Request) {
     }
 
     const body = await request.json();
+
+    // T5: Reject manual status overrides from client
+    if (body.status !== undefined) {
+      return NextResponse.json(
+        { error: "لا يمكن تغيير حالة المستخلص يدوياً؛ تُحتسب الحالة من الموافقات والتحصيل فقط" },
+        { status: 400 }
+      );
+    }
+
     const ipcId = Number(body.ipcId);
-    const collectAmount = Number(body.collectAmount ?? 0);
-    const newStatus = body.status ? String(body.status) : null;
+    const collectAmount = Number(body.collectAmount);
+
+    if (!Number.isInteger(ipcId) || Number.isNaN(collectAmount) || collectAmount <= 0) {
+      return NextResponse.json(
+        { error: "مبلغ التحصيل يجب أن يكون أكبر من صفر" },
+        { status: 400 }
+      );
+    }
 
     const [existing] = await db.select().from(ipcs).where(eq(ipcs.id, ipcId)).limit(1);
-    if (!existing) return NextResponse.json({ error: "IPC not found" }, { status: 404 });
+    if (!existing) return NextResponse.json({ error: "المستخلص غير موجود" }, { status: 404 });
 
-    let nextPaid = Number(existing.paidAmount);
-    let computedStatus = newStatus ?? existing.status;
-
-    if (collectAmount > 0) {
-      nextPaid = Number((nextPaid + collectAmount).toFixed(2));
-      await db.insert(collections).values({
-        ipcId: existing.id,
-        projectId: existing.projectId,
-        paymentDate: new Date().toISOString().slice(0, 10),
-        amount: collectAmount.toFixed(2),
-        referenceNo: `COL-${String(Date.now()).slice(-5)}`,
-        paymentMethod: "bank_transfer",
-      });
-      if (nextPaid >= Number(existing.netPayable)) {
-        computedStatus = "paid";
-      }
+    // T4: Prevent collecting more than remaining netPayable
+    const remaining = Number((Number(existing.netPayable) - Number(existing.paidAmount)).toFixed(2));
+    if (collectAmount > remaining) {
+      return NextResponse.json(
+        {
+          error: `المبلغ أكبر من المتبقي على المستخلص (المتبقي: ${remaining.toLocaleString("en-US")} ر.س)`,
+        },
+        { status: 400 }
+      );
     }
+
+    const nextPaid = Number((Number(existing.paidAmount) + collectAmount).toFixed(2));
+    const computedStatus = nextPaid >= Number(existing.netPayable) ? "paid" : existing.status;
+
+    await db.insert(collections).values({
+      ipcId: existing.id,
+      projectId: existing.projectId,
+      paymentDate: new Date().toISOString().slice(0, 10),
+      amount: collectAmount.toFixed(2),
+      referenceNo: `COL-${String(Date.now()).slice(-5)}`,
+      paymentMethod: "bank_transfer",
+    });
 
     const [updated] = await db
       .update(ipcs)
@@ -163,15 +230,47 @@ export async function PATCH(request: Request) {
       userId: user.id,
       userEmail: user.email,
       action: "UPDATE",
-      entityType: "ipc",
+      entityType: "ipc_collection",
       entityId: ipcId,
       oldValues: { paidAmount: existing.paidAmount, status: existing.status },
-      newValues: { paidAmount: updated.paidAmount, status: updated.status },
+      newValues: { paidAmount: updated.paidAmount, status: updated.status, collected: collectAmount },
     });
 
     return NextResponse.json({ data: updated });
   } catch (error) {
     console.error("PATCH /api/ipcs error:", error);
-    return NextResponse.json({ error: "Failed to update IPC" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تسجيل التحصيل" }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    const user = await getSessionUser();
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!isFinancialViewer(user.roleCode)) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    const { searchParams } = new URL(request.url);
+    const id = Number(searchParams.get("id"));
+    if (!id) return NextResponse.json({ error: "Invalid id" }, { status: 400 });
+
+    const [updated] = await db
+      .update(ipcs)
+      .set({ isArchived: true })
+      .where(eq(ipcs.id, id))
+      .returning();
+
+    await logAudit({
+      userId: user.id,
+      userEmail: user.email,
+      action: "DELETE",
+      entityType: "ipc",
+      entityId: id,
+      newValues: { isArchived: true },
+    });
+
+    return NextResponse.json({ data: updated });
+  } catch {
+    return NextResponse.json({ error: "تعذر أرشفة المستخلص" }, { status: 500 });
   }
 }

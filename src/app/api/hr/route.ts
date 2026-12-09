@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { asc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, employees, projects } from "@/db";
 import { ensureOperationsSeeded } from "@/db/seed-operations";
-import { getSessionUser, logAudit } from "@/lib/auth";
+import { getSessionUser, hasPermission, logAudit } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -24,10 +24,22 @@ export async function GET() {
     await ensureOperationsSeeded();
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!hasPermission(user, "hr", "view")) {
+      return NextResponse.json({ error: "غير مصرح لك بعرض بيانات الموارد البشرية" }, { status: 403 });
+    }
 
-    const list = await db.select().from(employees).orderBy(asc(employees.id));
-    const projs = await db.select().from(projects);
+    const list = await db
+      .select()
+      .from(employees)
+      .where(eq(employees.isArchived, false))
+      .orderBy(asc(employees.id));
+    const projs = await db.select().from(projects).where(eq(projects.isArchived, false));
     const projMap = new Map(projs.map((p) => [p.id, p]));
+
+    const canSeeSensitiveHr =
+      user.roleCode === "GeneralManager" ||
+      user.roleCode === "HR" ||
+      user.roleCode === "ProjectsManagement";
 
     const today = new Date();
     const data = list.map((e) => {
@@ -38,16 +50,33 @@ export async function GET() {
         );
       }
       return {
-        ...e,
+        id: e.id,
+        empNo: e.empNo,
+        fullNameAr: e.fullNameAr,
+        fullNameEn: e.fullNameEn,
+        nationality: e.nationality,
+        jobTitleAr: e.jobTitleAr,
+        jobTitleEn: e.jobTitleEn,
+        department: e.department,
+        assignedProjectId: e.assignedProjectId,
+        iqamaExpiry: e.iqamaExpiry,
+        status: e.status,
         project: e.assignedProjectId ? projMap.get(e.assignedProjectId) ?? null : null,
         iqamaDaysLeft,
+        ...(canSeeSensitiveHr
+          ? {
+              iqamaNumber: e.iqamaNumber,
+              insuranceExpiry: e.insuranceExpiry,
+              salary: e.salary,
+            }
+          : {}),
       };
     });
 
     return NextResponse.json({ data, projects: projs });
   } catch (error) {
     console.error("GET /api/hr error:", error);
-    return NextResponse.json({ error: "Failed to load employees" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل بيانات الموظفين" }, { status: 500 });
   }
 }
 
@@ -62,7 +91,7 @@ export async function POST(request: Request) {
     const body = await request.json();
     const parsed = empSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: "Validation failed" }, { status: 400 });
+      return NextResponse.json({ error: "بيانات الموظف غير صالحة" }, { status: 400 });
     }
 
     const [created] = await db.insert(employees).values(parsed.data).returning();
@@ -72,11 +101,47 @@ export async function POST(request: Request) {
       action: "CREATE",
       entityType: "employee",
       entityId: created.id,
-      newValues: created,
+      newValues: { empNo: created.empNo, fullNameAr: created.fullNameAr },
     });
     return NextResponse.json({ data: created }, { status: 201 });
   } catch (error) {
     console.error("POST /api/hr error:", error);
-    return NextResponse.json({ error: "Failed to create employee" }, { status: 500 });
+    const msg = error instanceof Error ? error.message : "";
+    if (msg.includes("unique") || msg.includes("duplicate")) {
+      return NextResponse.json({ error: "الرقم الوظيفي مستخدم بالفعل" }, { status: 409 });
+    }
+    return NextResponse.json({ error: "تعذر إضافة الموظف" }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    const user = await getSessionUser();
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!hasPermission(user, "hr", "view")) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    const { searchParams } = new URL(request.url);
+    const id = Number(searchParams.get("id"));
+    if (!id) return NextResponse.json({ error: "Invalid id" }, { status: 400 });
+
+    const [updated] = await db
+      .update(employees)
+      .set({ isArchived: true })
+      .where(eq(employees.id, id))
+      .returning();
+
+    await logAudit({
+      userId: user.id,
+      userEmail: user.email,
+      action: "DELETE",
+      entityType: "employee",
+      entityId: id,
+      newValues: { isArchived: true },
+    });
+
+    return NextResponse.json({ data: updated });
+  } catch {
+    return NextResponse.json({ error: "تعذر أرشفة الموظف" }, { status: 500 });
   }
 }

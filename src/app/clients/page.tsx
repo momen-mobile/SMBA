@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Users, Plus, Search, Lock } from "lucide-react";
+import { Users, Plus, Search, Lock, Archive } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
 
@@ -19,11 +19,13 @@ interface ClientRow {
 }
 
 export default function ClientsPage() {
-  const { locale, user } = useApp();
+  const { locale, user, showToast } = useApp();
   const [clients, setClients] = useState<ClientRow[]>([]);
   const [search, setSearch] = useState("");
   const [sectorFilter, setSectorFilter] = useState("all");
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const [unauth, setUnauth] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({
@@ -58,24 +60,55 @@ export default function ClientsPage() {
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/master/clients", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(form),
-    });
-    if (res.ok) {
-      setShowForm(false);
-      setForm({
-        code: "",
-        nameAr: "",
-        nameEn: "",
-        sector: "private",
-        contactName: "",
-        phone: "",
-        email: "",
-        city: "الرياض",
+    setFormError(null);
+    if (!form.code.trim() || !form.nameAr.trim() || !form.nameEn.trim()) {
+      const msg = locale === "ar" ? "يرجى تعبئة الرمز والاسم بالعربية والإنجليزية" : "Code, AR & EN names are required";
+      setFormError(msg);
+      showToast(msg, "error");
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await fetch("/api/master/clients", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
       });
+      const json = await res.json();
+      if (res.ok) {
+        showToast(locale === "ar" ? "تم حفظ العميل بنجاح" : "Client saved successfully");
+        setShowForm(false);
+        setForm({
+          code: "",
+          nameAr: "",
+          nameEn: "",
+          sector: "private",
+          contactName: "",
+          phone: "",
+          email: "",
+          city: "الرياض",
+        });
+        loadClients();
+      } else {
+        const msg = json.error || "تعذر حفظ العميل";
+        setFormError(msg);
+        showToast(msg, "error");
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleArchive(client: ClientRow) {
+    if (!window.confirm(locale === "ar" ? `هل تريد أرشفة العميل ${client.nameAr}؟` : `Archive client ${client.nameEn}?`)) {
+      return;
+    }
+    const res = await fetch(`/api/master/clients?id=${client.id}`, { method: "DELETE" });
+    if (res.ok) {
+      showToast(locale === "ar" ? "تمت أرشفة العميل بنجاح" : "Client archived");
       loadClients();
+    } else {
+      showToast(locale === "ar" ? "تعذر أرشفة العميل" : "Failed to archive", "error");
     }
   }
 
@@ -139,24 +172,28 @@ export default function ClientsPage() {
       {showForm && (
         <form
           onSubmit={handleCreate}
-          className="rounded-2xl border border-border bg-card p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
+          noValidate
+          className="rounded-2xl border border-border bg-card p-5 space-y-3"
         >
+          {formError && (
+            <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 text-xs font-semibold">
+              {formError}
+            </div>
+          )}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <input
-            required
             placeholder={locale === "ar" ? "الرمز (مثال CL-011)" : "Code (e.g. CL-011)"}
             value={form.code}
             onChange={(e) => setForm({ ...form, code: e.target.value })}
             className="h-10 px-3 rounded-lg border border-input bg-background text-sm"
           />
           <input
-            required
             placeholder={locale === "ar" ? "الاسم بالعربية" : "Name (AR)"}
             value={form.nameAr}
             onChange={(e) => setForm({ ...form, nameAr: e.target.value })}
             className="h-10 px-3 rounded-lg border border-input bg-background text-sm"
           />
           <input
-            required
             dir="ltr"
             placeholder={locale === "ar" ? "الاسم بالإنجليزية" : "Name (EN)"}
             value={form.nameEn}
@@ -193,10 +230,12 @@ export default function ClientsPage() {
           />
           <button
             type="submit"
-            className="h-10 rounded-lg bg-primary text-primary-foreground text-sm font-semibold"
+            disabled={saving}
+            className="h-10 rounded-lg bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-50"
           >
-            {locale === "ar" ? "حفظ العميل" : "Save Client"}
+            {saving ? (locale === "ar" ? "جاري الحفظ..." : "Saving...") : locale === "ar" ? "حفظ العميل" : "Save Client"}
           </button>
+          </div>
         </form>
       )}
 
@@ -235,6 +274,7 @@ export default function ClientsPage() {
                 <th className="p-3 text-start">{locale === "ar" ? "مسؤول التواصل" : "Contact"}</th>
                 <th className="p-3 text-start">{locale === "ar" ? "المدينة" : "City"}</th>
                 <th className="p-3 text-start">{locale === "ar" ? "الهاتف" : "Phone"}</th>
+                {canCreate && <th className="p-3 text-center">{locale === "ar" ? "إجراء" : "Action"}</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -262,6 +302,17 @@ export default function ClientsPage() {
                   <td className="p-3 font-mono text-xs" dir="ltr">
                     {c.phone ?? "-"}
                   </td>
+                  {canCreate && (
+                    <td className="p-3 text-center">
+                      <button
+                        onClick={() => handleArchive(c)}
+                        title={locale === "ar" ? "أرشفة" : "Archive"}
+                        className="p-1.5 rounded-lg hover:bg-red-500/10 text-red-600"
+                      >
+                        <Archive className="h-4 w-4" />
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

@@ -58,7 +58,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     {
       title: t.navGroups.overview,
       items: [
-        { href: "/", labelKey: "dashboard", icon: LayoutDashboard },
+        { href: user ? "/reports" : "/", labelKey: "dashboard", icon: LayoutDashboard },
         { href: "/company", labelKey: "companyProfile", icon: Building2 },
         { href: "/coverage", labelKey: "coverageMatrix", icon: Grid },
       ],
@@ -66,25 +66,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     {
       title: t.navGroups.commercial,
       items: [
-        { href: "/clients", labelKey: "clients", icon: Users },
+        { href: "/clients", labelKey: "clients", icon: Users, requiredPerm: "tenders:view" },
         { href: "/tenders", labelKey: "tenders", icon: Briefcase, requiredPerm: "tenders:view" },
         { href: "/quotations", labelKey: "quotations", icon: FileSpreadsheet, requiredPerm: "quotations:view" },
         { href: "/contracts", labelKey: "contracts", icon: FileCheck2, requiredPerm: "contracts:view" },
-        { href: "/guarantees", labelKey: "guarantees", icon: ShieldCheck },
+        { href: "/guarantees", labelKey: "guarantees", icon: ShieldCheck, requiredPerm: "guarantees:view" },
       ],
     },
     {
       title: t.navGroups.execution,
       items: [
         { href: "/projects", labelKey: "projects", icon: HardHat, requiredPerm: "projects:view" },
-        { href: "/daily-reports", labelKey: "dailyReports", icon: ClipboardList },
+        { href: "/daily-reports", labelKey: "dailyReports", icon: ClipboardList, requiredPerm: "daily_reports:create" },
       ],
     },
     {
       title: t.navGroups.finance,
       items: [
         { href: "/ipcs", labelKey: "ipcs", icon: Receipt, requiredPerm: "ipcs:view" },
-        { href: "/change-orders", labelKey: "changeOrders", icon: GitPullRequest },
+        { href: "/change-orders", labelKey: "changeOrders", icon: GitPullRequest, requiredPerm: "contracts:view" },
         { href: "/procurement", labelKey: "procurement", icon: ShoppingCart, requiredPerm: "procurement:view" },
         { href: "/hr", labelKey: "hr", icon: Users, requiredPerm: "hr:view" },
       ],
@@ -93,9 +93,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       title: t.navGroups.governance,
       items: [
         { href: "/documents", labelKey: "documents", icon: FolderOpen, requiredPerm: "documents:view" },
-        { href: "/approvals", labelKey: "approvals", icon: CheckSquare },
+        { href: "/approvals", labelKey: "approvals", icon: CheckSquare, requiredPerm: "approvals:view" },
         { href: "/reports", labelKey: "reports", icon: BarChart3 },
-        { href: "/imports", labelKey: "imports", icon: Upload },
+        { href: "/imports", labelKey: "imports", icon: Upload, requiredPerm: "admin:manage" },
         { href: "/admin", labelKey: "admin", icon: Lock, requiredPerm: "admin:manage" },
       ],
     },

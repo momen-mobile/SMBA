@@ -16,7 +16,8 @@ import {
 import { AlertTriangle, ArrowLeft, ArrowRight, CheckSquare, Calendar, ShieldAlert } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
-import { formatSAR } from "@/lib/dates";
+import { formatSAR, formatPercent } from "@/lib/dates";
+import { translateStatus } from "@/lib/i18n";
 
 interface ProjectDetailResponse {
   project: {
@@ -133,7 +134,7 @@ export default function ProjectDetailPage() {
             </div>
           )}
           <div className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold">
-            {locale === "ar" ? `الإنجاز: ${project.progressPct}% (المخطط ${project.plannedPct}%)` : `Actual: ${project.progressPct}% (Plan ${project.plannedPct}%)`}
+            {locale === "ar" ? `الإنجاز: ${formatPercent(project.progressPct, locale)} (المخطط ${formatPercent(project.plannedPct, locale)})` : `Actual: ${project.progressPct}% (Plan ${project.plannedPct}%)`}
           </div>
         </div>
       </div>
@@ -197,7 +198,7 @@ export default function ProjectDetailPage() {
                       {locale === "ar" ? task.titleAr : task.titleEn}
                     </span>
                     <span className="font-mono text-muted-foreground shrink-0">
-                      {task.actualPct}% / {task.plannedPct}%
+                      {formatPercent(task.actualPct, locale)} / {formatPercent(task.plannedPct, locale)}
                     </span>
                   </div>
                   <div className="h-3 rounded-full bg-muted overflow-hidden relative">
@@ -270,7 +271,7 @@ export default function ProjectDetailPage() {
                         : "bg-amber-500/15 text-amber-700"
                     }`}
                   >
-                    {pi.status}
+                    {translateStatus(pi.status, locale)}
                   </button>
                 </div>
               ))}

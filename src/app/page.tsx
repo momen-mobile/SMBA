@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   CheckCircle2,
   AlertCircle,
@@ -16,6 +17,7 @@ import {
   LogIn,
 } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
+import { SmbaLoader } from "@/components/ui/SmbaLoader";
 
 interface HealthResponse {
   status: "ok" | "error";
@@ -31,9 +33,16 @@ interface HealthResponse {
 }
 
 export default function HomePage() {
-  const { locale, t } = useApp();
+  const { locale, t, user, authLoading } = useApp();
+  const router = useRouter();
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!authLoading && user) {
+      router.replace("/reports");
+    }
+  }, [authLoading, user, router]);
 
   useEffect(() => {
     fetch("/api/health")
@@ -44,6 +53,10 @@ export default function HomePage() {
       )
       .finally(() => setLoading(false));
   }, []);
+
+  if (authLoading || user) {
+    return <SmbaLoader messageAr="جاري تحويلك إلى لوحة التحكم..." messageEn="Redirecting to dashboard..." />;
+  }
 
   const ArrowIcon = locale === "ar" ? ArrowLeft : ArrowRight;
 

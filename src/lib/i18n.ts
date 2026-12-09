@@ -182,3 +182,79 @@ export const dictionary = {
 } as const;
 
 export type Dictionary = (typeof dictionary)["ar"] | (typeof dictionary)["en"];
+
+const STATUS_MAP: Record<string, { ar: string; en: string }> = {
+  draft: { ar: "مسودة", en: "Draft" },
+  submitted: { ar: "مُقدّم", en: "Submitted" },
+  approved: { ar: "معتمد", en: "Approved" },
+  paid: { ar: "مدفوع", en: "Paid" },
+  overdue: { ar: "متأخر السداد", en: "Overdue" },
+  pending: { ar: "بانتظار الاعتماد", en: "Pending" },
+  rejected: { ar: "مرفوض", en: "Rejected" },
+  comparing: { ar: "قيد المقارنة", en: "Comparing" },
+  awarded: { ar: "تمت الترسية", en: "Awarded" },
+  open: { ar: "مفتوح", en: "Open" },
+  rectified: { ar: "تمت المعالجة", en: "Rectified" },
+  verified: { ar: "تم التحقق", en: "Verified" },
+  active: { ar: "نشط", en: "Active" },
+  completed: { ar: "مكتمل", en: "Completed" },
+  delayed: { ar: "متأخر", en: "Delayed" },
+  in_progress: { ar: "قيد التنفيذ", en: "In Progress" },
+  won: { ar: "فائز", en: "Won" },
+  lost: { ar: "خاسر", en: "Lost" },
+  cancelled: { ar: "ملغي", en: "Cancelled" },
+  under_study: { ar: "قيد الدراسة", en: "Under Study" },
+  sent: { ar: "صادر", en: "Sent" },
+  received: { ar: "وارد", en: "Received" },
+  expiring_soon: { ar: "ينتهي قريباً", en: "Expiring Soon" },
+};
+
+const GUARANTEE_TYPE_MAP: Record<string, { ar: string; en: string }> = {
+  bid_bond: { ar: "ضمان ابتدائي", en: "Bid Bond" },
+  performance: { ar: "ضمان حسن تنفيذ", en: "Performance Bond" },
+  advance_payment: { ar: "ضمان دفعة مقدمة", en: "Advance Payment Bond" },
+  maintenance: { ar: "ضمان صيانة", en: "Maintenance Bond" },
+  insurance: { ar: "بوليصة تأمين", en: "Insurance Policy" },
+};
+
+const DOC_CATEGORY_MAP: Record<string, { ar: string; en: string }> = {
+  contract: { ar: "عقد", en: "Contract" },
+  drawing: { ar: "مخطط هندسي", en: "Drawing" },
+  submittal: { ar: "اعتماد مواد", en: "Submittal" },
+  ipc: { ar: "مستخلص", en: "IPC" },
+  handover: { ar: "محضر استلام", en: "Handover" },
+  minutes: { ar: "محضر اجتماع", en: "Minutes" },
+  letter: { ar: "خطاب", en: "Letter" },
+  other: { ar: "أخرى", en: "Other" },
+};
+
+const ROLE_NAME_MAP: Record<string, { ar: string; en: string }> = {
+  GeneralManager: { ar: "المدير العام", en: "General Manager" },
+  ProjectsManagement: { ar: "إدارة المشاريع", en: "Projects Management" },
+  ProjectManager: { ar: "مدير المشروع", en: "Project Manager" },
+  SiteEngineer: { ar: "مهندس موقع", en: "Site Engineer" },
+  Procurement: { ar: "المشتريات", en: "Procurement" },
+  Finance: { ar: "المالية والمستخلصات", en: "Finance & IPC" },
+  HR: { ar: "الموارد البشرية", en: "Human Resources" },
+  ClientViewer: { ar: "عميل (عرض فقط)", en: "Client Viewer" },
+};
+
+export function translateStatus(val: string | null | undefined, locale: Locale): string {
+  if (!val) return "-";
+  return STATUS_MAP[val]?.[locale] ?? val;
+}
+
+export function translateGuaranteeType(val: string | null | undefined, locale: Locale): string {
+  if (!val) return "-";
+  return GUARANTEE_TYPE_MAP[val]?.[locale] ?? val;
+}
+
+export function translateDocCategory(val: string | null | undefined, locale: Locale): string {
+  if (!val) return "-";
+  return DOC_CATEGORY_MAP[val]?.[locale] ?? val;
+}
+
+export function translateRole(val: string | null | undefined, locale: Locale): string {
+  if (!val) return "-";
+  return ROLE_NAME_MAP[val]?.[locale] ?? val;
+}

@@ -3,7 +3,7 @@ import { asc } from "drizzle-orm";
 import { z } from "zod";
 import { db, contractGuarantees, contracts } from "@/db";
 import { ensureCommercialSeeded } from "@/db/seed-commercial";
-import { getSessionUser, logAudit } from "@/lib/auth";
+import { getSessionUser, hasPermission, logAudit } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +35,9 @@ export async function GET() {
     await ensureCommercialSeeded();
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!hasPermission(user, "guarantees", "view")) {
+      return NextResponse.json({ error: "غير مصرح لك بعرض الضمانات والتأمينات" }, { status: 403 });
+    }
 
     const all = await db.select().from(contractGuarantees).orderBy(asc(contractGuarantees.expiryDate));
     const allContracts = await db.select().from(contracts);

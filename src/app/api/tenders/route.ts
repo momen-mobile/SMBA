@@ -3,7 +3,7 @@ import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, tenders, clients } from "@/db";
 import { ensureCommercialSeeded } from "@/db/seed-commercial";
-import { getSessionUser, logAudit } from "@/lib/auth";
+import { getSessionUser, hasPermission, logAudit } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +24,9 @@ export async function GET() {
     await ensureCommercialSeeded();
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!hasPermission(user, "tenders", "view")) {
+      return NextResponse.json({ error: "غير مصرح لك بعرض المناقصات" }, { status: 403 });
+    }
 
     const allTenders = await db.select().from(tenders).orderBy(desc(tenders.id));
     const allClients = await db.select().from(clients);
@@ -84,6 +87,9 @@ export async function PATCH(request: Request) {
   try {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!hasPermission(user, "approvals", "approve")) {
+      return NextResponse.json({ error: "غير مصرح لك بتغيير حالة المناقصة" }, { status: 403 });
+    }
     const body = await request.json();
     const id = Number(body.id);
     const status = String(body.status ?? "");

@@ -1,4 +1,4 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { SignJWT, jwtVerify } from "jose";
 import { and, eq } from "drizzle-orm";
 import { db, users, rolePermissions, permissions, auditLog, projectMembers } from "@/db";
@@ -7,7 +7,12 @@ import { DEFAULT_ROLE_MATRIX, type RoleCode } from "./rbac";
 export const SESSION_COOKIE_NAME = "smba_session";
 
 function getJwtSecret(): Uint8Array {
-  const secret = process.env.AUTH_SECRET || "smba-fallback-dev-secret-2026";
+  const secret = process.env.AUTH_SECRET;
+  if (!secret || secret.trim().length < 16) {
+    throw new Error(
+      "FATAL: AUTH_SECRET environment variable is missing or too short (min 16 chars)."
+    );
+  }
   return new TextEncoder().encode(secret);
 }
 
@@ -126,8 +131,19 @@ export async function logAudit(entry: {
   entityId?: string | number | null;
   oldValues?: unknown;
   newValues?: unknown;
+  ipAddress?: string | null;
 }) {
   try {
+    let ip = entry.ipAddress ?? null;
+    if (!ip) {
+      try {
+        const hdrs = await headers();
+        const forwarded = hdrs.get("x-forwarded-for");
+        ip = forwarded ? forwarded.split(",")[0].trim() : hdrs.get("x-real-ip");
+      } catch {
+        // Ignore if called outside request context
+      }
+    }
     await db.insert(auditLog).values({
       userId: entry.userId ?? null,
       userEmail: entry.userEmail ?? null,
@@ -136,6 +152,7 @@ export async function logAudit(entry: {
       entityId: entry.entityId != null ? String(entry.entityId) : null,
       oldValues: entry.oldValues ?? null,
       newValues: entry.newValues ?? null,
+      ipAddress: ip,
     });
   } catch (err) {
     console.error("Failed to write audit log:", err);

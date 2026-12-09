@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { asc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, clients } from "@/db";
 import { ensureMasterSeeded } from "@/db/seed-master";
@@ -8,9 +8,9 @@ import { getSessionUser, logAudit } from "@/lib/auth";
 export const dynamic = "force-dynamic";
 
 const clientSchema = z.object({
-  code: z.string().min(2).max(32),
-  nameAr: z.string().min(2).max(255),
-  nameEn: z.string().min(2).max(255),
+  code: z.string().min(2, "رمز العميل مطلوب").max(32),
+  nameAr: z.string().min(2, "اسم العميل بالعربية مطلوب").max(255),
+  nameEn: z.string().min(2, "اسم العميل بالإنجليزية مطلوب").max(255),
   sector: z.enum(["private", "government", "semi_gov"]).default("private"),
   contactName: z.string().optional(),
   phone: z.string().optional(),
@@ -25,11 +25,15 @@ export async function GET() {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const data = await db.select().from(clients).orderBy(asc(clients.id));
+    const data = await db
+      .select()
+      .from(clients)
+      .where(eq(clients.isActive, true))
+      .orderBy(asc(clients.id));
     return NextResponse.json({ data });
   } catch (error) {
     console.error("GET /api/master/clients error:", error);
-    return NextResponse.json({ error: "Failed to load clients" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل العملاء" }, { status: 500 });
   }
 }
 
@@ -45,7 +49,10 @@ export async function POST(request: Request) {
     const body = await request.json();
     const parsed = clientSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: "Validation failed", details: parsed.error.flatten() }, { status: 400 });
+      return NextResponse.json(
+        { error: "يرجى استكمال الحقول المطلوبة بشكل صحيح", details: parsed.error.flatten() },
+        { status: 400 }
+      );
     }
 
     const [created] = await db.insert(clients).values(parsed.data).returning();
@@ -61,6 +68,45 @@ export async function POST(request: Request) {
     return NextResponse.json({ data: created }, { status: 201 });
   } catch (error) {
     console.error("POST /api/master/clients error:", error);
-    return NextResponse.json({ error: "Failed to create client" }, { status: 500 });
+    const msg = error instanceof Error ? error.message : "";
+    if (msg.includes("unique") || msg.includes("duplicate")) {
+      return NextResponse.json(
+        { error: "الكود مستخدم بالفعل، جرّب كوداً آخر" },
+        { status: 409 }
+      );
+    }
+    return NextResponse.json({ error: "تعذر حفظ العميل" }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    const user = await getSessionUser();
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (user.roleCode === "ClientViewer" || user.roleCode === "SiteEngineer") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    const { searchParams } = new URL(request.url);
+    const id = Number(searchParams.get("id"));
+    if (!id) return NextResponse.json({ error: "Invalid id" }, { status: 400 });
+
+    const [updated] = await db
+      .update(clients)
+      .set({ isActive: false })
+      .where(eq(clients.id, id))
+      .returning();
+
+    await logAudit({
+      userId: user.id,
+      userEmail: user.email,
+      action: "DELETE",
+      entityType: "client",
+      entityId: id,
+      newValues: { isActive: false },
+    });
+
+    return NextResponse.json({ data: updated });
+  } catch {
+    return NextResponse.json({ error: "تعذر أرشفة العميل" }, { status: 500 });
   }
 }

@@ -5,15 +5,22 @@ import { z } from "zod";
 import { db, users, projectMembers, projects } from "@/db";
 import { ensureAuthSeeded } from "@/db/seed-auth";
 import { getSessionUser, hasPermission, logAudit } from "@/lib/auth";
+import { ROLES_CATALOG } from "@/lib/rbac";
 
 export const dynamic = "force-dynamic";
 
+const VALID_ROLES = ROLES_CATALOG.map((r) => r.code) as [string, ...string[]];
+
 const createUserSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(6),
-  fullNameAr: z.string().min(2),
-  fullNameEn: z.string().min(2),
-  roleCode: z.string().min(2),
+  email: z.string().email("صيغة البريد الإلكتروني غير صحيحة"),
+  password: z
+    .string()
+    .min(8, "كلمة المرور يجب أن تكون 8 أحرف على الأقل")
+    .regex(/[A-Za-z]/, "كلمة المرور يجب أن تحتوي على حرف واحد على الأقل")
+    .regex(/[0-9]/, "كلمة المرور يجب أن تحتوي على رقم واحد على الأقل"),
+  fullNameAr: z.string().min(2, "الاسم العربي مطلوب"),
+  fullNameEn: z.string().min(2, "الاسم الإنجليزي مطلوب"),
+  roleCode: z.enum(VALID_ROLES, { message: "الدور غير معتمد في النظام" }),
   department: z.string().optional(),
   phone: z.string().optional(),
   projectIds: z.array(z.number().int()).optional(),

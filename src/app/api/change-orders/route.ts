@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, changeOrders, projects } from "@/db";
 import { ensureOperationsSeeded } from "@/db/seed-operations";
-import { getSessionUser, logAudit } from "@/lib/auth";
+import { getSessionUser, hasPermission, logAudit } from "@/lib/auth";
+import { formatSerial } from "@/lib/sequences";
 
 export const dynamic = "force-dynamic";
 
@@ -21,9 +22,12 @@ export async function GET() {
     await ensureOperationsSeeded();
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!hasPermission(user, "contracts", "view")) {
+      return NextResponse.json({ error: "غير مصرح لك بعرض أوامر التغيير" }, { status: 403 });
+    }
 
     const allCos = await db.select().from(changeOrders).orderBy(desc(changeOrders.id));
-    const allProjs = await db.select().from(projects);
+    const allProjs = await db.select().from(projects).where(eq(projects.isArchived, false));
     const projMap = new Map(allProjs.map((p) => [p.id, p]));
 
     const data = allCos.map((c) => ({
@@ -34,7 +38,7 @@ export async function GET() {
     return NextResponse.json({ data, projects: allProjs });
   } catch (error) {
     console.error("GET /api/change-orders error:", error);
-    return NextResponse.json({ error: "Failed to load change orders" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل أوامر التغيير" }, { status: 500 });
   }
 }
 
@@ -42,17 +46,26 @@ export async function POST(request: Request) {
   try {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    if (user.roleCode === "ClientViewer") {
+    if (user.roleCode === "ClientViewer" || !hasPermission(user, "contracts", "view")) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const body = await request.json();
     const parsed = coSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: "Validation failed" }, { status: 400 });
+      return NextResponse.json({ error: "بيانات أمر التغيير غير صالحة" }, { status: 400 });
     }
 
-    const coNo = `CO-2026-${String(Date.now()).slice(-3)}`;
+    const [proj] = await db
+      .select({ id: projects.id })
+      .from(projects)
+      .where(and(eq(projects.id, parsed.data.projectId), eq(projects.isArchived, false)))
+      .limit(1);
+    if (!proj) {
+      return NextResponse.json({ error: "المشروع غير موجود" }, { status: 400 });
+    }
+
+    const coNo = await formatSerial("CO", "co", 3);
     const [created] = await db
       .insert(changeOrders)
       .values({
@@ -79,7 +92,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ data: created }, { status: 201 });
   } catch (error) {
     console.error("POST /api/change-orders error:", error);
-    return NextResponse.json({ error: "Failed to create change order" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر إنشاء أمر التغيير" }, { status: 500 });
   }
 }
 
@@ -87,20 +100,38 @@ export async function PATCH(request: Request) {
   try {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!hasPermission(user, "approvals", "approve")) {
+      return NextResponse.json({ error: "غير مصرح لك باعتماد أوامر التغيير" }, { status: 403 });
+    }
+
     const body = await request.json();
     const id = Number(body.id);
     const status = String(body.status ?? "");
     if (!id || !["pending", "approved", "rejected"].includes(status)) {
-      return NextResponse.json({ error: "Invalid status" }, { status: 400 });
+      return NextResponse.json({ error: "حالة غير صالحة" }, { status: 400 });
     }
+    const [existing] = await db.select().from(changeOrders).where(eq(changeOrders.id, id)).limit(1);
+    if (!existing) return NextResponse.json({ error: "أمر التغيير غير موجود" }, { status: 404 });
+
     const [updated] = await db
       .update(changeOrders)
       .set({ status })
       .where(eq(changeOrders.id, id))
       .returning();
+
+    await logAudit({
+      userId: user.id,
+      userEmail: user.email,
+      action: "UPDATE",
+      entityType: "change_order",
+      entityId: id,
+      oldValues: { status: existing.status },
+      newValues: { status },
+    });
+
     return NextResponse.json({ data: updated });
   } catch (error) {
     console.error("PATCH /api/change-orders error:", error);
-    return NextResponse.json({ error: "Failed to update change order" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحديث أمر التغيير" }, { status: 500 });
   }
 }
