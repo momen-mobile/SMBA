@@ -234,3 +234,102 @@ export const importJobs = pgTable("import_jobs", {
   importedByEmail: varchar("imported_by_email", { length: 255 }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
+
+export const tenders = pgTable("tenders", {
+  id: serial("id").primaryKey(),
+  tenderNo: varchar("tender_no", { length: 64 }).notNull().unique(),
+  titleAr: varchar("title_ar", { length: 255 }).notNull(),
+  titleEn: varchar("title_en", { length: 255 }).notNull(),
+  clientId: integer("client_id"),
+  sector: varchar("sector", { length: 32 }).default("private").notNull(),
+  region: varchar("region", { length: 100 }).default("الرياض"),
+  submissionDeadline: varchar("submission_deadline", { length: 32 }),
+  estimatedValue: numeric("estimated_value", { precision: 14, scale: 2 }).default("0"),
+  status: varchar("status", { length: 32 }).default("under_study").notNull(),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const quotations = pgTable("quotations", {
+  id: serial("id").primaryKey(),
+  quoteNo: varchar("quote_no", { length: 64 }).notNull().unique(),
+  version: integer("version").default(1).notNull(),
+  tenderId: integer("tender_id"),
+  clientId: integer("client_id"),
+  titleAr: varchar("title_ar", { length: 255 }).notNull(),
+  titleEn: varchar("title_en", { length: 255 }).notNull(),
+  overheadPct: numeric("overhead_pct", { precision: 5, scale: 2 }).default("8.00").notNull(),
+  profitPct: numeric("profit_pct", { precision: 5, scale: 2 }).default("12.00").notNull(),
+  contingencyPct: numeric("contingency_pct", { precision: 5, scale: 2 }).default("3.00").notNull(),
+  vatPct: numeric("vat_pct", { precision: 5, scale: 2 }).default("15.00").notNull(),
+  subtotalCost: numeric("subtotal_cost", { precision: 14, scale: 2 }).default("0").notNull(),
+  totalBeforeVat: numeric("total_before_vat", { precision: 14, scale: 2 }).default("0").notNull(),
+  vatAmount: numeric("vat_amount", { precision: 14, scale: 2 }).default("0").notNull(),
+  grandTotal: numeric("grand_total", { precision: 14, scale: 2 }).default("0").notNull(),
+  status: varchar("status", { length: 32 }).default("draft").notNull(),
+  convertedContractId: integer("converted_contract_id"),
+  convertedProjectId: integer("converted_project_id"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const boqItems = pgTable(
+  "boq_items",
+  {
+    id: serial("id").primaryKey(),
+    quotationId: integer("quotation_id"),
+    projectId: integer("project_id"),
+    parentId: integer("parent_id"),
+    itemCode: varchar("item_code", { length: 32 }).notNull(),
+    descriptionAr: text("description_ar").notNull(),
+    descriptionEn: text("description_en").notNull(),
+    unit: varchar("unit", { length: 32 }).default("م²"),
+    quantity: numeric("quantity", { precision: 12, scale: 2 }).default("1").notNull(),
+    materialsCost: numeric("materials_cost", { precision: 12, scale: 2 }).default("0"),
+    laborCost: numeric("labor_cost", { precision: 12, scale: 2 }).default("0"),
+    equipmentCost: numeric("equipment_cost", { precision: 12, scale: 2 }).default("0"),
+    subcontractCost: numeric("subcontract_cost", { precision: 12, scale: 2 }).default("0"),
+    expensesCost: numeric("expenses_cost", { precision: 12, scale: 2 }).default("0"),
+    unitPrice: numeric("unit_price", { precision: 12, scale: 2 }).default("0").notNull(),
+    totalPrice: numeric("total_price", { precision: 14, scale: 2 }).default("0").notNull(),
+    isSection: boolean("is_section").default(false).notNull(),
+    sortOrder: integer("sort_order").default(0).notNull(),
+  },
+  (t) => [
+    index("idx_boq_quotation").on(t.quotationId),
+    index("idx_boq_project").on(t.projectId),
+  ]
+);
+
+export const contractGuarantees = pgTable(
+  "contract_guarantees",
+  {
+    id: serial("id").primaryKey(),
+    contractId: integer("contract_id"),
+    projectId: integer("project_id"),
+    guaranteeType: varchar("guarantee_type", { length: 32 }).notNull(),
+    referenceNo: varchar("reference_no", { length: 64 }).notNull(),
+    issuerBank: varchar("issuer_bank", { length: 150 }).notNull(),
+    amount: numeric("amount", { precision: 14, scale: 2 }).default("0").notNull(),
+    issueDate: varchar("issue_date", { length: 32 }),
+    expiryDate: varchar("expiry_date", { length: 32 }).notNull(),
+    status: varchar("status", { length: 32 }).default("active").notNull(),
+    notes: text("notes"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [index("idx_guarantee_contract").on(t.contractId)]
+);
+
+export const paymentSchedule = pgTable(
+  "payment_schedule",
+  {
+    id: serial("id").primaryKey(),
+    contractId: integer("contract_id").notNull(),
+    milestoneAr: varchar("milestone_ar", { length: 255 }).notNull(),
+    milestoneEn: varchar("milestone_en", { length: 255 }).notNull(),
+    percentage: numeric("percentage", { precision: 5, scale: 2 }).default("0").notNull(),
+    amount: numeric("amount", { precision: 14, scale: 2 }).default("0").notNull(),
+    dueDate: varchar("due_date", { length: 32 }),
+    status: varchar("status", { length: 32 }).default("pending").notNull(),
+  },
+  (t) => [index("idx_ps_contract").on(t.contractId)]
+);

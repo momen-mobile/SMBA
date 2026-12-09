@@ -67,10 +67,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       title: t.navGroups.commercial,
       items: [
         { href: "/clients", labelKey: "clients", icon: Users },
-        { href: "/tenders", labelKey: "tenders", icon: Briefcase, badge: "P3", requiredPerm: "tenders:view" },
-        { href: "/quotations", labelKey: "quotations", icon: FileSpreadsheet, badge: "P3", requiredPerm: "quotations:view" },
-        { href: "/contracts", labelKey: "contracts", icon: FileCheck2, badge: "P3", requiredPerm: "contracts:view" },
-        { href: "/guarantees", labelKey: "guarantees", icon: ShieldCheck, badge: "P3" },
+        { href: "/tenders", labelKey: "tenders", icon: Briefcase, requiredPerm: "tenders:view" },
+        { href: "/quotations", labelKey: "quotations", icon: FileSpreadsheet, requiredPerm: "quotations:view" },
+        { href: "/contracts", labelKey: "contracts", icon: FileCheck2, requiredPerm: "contracts:view" },
+        { href: "/guarantees", labelKey: "guarantees", icon: ShieldCheck },
       ],
     },
     {

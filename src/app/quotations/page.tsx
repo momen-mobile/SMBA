@@ -1,0 +1,258 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { FileSpreadsheet, Printer, ArrowRightCircle, CheckCircle2, Lock } from "lucide-react";
+import { useApp } from "@/components/providers/AppProviders";
+import { formatSAR } from "@/lib/dates";
+
+interface BoqItemRow {
+  id: number;
+  itemCode: string;
+  descriptionAr: string;
+  descriptionEn: string;
+  unit: string;
+  quantity: string;
+  materialsCost: string;
+  laborCost: string;
+  equipmentCost: string;
+  subcontractCost: string;
+  expensesCost: string;
+  unitPrice: string;
+  totalPrice: string;
+  isSection: boolean;
+}
+
+interface QuotationRow {
+  id: number;
+  quoteNo: string;
+  version: number;
+  titleAr: string;
+  titleEn: string;
+  overheadPct: string;
+  profitPct: string;
+  contingencyPct: string;
+  vatPct: string;
+  subtotalCost: string;
+  totalBeforeVat: string;
+  vatAmount: string;
+  grandTotal: string;
+  status: string;
+  convertedContractId: number | null;
+  convertedProjectId: number | null;
+  client?: { nameAr: string; nameEn: string } | null;
+  items: BoqItemRow[];
+}
+
+export default function QuotationsPage() {
+  const { locale, user } = useApp();
+  const [quotes, setQuotes] = useState<QuotationRow[]>([]);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [unauth, setUnauth] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [converting, setConverting] = useState(false);
+  const [convertMsg, setConvertMsg] = useState<string | null>(null);
+
+  async function loadQuotes() {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/quotations");
+      if (res.status === 401) {
+        setUnauth(true);
+        return;
+      }
+      const json = await res.json();
+      const list = json.data ?? [];
+      setQuotes(list);
+      if (list.length > 0 && !selectedId) {
+        setSelectedId(list[0].id);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadQuotes();
+  }, []);
+
+  async function handleConvert(quoteId: number) {
+    setConverting(true);
+    setConvertMsg(null);
+    try {
+      const res = await fetch(`/api/quotations/${quoteId}/convert`, { method: "POST" });
+      const json = await res.json();
+      if (res.ok) {
+        setConvertMsg(
+          locale === "ar"
+            ? `تم تحويل العرض بنجاح إلى عقد (${json.contract?.contractNo ?? ""}) ومشروع (${json.project?.code ?? ""})!`
+            : `Converted to Contract (${json.contract?.contractNo ?? ""}) and Project (${json.project?.code ?? ""})!`
+        );
+        loadQuotes();
+      }
+    } finally {
+      setConverting(false);
+    }
+  }
+
+  if (unauth) {
+    return (
+      <div className="max-w-3xl mx-auto rounded-2xl border border-border bg-card p-8 text-center space-y-4">
+        <Lock className="h-10 w-10 mx-auto text-accent" />
+        <h1 className="text-lg font-bold">{locale === "ar" ? "يرجى تسجيل الدخول" : "Please Sign In"}</h1>
+        <Link href="/login" className="inline-flex px-5 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold">
+          {locale === "ar" ? "تسجيل الدخول" : "Sign In"}
+        </Link>
+      </div>
+    );
+  }
+
+  const activeQuote = quotes.find((q) => q.id === selectedId) ?? quotes[0];
+  const canConvert =
+    user &&
+    (user.roleCode === "GeneralManager" ||
+      user.roleCode === "ProjectsManagement" ||
+      user.roleCode === "ProjectManager");
+
+  return (
+    <div className="max-w-7xl mx-auto space-y-6">
+      <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-extrabold flex items-center gap-2">
+            <FileSpreadsheet className="h-6 w-6 text-primary" />
+            <span>{locale === "ar" ? "عروض الأسعار وجداول الكميات (BOQ)" : "Quotations & Hierarchical BOQ"}</span>
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {locale === "ar"
+              ? "تحليل البنود (مواد/عمالة/معدات/مقاول باطن)، ضريبة 15%، الطباعة، والتحويل المباشر لعقد ومشروع"
+              : "Item price analysis, 15% VAT, printable client template, and 1-click convert to Contract + Project"}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {activeQuote && (
+            <button
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-border bg-card hover:bg-muted text-sm font-semibold"
+            >
+              <Printer className="h-4 w-4" />
+              <span>{locale === "ar" ? "طباعة / PDF" : "Print / PDF"}</span>
+            </button>
+          )}
+          {activeQuote && canConvert && !activeQuote.convertedContractId && (
+            <button
+              onClick={() => handleConvert(activeQuote.id)}
+              disabled={converting}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 disabled:opacity-50"
+            >
+              <ArrowRightCircle className="h-4 w-4" />
+              <span>
+                {converting
+                  ? "..."
+                  : locale === "ar"
+                  ? "تحويل إلى عقد + مشروع"
+                  : "Convert to Contract + Project"}
+              </span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {convertMsg && (
+        <div className="no-print p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-sm font-semibold flex items-center gap-2">
+          <CheckCircle2 className="h-4 w-4" />
+          <span>{convertMsg}</span>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="p-8 text-center text-sm text-muted-foreground">...</div>
+      ) : activeQuote ? (
+        <div className="rounded-2xl border border-border bg-card p-6 space-y-6">
+          {/* Official Printable Header */}
+          <div className="flex items-center justify-between border-b border-border pb-4">
+            <div className="flex items-center gap-3">
+              <img src="/brand/logo.png" alt="SMBA Logo" className="h-14 w-14 object-contain bg-white p-1 rounded-lg border border-border" />
+              <div>
+                <div className="font-bold text-base">شركة صهيب الحافظ وشركاه للمقاولات</div>
+                <div className="text-xs text-muted-foreground">Souhaib Alhafez Co. & Partners for Contracting</div>
+              </div>
+            </div>
+            <div className="text-end text-xs space-y-1">
+              <div className="font-mono font-bold text-sm">{activeQuote.quoteNo} (v{activeQuote.version})</div>
+              <div className="text-muted-foreground">
+                {activeQuote.client ? (locale === "ar" ? activeQuote.client.nameAr : activeQuote.client.nameEn) : "-"}
+              </div>
+              {activeQuote.convertedContractId && (
+                <span className="inline-block px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold">
+                  {locale === "ar" ? "تم التحويل لعقد ومشروع" : "Converted to Contract & Project"}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <h2 className="text-lg font-bold">
+            {locale === "ar" ? activeQuote.titleAr : activeQuote.titleEn}
+          </h2>
+
+          {/* Hierarchical BOQ Table */}
+          <div className="overflow-x-auto border border-border rounded-xl">
+            <table className="w-full text-xs">
+              <thead className="bg-muted/70 border-b border-border">
+                <tr>
+                  <th className="p-2.5 text-start">{locale === "ar" ? "البند" : "Code"}</th>
+                  <th className="p-2.5 text-start">{locale === "ar" ? "الوصف" : "Description"}</th>
+                  <th className="p-2.5 text-center">{locale === "ar" ? "الوحدة" : "Unit"}</th>
+                  <th className="p-2.5 text-center">{locale === "ar" ? "الكمية" : "Qty"}</th>
+                  <th className="p-2.5 text-end">{locale === "ar" ? "مواد" : "Mat."}</th>
+                  <th className="p-2.5 text-end">{locale === "ar" ? "عمالة" : "Lab."}</th>
+                  <th className="p-2.5 text-end">{locale === "ar" ? "سعر الوحدة" : "Unit Price"}</th>
+                  <th className="p-2.5 text-end">{locale === "ar" ? "الإجمالي" : "Total"}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {activeQuote.items.map((item) => (
+                  <tr
+                    key={item.id}
+                    className={item.isSection ? "bg-secondary/60 font-bold" : "hover:bg-muted/20"}
+                  >
+                    <td className="p-2.5 font-mono">{item.itemCode}</td>
+                    <td className="p-2.5">{locale === "ar" ? item.descriptionAr : item.descriptionEn}</td>
+                    <td className="p-2.5 text-center">{item.isSection ? "" : item.unit}</td>
+                    <td className="p-2.5 text-center font-mono">{item.isSection ? "" : item.quantity}</td>
+                    <td className="p-2.5 text-end font-mono">{item.isSection ? "" : item.materialsCost}</td>
+                    <td className="p-2.5 text-end font-mono">{item.isSection ? "" : item.laborCost}</td>
+                    <td className="p-2.5 text-end font-mono">{item.isSection ? "" : formatSAR(item.unitPrice, locale)}</td>
+                    <td className="p-2.5 text-end font-bold">{formatSAR(item.totalPrice, locale)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Totals & VAT Summary */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2">
+            <div className="p-3 rounded-xl bg-muted/50 border border-border text-xs">
+              <div className="text-muted-foreground">{locale === "ar" ? "نسب التحميل (إدارية/ربح/طوارئ)" : "Overhead / Profit / Contingency"}</div>
+              <div className="font-bold mt-1 font-mono">
+                {activeQuote.overheadPct}% / {activeQuote.profitPct}% / {activeQuote.contingencyPct}%
+              </div>
+            </div>
+            <div className="p-3 rounded-xl bg-muted/50 border border-border text-xs">
+              <div className="text-muted-foreground">{locale === "ar" ? "الإجمالي قبل الضريبة" : "Total Before VAT"}</div>
+              <div className="font-bold text-sm mt-1">{formatSAR(activeQuote.totalBeforeVat, locale)}</div>
+            </div>
+            <div className="p-3 rounded-xl bg-muted/50 border border-border text-xs">
+              <div className="text-muted-foreground">{locale === "ar" ? `ضريبة القيمة المضافة (${activeQuote.vatPct}%)` : `VAT (${activeQuote.vatPct}%)`}</div>
+              <div className="font-bold text-sm mt-1">{formatSAR(activeQuote.vatAmount, locale)}</div>
+            </div>
+            <div className="p-3 rounded-xl bg-primary text-primary-foreground text-xs">
+              <div className="opacity-80">{locale === "ar" ? "الإجمالي شامل الضريبة" : "Grand Total (Incl. VAT)"}</div>
+              <div className="font-extrabold text-base mt-1">{formatSAR(activeQuote.grandTotal, locale)}</div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
