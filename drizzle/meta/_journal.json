@@ -29,6 +29,13 @@
       "when": 1796819917050,
       "tag": "0003_magenta_diamondback",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796820668918,
+      "tag": "0004_lucky_tarantula",
+      "breakpoints": true
     }
   ]
 }

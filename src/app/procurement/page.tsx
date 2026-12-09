@@ -32,9 +32,24 @@ interface SubcontractorRow {
 
 export default function ProcurementPage() {
   const { locale, user } = useApp();
-  const [tab, setTab] = useState<"suppliers" | "subcontractors">("suppliers");
+  const [tab, setTab] = useState<"suppliers" | "subcontractors" | "rfqs">("rfqs");
   const [suppliersList, setSuppliersList] = useState<SupplierRow[]>([]);
   const [subsList, setSubsList] = useState<SubcontractorRow[]>([]);
+  const [rfqList, setRfqList] = useState<{
+    id: number;
+    rfqNo: string;
+    titleAr: string;
+    titleEn: string;
+    status: string;
+    quotes: {
+      id: number;
+      supplierId: number;
+      quotedAmount: string;
+      deliveryDays: number;
+      isSelected: boolean;
+      supplier?: { nameAr: string; nameEn: string } | null;
+    }[];
+  }[]>([]);
   const [unauth, setUnauth] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
@@ -51,9 +66,10 @@ export default function ProcurementPage() {
   async function loadData() {
     setLoading(true);
     try {
-      const [sRes, subRes] = await Promise.all([
+      const [sRes, subRes, rRes] = await Promise.all([
         fetch("/api/master/suppliers"),
         fetch("/api/master/subcontractors"),
+        fetch("/api/procurement/rfqs"),
       ]);
       if (sRes.status === 401) {
         setUnauth(true);
@@ -61,8 +77,10 @@ export default function ProcurementPage() {
       }
       const sJson = await sRes.json();
       const subJson = await subRes.json();
+      const rJson = await rRes.json();
       setSuppliersList(sJson.data ?? []);
       setSubsList(subJson.data ?? []);
+      setRfqList(rJson.data ?? []);
     } finally {
       setLoading(false);
     }
@@ -135,6 +153,14 @@ export default function ProcurementPage() {
         <div className="flex items-center gap-2">
           <div className="bg-card border border-border p-1 rounded-xl flex gap-1">
             <button
+              onClick={() => setTab("rfqs")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
+                tab === "rfqs" ? "bg-primary text-primary-foreground" : "hover:bg-muted"
+              }`}
+            >
+              {locale === "ar" ? `طلبات التسعير (${rfqList.length})` : `RFQs (${rfqList.length})`}
+            </button>
+            <button
               onClick={() => setTab("suppliers")}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
                 tab === "suppliers" ? "bg-primary text-primary-foreground" : "hover:bg-muted"
@@ -202,6 +228,49 @@ export default function ProcurementPage() {
       <div className="rounded-2xl border border-border bg-card overflow-x-auto">
         {loading ? (
           <div className="p-8 text-center text-sm text-muted-foreground">...</div>
+        ) : tab === "rfqs" ? (
+          <div className="p-5 space-y-4">
+            {rfqList.map((rfq) => (
+              <div key={rfq.id} className="rounded-xl border border-border p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="font-bold text-sm">
+                    <span className="font-mono text-muted-foreground me-2">{rfq.rfqNo}</span>
+                    {locale === "ar" ? rfq.titleAr : rfq.titleEn}
+                  </div>
+                  <span className="px-2.5 py-0.5 rounded-full bg-secondary text-xs font-semibold">{rfq.status}</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {rfq.quotes.map((q) => (
+                    <div
+                      key={q.id}
+                      className={`p-3 rounded-xl border text-xs space-y-1.5 ${
+                        q.isSelected ? "border-emerald-500 bg-emerald-500/10" : "border-border bg-muted/30"
+                      }`}
+                    >
+                      <div className="font-bold">{q.supplier ? (locale === "ar" ? q.supplier.nameAr : q.supplier.nameEn) : "-"}</div>
+                      <div className="font-mono text-sm font-extrabold">{q.quotedAmount} SAR</div>
+                      <div className="text-muted-foreground">{q.deliveryDays} {locale === "ar" ? "يوم توريد" : "days"}</div>
+                      {!q.isSelected && (
+                        <button
+                          onClick={async () => {
+                            await fetch("/api/procurement/rfqs", {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ rfqId: rfq.id, quoteId: q.id, supplierId: q.supplierId }),
+                            });
+                            loadData();
+                          }}
+                          className="mt-1 px-2.5 py-1 rounded-lg bg-primary text-primary-foreground text-[11px] font-semibold"
+                        >
+                          {locale === "ar" ? "ترسية العرض" : "Award Quote"}
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
         ) : tab === "suppliers" ? (
           <table className="w-full text-sm">
             <thead className="bg-muted/60 border-b border-border text-xs">

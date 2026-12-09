@@ -431,3 +431,194 @@ export const punchItems = pgTable(
   },
   (t) => [index("idx_punch_project").on(t.projectId)]
 );
+
+export const ipcs = pgTable(
+  "ipcs",
+  {
+    id: serial("id").primaryKey(),
+    ipcNo: varchar("ipc_no", { length: 64 }).notNull().unique(),
+    projectId: integer("project_id").notNull(),
+    contractId: integer("contract_id"),
+    periodFrom: varchar("period_from", { length: 32 }),
+    periodTo: varchar("period_to", { length: 32 }),
+    ipcType: varchar("ipc_type", { length: 32 }).default("interim").notNull(),
+    previousCumulative: numeric("previous_cumulative", { precision: 14, scale: 2 }).default("0").notNull(),
+    currentAmount: numeric("current_amount", { precision: 14, scale: 2 }).default("0").notNull(),
+    cumulativeAmount: numeric("cumulative_amount", { precision: 14, scale: 2 }).default("0").notNull(),
+    advanceDeduction: numeric("advance_deduction", { precision: 14, scale: 2 }).default("0").notNull(),
+    retentionDeduction: numeric("retention_deduction", { precision: 14, scale: 2 }).default("0").notNull(),
+    changeOrdersAmount: numeric("change_orders_amount", { precision: 14, scale: 2 }).default("0").notNull(),
+    netBeforeVat: numeric("net_before_vat", { precision: 14, scale: 2 }).default("0").notNull(),
+    vatAmount: numeric("vat_amount", { precision: 14, scale: 2 }).default("0").notNull(),
+    netPayable: numeric("net_payable", { precision: 14, scale: 2 }).default("0").notNull(),
+    paidAmount: numeric("paid_amount", { precision: 14, scale: 2 }).default("0").notNull(),
+    dueDate: varchar("due_date", { length: 32 }),
+    status: varchar("status", { length: 32 }).default("draft").notNull(),
+    notes: text("notes"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [index("idx_ipc_project").on(t.projectId)]
+);
+
+export const collections = pgTable(
+  "collections",
+  {
+    id: serial("id").primaryKey(),
+    ipcId: integer("ipc_id").notNull(),
+    projectId: integer("project_id").notNull(),
+    paymentDate: varchar("payment_date", { length: 32 }).notNull(),
+    amount: numeric("amount", { precision: 14, scale: 2 }).default("0").notNull(),
+    referenceNo: varchar("reference_no", { length: 64 }),
+    paymentMethod: varchar("payment_method", { length: 32 }).default("bank_transfer").notNull(),
+    notes: text("notes"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [index("idx_coll_ipc").on(t.ipcId)]
+);
+
+export const changeOrders = pgTable(
+  "change_orders",
+  {
+    id: serial("id").primaryKey(),
+    coNo: varchar("co_no", { length: 64 }).notNull().unique(),
+    projectId: integer("project_id").notNull(),
+    contractId: integer("contract_id"),
+    titleAr: varchar("title_ar", { length: 255 }).notNull(),
+    titleEn: varchar("title_en", { length: 255 }).notNull(),
+    amount: numeric("amount", { precision: 14, scale: 2 }).default("0").notNull(),
+    timeExtensionDays: integer("time_extension_days").default(0).notNull(),
+    status: varchar("status", { length: 32 }).default("pending").notNull(),
+    reasonAr: text("reason_ar"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [index("idx_co_project").on(t.projectId)]
+);
+
+export const documents = pgTable(
+  "documents",
+  {
+    id: serial("id").primaryKey(),
+    projectId: integer("project_id"),
+    category: varchar("category", { length: 32 }).default("other").notNull(),
+    titleAr: varchar("title_ar", { length: 255 }).notNull(),
+    titleEn: varchar("title_en", { length: 255 }).notNull(),
+    serialNo: varchar("serial_no", { length: 64 }),
+    revision: varchar("revision", { length: 16 }).default("R0"),
+    driveUrl: text("drive_url"),
+    tags: varchar("tags", { length: 255 }),
+    uploadedByEmail: varchar("uploaded_by_email", { length: 255 }),
+    openCount: integer("open_count").default(0).notNull(),
+    lastOpenedAt: timestamp("last_opened_at"),
+    isArchived: boolean("is_archived").default(false).notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [index("idx_doc_project").on(t.projectId)]
+);
+
+export const correspondence = pgTable(
+  "correspondence",
+  {
+    id: serial("id").primaryKey(),
+    projectId: integer("project_id"),
+    direction: varchar("direction", { length: 16 }).default("outgoing").notNull(),
+    serialNo: varchar("serial_no", { length: 64 }).notNull().unique(),
+    subjectAr: varchar("subject_ar", { length: 255 }).notNull(),
+    subjectEn: varchar("subject_en", { length: 255 }).notNull(),
+    partyName: varchar("party_name", { length: 255 }).notNull(),
+    letterDate: varchar("letter_date", { length: 32 }).notNull(),
+    driveUrl: text("drive_url"),
+    status: varchar("status", { length: 32 }).default("sent").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [index("idx_corr_project").on(t.projectId)]
+);
+
+export const approvalsWorkflow = pgTable(
+  "approvals_workflow",
+  {
+    id: serial("id").primaryKey(),
+    entityType: varchar("entity_type", { length: 32 }).notNull(),
+    entityId: integer("entity_id").notNull(),
+    entityRef: varchar("entity_ref", { length: 64 }).notNull(),
+    projectId: integer("project_id"),
+    titleAr: varchar("title_ar", { length: 255 }).notNull(),
+    titleEn: varchar("title_en", { length: 255 }).notNull(),
+    amount: numeric("amount", { precision: 14, scale: 2 }).default("0"),
+    currentStep: integer("current_step").default(1).notNull(),
+    status: varchar("status", { length: 32 }).default("pending").notNull(),
+    requestedByEmail: varchar("requested_by_email", { length: 255 }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [index("idx_appr_status").on(t.status)]
+);
+
+export const approvalSteps = pgTable(
+  "approval_steps",
+  {
+    id: serial("id").primaryKey(),
+    workflowId: integer("workflow_id").notNull(),
+    stepOrder: integer("step_order").notNull(),
+    roleCode: varchar("role_code", { length: 64 }).notNull(),
+    approverEmail: varchar("approver_email", { length: 255 }),
+    decision: varchar("decision", { length: 32 }).default("pending").notNull(),
+    comment: text("comment"),
+    decidedAt: timestamp("decided_at"),
+  },
+  (t) => [index("idx_appr_step_wf").on(t.workflowId)]
+);
+
+export const rfqs = pgTable("rfqs", {
+  id: serial("id").primaryKey(),
+  rfqNo: varchar("rfq_no", { length: 64 }).notNull().unique(),
+  projectId: integer("project_id"),
+  titleAr: varchar("title_ar", { length: 255 }).notNull(),
+  titleEn: varchar("title_en", { length: 255 }).notNull(),
+  dueDate: varchar("due_date", { length: 32 }),
+  status: varchar("status", { length: 32 }).default("comparing").notNull(),
+  awardedSupplierId: integer("awarded_supplier_id"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const rfqQuotes = pgTable(
+  "rfq_quotes",
+  {
+    id: serial("id").primaryKey(),
+    rfqId: integer("rfq_id").notNull(),
+    supplierId: integer("supplier_id").notNull(),
+    quotedAmount: numeric("quoted_amount", { precision: 14, scale: 2 }).default("0").notNull(),
+    deliveryDays: integer("delivery_days").default(14).notNull(),
+    notes: text("notes"),
+    isSelected: boolean("is_selected").default(false).notNull(),
+  },
+  (t) => [index("idx_rfq_q_rfq").on(t.rfqId)]
+);
+
+export const employees = pgTable("employees", {
+  id: serial("id").primaryKey(),
+  empNo: varchar("emp_no", { length: 32 }).notNull().unique(),
+  fullNameAr: varchar("full_name_ar", { length: 255 }).notNull(),
+  fullNameEn: varchar("full_name_en", { length: 255 }).notNull(),
+  nationality: varchar("nationality", { length: 64 }).default("سعودي").notNull(),
+  jobTitleAr: varchar("job_title_ar", { length: 128 }).notNull(),
+  jobTitleEn: varchar("job_title_en", { length: 128 }).notNull(),
+  department: varchar("department", { length: 64 }).default("SITE").notNull(),
+  assignedProjectId: integer("assigned_project_id"),
+  iqamaNumber: varchar("iqama_number", { length: 64 }),
+  iqamaExpiry: varchar("iqama_expiry", { length: 32 }),
+  insuranceExpiry: varchar("insurance_expiry", { length: 32 }),
+  salary: numeric("salary", { precision: 10, scale: 2 }).default("0"),
+  status: varchar("status", { length: 32 }).default("active").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const notifications = pgTable("notifications", {
+  id: serial("id").primaryKey(),
+  targetRole: varchar("target_role", { length: 64 }),
+  channel: varchar("channel", { length: 32 }).default("in_app").notNull(),
+  titleAr: varchar("title_ar", { length: 255 }).notNull(),
+  titleEn: varchar("title_en", { length: 255 }).notNull(),
+  messageAr: text("message_ar").notNull(),
+  isRead: boolean("is_read").default(false).notNull(),
+  linkUrl: varchar("link_url", { length: 255 }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});

@@ -83,18 +83,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     {
       title: t.navGroups.finance,
       items: [
-        { href: "/ipcs", labelKey: "ipcs", icon: Receipt, badge: "P5", requiredPerm: "ipcs:view" },
-        { href: "/change-orders", labelKey: "changeOrders", icon: GitPullRequest, badge: "P5" },
-        { href: "/procurement", labelKey: "procurement", icon: ShoppingCart, badge: "P7", requiredPerm: "procurement:view" },
-        { href: "/hr", labelKey: "hr", icon: Users, badge: "P7", requiredPerm: "hr:view" },
+        { href: "/ipcs", labelKey: "ipcs", icon: Receipt, requiredPerm: "ipcs:view" },
+        { href: "/change-orders", labelKey: "changeOrders", icon: GitPullRequest },
+        { href: "/procurement", labelKey: "procurement", icon: ShoppingCart, requiredPerm: "procurement:view" },
+        { href: "/hr", labelKey: "hr", icon: Users, requiredPerm: "hr:view" },
       ],
     },
     {
       title: t.navGroups.governance,
       items: [
-        { href: "/documents", labelKey: "documents", icon: FolderOpen, badge: "P6", requiredPerm: "documents:view" },
-        { href: "/approvals", labelKey: "approvals", icon: CheckSquare, badge: "P7" },
-        { href: "/reports", labelKey: "reports", icon: BarChart3, badge: "P8" },
+        { href: "/documents", labelKey: "documents", icon: FolderOpen, requiredPerm: "documents:view" },
+        { href: "/approvals", labelKey: "approvals", icon: CheckSquare },
+        { href: "/reports", labelKey: "reports", icon: BarChart3 },
         { href: "/imports", labelKey: "imports", icon: Upload },
         { href: "/admin", labelKey: "admin", icon: Lock, requiredPerm: "admin:manage" },
       ],

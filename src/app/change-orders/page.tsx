@@ -1,0 +1,140 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { GitPullRequest, Plus, Lock } from "lucide-react";
+import { useApp } from "@/components/providers/AppProviders";
+import { formatSAR } from "@/lib/dates";
+
+interface ChangeOrderRow {
+  id: number;
+  coNo: string;
+  titleAr: string;
+  titleEn: string;
+  amount: string;
+  timeExtensionDays: number;
+  status: string;
+  project?: { code: string; nameAr: string } | null;
+}
+
+export default function ChangeOrdersPage() {
+  const { locale } = useApp();
+  const [items, setItems] = useState<ChangeOrderRow[]>([]);
+  const [projects, setProjects] = useState<{ id: number; code: string; nameAr: string }[]>([]);
+  const [unauth, setUnauth] = useState(false);
+  const [showAdd, setShowAdd] = useState(false);
+  const [form, setForm] = useState({ projectId: "", titleAr: "", titleEn: "", amount: "0", timeExtensionDays: "0" });
+
+  async function loadData() {
+    const res = await fetch("/api/change-orders");
+    if (res.status === 401) {
+      setUnauth(true);
+      return;
+    }
+    const json = await res.json();
+    setItems(json.data ?? []);
+    const projs = json.projects ?? [];
+    setProjects(projs);
+    if (projs.length > 0 && !form.projectId) {
+      setForm((f) => ({ ...f, projectId: String(projs[0].id) }));
+    }
+  }
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  async function handleCreate(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/change-orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(form),
+    });
+    if (res.ok) {
+      setShowAdd(false);
+      setForm((f) => ({ ...f, titleAr: "", titleEn: "", amount: "0", timeExtensionDays: "0" }));
+      loadData();
+    }
+  }
+
+  if (unauth) {
+    return (
+      <div className="max-w-3xl mx-auto rounded-2xl border border-border bg-card p-8 text-center space-y-4">
+        <Lock className="h-10 w-10 mx-auto text-accent" />
+        <Link href="/login" className="inline-flex px-5 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold">
+          {locale === "ar" ? "تسجيل الدخول" : "Sign In"}
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-7xl mx-auto space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-extrabold flex items-center gap-2">
+            <GitPullRequest className="h-6 w-6 text-primary" />
+            <span>{locale === "ar" ? "أوامر التغيير والمطالبات" : "Change Orders & Claims"}</span>
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {locale === "ar" ? "إدارة أوامر التغيير المالية ومطالبات التمديد الزمني (EOT)" : "Manage scope variations, financial exposure & time extension claims"}
+          </p>
+        </div>
+        <button onClick={() => setShowAdd((v) => !v)} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold">
+          <Plus className="h-4 w-4" />
+          <span>{locale === "ar" ? "أمر تغيير جديد" : "New Change Order"}</span>
+        </button>
+      </div>
+
+      {showAdd && (
+        <form onSubmit={handleCreate} className="rounded-2xl border border-border bg-card p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <select value={form.projectId} onChange={(e) => setForm({ ...form, projectId: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm">
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>{p.code}</option>
+            ))}
+          </select>
+          <input required placeholder={locale === "ar" ? "الوصف (عربي)" : "Title (AR)"} value={form.titleAr} onChange={(e) => setForm({ ...form, titleAr: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
+          <input required dir="ltr" placeholder={locale === "ar" ? "الوصف (إنجليزي)" : "Title (EN)"} value={form.titleEn} onChange={(e) => setForm({ ...form, titleEn: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
+          <input type="number" placeholder={locale === "ar" ? "القيمة" : "Amount"} value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
+          <button type="submit" className="h-10 rounded-lg bg-primary text-primary-foreground text-sm font-semibold">
+            {locale === "ar" ? "حفظ" : "Save"}
+          </button>
+        </form>
+      )}
+
+      <div className="rounded-2xl border border-border bg-card overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="bg-muted/60 border-b border-border text-xs">
+            <tr>
+              <th className="p-3 text-start">CO No.</th>
+              <th className="p-3 text-start">{locale === "ar" ? "المشروع" : "Project"}</th>
+              <th className="p-3 text-start">{locale === "ar" ? "الوصف" : "Description"}</th>
+              <th className="p-3 text-end">{locale === "ar" ? "القيمة" : "Amount"}</th>
+              <th className="p-3 text-center">{locale === "ar" ? "التمديد (يوم)" : "EOT (Days)"}</th>
+              <th className="p-3 text-center">{locale === "ar" ? "الحالة" : "Status"}</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {items.map((c) => (
+              <tr key={c.id}>
+                <td className="p-3 font-mono text-xs">{c.coNo}</td>
+                <td className="p-3 font-mono text-xs">{c.project?.code ?? "-"}</td>
+                <td className="p-3 font-semibold">{locale === "ar" ? c.titleAr : c.titleEn}</td>
+                <td className="p-3 text-end font-bold">{formatSAR(c.amount, locale)}</td>
+                <td className="p-3 text-center font-mono">{c.timeExtensionDays}</td>
+                <td className="p-3 text-center">
+                  <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                    c.status === "approved" ? "bg-emerald-500/15 text-emerald-700" : "bg-amber-500/15 text-amber-700"
+                  }`}>
+                    {c.status}
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
