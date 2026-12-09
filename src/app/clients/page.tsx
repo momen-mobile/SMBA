@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Users, Plus, Search, Lock, Archive } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 interface ClientRow {
   id: number;
@@ -27,6 +28,7 @@ export default function ClientsPage() {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [unauth, setUnauth] = useState(false);
+  const [archiveTarget, setArchiveTarget] = useState<ClientRow | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({
     code: "",
@@ -99,13 +101,12 @@ export default function ClientsPage() {
     }
   }
 
-  async function handleArchive(client: ClientRow) {
-    if (!window.confirm(locale === "ar" ? `هل تريد أرشفة العميل ${client.nameAr}؟` : `Archive client ${client.nameEn}?`)) {
-      return;
-    }
-    const res = await fetch(`/api/master/clients?id=${client.id}`, { method: "DELETE" });
+  async function confirmArchive() {
+    if (!archiveTarget) return;
+    const res = await fetch(`/api/master/clients?id=${archiveTarget.id}`, { method: "DELETE" });
     if (res.ok) {
       showToast(locale === "ar" ? "تمت أرشفة العميل بنجاح" : "Client archived");
+      setArchiveTarget(null);
       loadClients();
     } else {
       showToast(locale === "ar" ? "تعذر أرشفة العميل" : "Failed to archive", "error");
@@ -305,7 +306,7 @@ export default function ClientsPage() {
                   {canCreate && (
                     <td className="p-3 text-center">
                       <button
-                        onClick={() => handleArchive(c)}
+                        onClick={() => setArchiveTarget(c)}
                         title={locale === "ar" ? "أرشفة" : "Archive"}
                         className="p-1.5 rounded-lg hover:bg-red-500/10 text-red-600"
                       >
@@ -319,6 +320,18 @@ export default function ClientsPage() {
           </table>
         )}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(archiveTarget)}
+        title={locale === "ar" ? "تأكيد أرشفة العميل" : "Archive Client"}
+        message={
+          locale === "ar"
+            ? `هل تريد أرشفة العميل "${archiveTarget?.nameAr ?? ""}"؟`
+            : `Archive client "${archiveTarget?.nameEn ?? ""}"?`
+        }
+        onCancel={() => setArchiveTarget(null)}
+        onConfirm={confirmArchive}
+      />
     </div>
   );
 }

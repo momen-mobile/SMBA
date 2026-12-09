@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -51,8 +51,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [dualDate, setDualDate] = useState<{ hijri: string; gregorian: string } | null>(null);
 
-  const dualDate = formatDualDate(new Date(), locale);
+  useEffect(() => {
+    setDualDate(formatDualDate(new Date(), locale));
+  }, [locale]);
 
   const navGroups: { title: string; items: NavItem[] }[] = [
     {
@@ -281,11 +284,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-muted/70 border border-border text-xs text-muted-foreground">
-              <span className="font-medium text-foreground">{dualDate.hijri}</span>
-              <span>|</span>
-              <span>{dualDate.gregorian}</span>
-            </div>
+            {dualDate && (
+              <div className="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-muted/70 border border-border text-xs text-muted-foreground">
+                <span className="font-medium text-foreground">{dualDate.hijri}</span>
+                <span>|</span>
+                <span>{dualDate.gregorian}</span>
+              </div>
+            )}
 
             <div className="relative">
               <button

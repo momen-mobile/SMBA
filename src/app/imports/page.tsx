@@ -211,7 +211,7 @@ export default function ImportsPage() {
               <ul className="text-xs text-red-600 list-disc ps-5">
                 {result.errors.map((err, i) => (
                   <li key={i}>
-                    Row {err.row}: {err.message}
+                    {locale === "ar" ? `صف ${err.row}:` : `Row ${err.row}:`} {err.message}
                   </li>
                 ))}
               </ul>

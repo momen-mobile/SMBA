@@ -3,7 +3,7 @@ import { desc } from "drizzle-orm";
 import { z } from "zod";
 import { db, clients, suppliers, projects, contracts, importJobs } from "@/db";
 import { ensureMasterSeeded } from "@/db/seed-master";
-import { getSessionUser, logAudit } from "@/lib/auth";
+import { getSessionUser, hasPermission, logAudit } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +17,9 @@ export async function GET() {
   try {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!hasPermission(user, "admin", "manage")) {
+      return NextResponse.json({ error: "غير مصرح لك بعرض سجل الاستيراد" }, { status: 403 });
+    }
 
     const jobs = await db.select().from(importJobs).orderBy(desc(importJobs.createdAt)).limit(50);
     return NextResponse.json({ data: jobs });
@@ -31,8 +34,8 @@ export async function POST(request: Request) {
     await ensureMasterSeeded();
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    if (user.roleCode === "ClientViewer" || user.roleCode === "SiteEngineer") {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    if (!hasPermission(user, "admin", "manage")) {
+      return NextResponse.json({ error: "غير مصرح لك باستيراد البيانات" }, { status: 403 });
     }
 
     const body = await request.json();

@@ -2,9 +2,10 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { HardHat, Lock, EyeOff, ShieldCheck } from "lucide-react";
+import { HardHat, Lock, EyeOff, ShieldCheck, Archive } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { formatSAR, formatPercent } from "@/lib/dates";
 import { translateRole } from "@/lib/i18n";
 
@@ -27,7 +28,7 @@ interface ProjectItem {
 }
 
 export default function ProjectsPage() {
-  const { locale, user } = useApp();
+  const { locale, user, showToast } = useApp();
   const [projects, setProjects] = useState<ProjectItem[]>([]);
   const [meta, setMeta] = useState<{
     roleCode?: string;
@@ -36,25 +37,47 @@ export default function ProjectsPage() {
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [archiveTarget, setArchiveTarget] = useState<ProjectItem | null>(null);
+
+  async function loadProjects() {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/projects");
+      if (res.status === 401) {
+        setError(
+          locale === "ar"
+            ? "يرجى تسجيل الدخول لعرض المشاريع وفق صلاحياتك."
+            : "Please sign in to view projects according to your role."
+        );
+        return;
+      }
+      const json = await res.json();
+      setProjects(json.data ?? []);
+      setMeta(json.meta ?? null);
+    } catch {
+      setError("Failed to load projects");
+    } finally {
+      setLoading(false);
+    }
+  }
 
   useEffect(() => {
-    fetch("/api/projects")
-      .then(async (res) => {
-        if (res.status === 401) {
-          setError(
-            locale === "ar"
-              ? "يرجى تسجيل الدخول لعرض المشاريع وفق صلاحياتك."
-              : "Please sign in to view projects according to your role."
-          );
-          return;
-        }
-        const json = await res.json();
-        setProjects(json.data ?? []);
-        setMeta(json.meta ?? null);
-      })
-      .catch(() => setError("Failed to load projects"))
-      .finally(() => setLoading(false));
+    loadProjects();
   }, [locale]);
+
+  async function confirmArchiveProject() {
+    if (!archiveTarget) return;
+    const res = await fetch(`/api/projects?id=${archiveTarget.id}`, { method: "DELETE" });
+    const json = await res.json();
+    if (res.ok) {
+      showToast(locale === "ar" ? "تمت أرشفة المشروع بنجاح" : "Project archived");
+      setArchiveTarget(null);
+      loadProjects();
+    } else {
+      showToast(json.error || "تعذر أرشفة المشروع", "error");
+      setArchiveTarget(null);
+    }
+  }
 
   if (error) {
     return (
@@ -129,16 +152,32 @@ export default function ProjectsPage() {
                     {locale === "ar" ? p.nameAr : p.nameEn}
                   </h2>
                 </div>
-                <span
-                  className={`h-3 w-3 rounded-full shrink-0 mt-1 ${
-                    p.ragStatus === "green"
-                      ? "bg-emerald-500"
-                      : p.ragStatus === "amber"
-                      ? "bg-amber-500"
-                      : "bg-red-500"
-                  }`}
-                  title={p.ragStatus}
-                />
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {user?.roleCode === "GeneralManager" && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setArchiveTarget(p);
+                      }}
+                      title={locale === "ar" ? "أرشفة المشروع" : "Archive Project"}
+                      className="p-1 rounded-lg hover:bg-red-500/10 text-red-600"
+                    >
+                      <Archive className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                  <span
+                    className={`h-3 w-3 rounded-full mt-0.5 ${
+                      p.ragStatus === "green"
+                        ? "bg-emerald-500"
+                        : p.ragStatus === "amber"
+                        ? "bg-amber-500"
+                        : "bg-red-500"
+                    }`}
+                    title={p.ragStatus}
+                  />
+                </div>
               </div>
 
               <div className="text-xs text-muted-foreground space-y-1">
@@ -202,6 +241,18 @@ export default function ProjectsPage() {
           ))}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(archiveTarget)}
+        title={locale === "ar" ? "تأكيد أرشفة المشروع" : "Archive Project"}
+        message={
+          locale === "ar"
+            ? `هل تريد أرشفة المشروع "${archiveTarget?.code ?? ""}"؟`
+            : `Archive project "${archiveTarget?.code ?? ""}"?`
+        }
+        onCancel={() => setArchiveTarget(null)}
+        onConfirm={confirmArchiveProject}
+      />
     </div>
   );
 }

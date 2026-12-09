@@ -203,12 +203,12 @@ export default function DocumentsPage() {
           {tab === "docs" && (
             <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className="h-10 px-3 rounded-xl border border-border bg-card text-xs font-semibold">
               <option value="all">{locale === "ar" ? "جميع التصنيفات" : "All Categories"}</option>
-              <option value="contract">Contract</option>
-              <option value="drawing">Drawing</option>
-              <option value="submittal">Submittal</option>
-              <option value="ipc">IPC</option>
-              <option value="handover">Handover</option>
-              <option value="minutes">Minutes</option>
+              <option value="contract">{translateDocCategory("contract", locale)}</option>
+              <option value="drawing">{translateDocCategory("drawing", locale)}</option>
+              <option value="submittal">{translateDocCategory("submittal", locale)}</option>
+              <option value="ipc">{translateDocCategory("ipc", locale)}</option>
+              <option value="handover">{translateDocCategory("handover", locale)}</option>
+              <option value="minutes">{translateDocCategory("minutes", locale)}</option>
             </select>
           )}
           <div className="relative w-64">

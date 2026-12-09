@@ -32,7 +32,7 @@ export const dictionary = {
     reports: "التقارير ومؤشرات الأداء",
     imports: "استيراد البيانات",
     admin: "الصلاحيات والأمان",
-    coverageMatrix: "مصفوفة التغطية (127 ميزة)",
+    coverageMatrix: "مصفوفة التغطية",
     navGroups: {
       overview: "الرئيسية",
       commercial: "التجارية والعقود",
@@ -121,7 +121,7 @@ export const dictionary = {
     reports: "Reports & KPIs",
     imports: "Data Import",
     admin: "RBAC & Security",
-    coverageMatrix: "Coverage Matrix (127)",
+    coverageMatrix: "Coverage Matrix",
     navGroups: {
       overview: "Overview",
       commercial: "Commercial & Contracts",

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, contracts, clients, projects, paymentSchedule } from "@/db";
 import { ensureCommercialSeeded } from "@/db/seed-commercial";
@@ -35,8 +35,8 @@ export async function GET() {
       .from(contracts)
       .where(eq(contracts.isArchived, false))
       .orderBy(desc(contracts.id));
-    const allClients = await db.select().from(clients);
-    const allProjects = await db.select().from(projects);
+    const allClients = await db.select().from(clients).where(eq(clients.isActive, true));
+    const allProjects = await db.select().from(projects).where(eq(projects.isArchived, false));
     const allSchedules = await db.select().from(paymentSchedule);
 
     const clientMap = new Map(allClients.map((c) => [c.id, c]));
@@ -67,7 +67,36 @@ export async function POST(request: Request) {
     const body = await request.json();
     const parsed = contractSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: "Validation failed", details: parsed.error.flatten() }, { status: 400 });
+      return NextResponse.json({ error: "بيانات العقد غير صالحة", details: parsed.error.flatten() }, { status: 400 });
+    }
+
+    // T3: Validate projectId exists and prevent duplicate active contract on same project
+    if (parsed.data.projectId) {
+      const [proj] = await db
+        .select({ id: projects.id })
+        .from(projects)
+        .where(and(eq(projects.id, parsed.data.projectId), eq(projects.isArchived, false)))
+        .limit(1);
+      if (!proj) {
+        return NextResponse.json({ error: "المشروع المحدد غير موجود" }, { status: 400 });
+      }
+      const existingActive = await db
+        .select({ id: contracts.id })
+        .from(contracts)
+        .where(
+          and(
+            eq(contracts.projectId, parsed.data.projectId),
+            eq(contracts.isArchived, false),
+            eq(contracts.status, "active")
+          )
+        )
+        .limit(1);
+      if (existingActive.length > 0) {
+        return NextResponse.json(
+          { error: "هذا المشروع مرتبط بالفعل بعقد نشط" },
+          { status: 409 }
+        );
+      }
     }
 
     const [created] = await db

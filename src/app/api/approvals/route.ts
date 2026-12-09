@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { asc, desc, eq } from "drizzle-orm";
-import { db, approvalsWorkflow, approvalSteps } from "@/db";
+import { db, approvalsWorkflow, approvalSteps, ipcs, changeOrders } from "@/db";
 import { ensureOperationsSeeded } from "@/db/seed-operations";
 import { getSessionUser, hasPermission, logAudit } from "@/lib/auth";
 
@@ -15,18 +15,31 @@ export async function GET() {
       return NextResponse.json({ error: "غير مصرح لك بعرض الموافقات" }, { status: 403 });
     }
 
-    const workflows = await db.select().from(approvalsWorkflow).orderBy(desc(approvalsWorkflow.id));
-    const steps = await db.select().from(approvalSteps).orderBy(asc(approvalSteps.stepOrder));
+    const [workflows, steps, allIpcs, allCos] = await Promise.all([
+      db.select().from(approvalsWorkflow).orderBy(desc(approvalsWorkflow.id)),
+      db.select().from(approvalSteps).orderBy(asc(approvalSteps.stepOrder)),
+      db.select({ id: ipcs.id, status: ipcs.status }).from(ipcs),
+      db.select({ id: changeOrders.id, status: changeOrders.status }).from(changeOrders),
+    ]);
+
+    const ipcMap = new Map(allIpcs.map((i) => [i.id, i.status]));
+    const coMap = new Map(allCos.map((c) => [c.id, c.status]));
 
     const data = workflows.map((wf) => ({
       ...wf,
+      entityStatus:
+        wf.entityType === "ipc"
+          ? ipcMap.get(wf.entityId) ?? null
+          : wf.entityType === "change_order"
+          ? coMap.get(wf.entityId) ?? null
+          : null,
       steps: steps.filter((s) => s.workflowId === wf.id),
     }));
 
     return NextResponse.json({ data });
   } catch (error) {
     console.error("GET /api/approvals error:", error);
-    return NextResponse.json({ error: "Failed to load approvals" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل الموافقات" }, { status: 500 });
   }
 }
 
@@ -46,7 +59,7 @@ export async function POST(request: Request) {
       .where(eq(approvalsWorkflow.id, workflowId))
       .limit(1);
 
-    if (!wf) return NextResponse.json({ error: "Workflow not found" }, { status: 404 });
+    if (!wf) return NextResponse.json({ error: "طلب الموافقة غير موجود" }, { status: 404 });
 
     const steps = await db
       .select()
@@ -55,11 +68,11 @@ export async function POST(request: Request) {
       .orderBy(asc(approvalSteps.stepOrder));
 
     const current = steps.find((s) => s.stepOrder === wf.currentStep);
-    if (!current) return NextResponse.json({ error: "No pending step" }, { status: 400 });
+    if (!current) return NextResponse.json({ error: "لا توجد خطوة معلقة" }, { status: 400 });
 
     if (user.roleCode !== "GeneralManager" && user.roleCode !== current.roleCode) {
       return NextResponse.json(
-        { error: `Step requires role: ${current.roleCode}` },
+        { error: `هذه الخطوة تتطلب دور: ${current.roleCode}` },
         { status: 403 }
       );
     }
@@ -84,18 +97,39 @@ export async function POST(request: Request) {
       .where(eq(approvalsWorkflow.id, workflowId))
       .returning();
 
+    // T2: Sync final approval/rejection to linked IPC or Change Order
+    if (nextStatus === "approved" || nextStatus === "rejected") {
+      if (wf.entityType === "ipc") {
+        await db
+          .update(ipcs)
+          .set({ status: nextStatus })
+          .where(eq(ipcs.id, Number(wf.entityId)));
+      } else if (wf.entityType === "change_order") {
+        await db
+          .update(changeOrders)
+          .set({ status: nextStatus })
+          .where(eq(changeOrders.id, Number(wf.entityId)));
+      }
+    }
+
     await logAudit({
       userId: user.id,
       userEmail: user.email,
       action: "UPDATE",
       entityType: "approval_workflow",
       entityId: workflowId,
-      newValues: { decision, step: current.roleCode, status: nextStatus, comment },
+      newValues: {
+        decision,
+        step: current.roleCode,
+        status: nextStatus,
+        syncedEntity: `${wf.entityType}#${wf.entityId}`,
+        comment,
+      },
     });
 
     return NextResponse.json({ data: updated });
   } catch (error) {
     console.error("POST /api/approvals error:", error);
-    return NextResponse.json({ error: "Failed to process approval" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تنفيذ الموافقة" }, { status: 500 });
   }
 }

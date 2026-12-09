@@ -271,6 +271,7 @@ export const quotations = pgTable("quotations", {
   status: varchar("status", { length: 32 }).default("draft").notNull(),
   convertedContractId: integer("converted_contract_id"),
   convertedProjectId: integer("converted_project_id"),
+  conversionLockedAt: timestamp("conversion_locked_at"),
   isArchived: boolean("is_archived").default(false).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });

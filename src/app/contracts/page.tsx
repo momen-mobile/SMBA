@@ -31,9 +31,10 @@ const TYPE_LABELS: Record<string, { ar: string; en: string }> = {
 };
 
 export default function ContractsPage() {
-  const { locale, user } = useApp();
+  const { locale, user, showToast } = useApp();
   const [contracts, setContracts] = useState<ContractRow[]>([]);
   const [clients, setClients] = useState<{ id: number; nameAr: string; nameEn: string }[]>([]);
+  const [projects, setProjects] = useState<{ id: number; code: string; nameAr: string; nameEn: string }[]>([]);
   const [unauth, setUnauth] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
@@ -45,19 +46,23 @@ export default function ContractsPage() {
     value: "1000000",
     durationDays: "365",
     clientId: "",
+    projectId: "",
+    advancePct: "10",
+    retentionPct: "10",
   });
 
   async function loadContracts() {
     setLoading(true);
     try {
       const res = await fetch("/api/contracts");
-      if (res.status === 401) {
+      if (res.status === 401 || res.status === 403) {
         setUnauth(true);
         return;
       }
       const json = await res.json();
       setContracts(json.data ?? []);
       setClients(json.clients ?? []);
+      setProjects(json.projects ?? []);
     } finally {
       setLoading(false);
     }
@@ -75,12 +80,30 @@ export default function ContractsPage() {
       body: JSON.stringify({
         ...form,
         clientId: form.clientId ? Number(form.clientId) : null,
+        projectId: form.projectId ? Number(form.projectId) : null,
+        advancePct: Number(form.advancePct),
+        retentionPct: Number(form.retentionPct),
       }),
     });
+    const json = await res.json();
     if (res.ok) {
+      showToast(locale === "ar" ? "تم حفظ العقد بنجاح" : "Contract saved");
       setShowAdd(false);
-      setForm({ contractNo: "", titleAr: "", titleEn: "", contractType: "lump_sum", value: "1000000", durationDays: "365", clientId: "" });
+      setForm({
+        contractNo: "",
+        titleAr: "",
+        titleEn: "",
+        contractType: "lump_sum",
+        value: "1000000",
+        durationDays: "365",
+        clientId: "",
+        projectId: "",
+        advancePct: "10",
+        retentionPct: "10",
+      });
       loadContracts();
+    } else {
+      showToast(json.error || "تعذر حفظ العقد", "error");
     }
   }
 
@@ -136,8 +159,16 @@ export default function ContractsPage() {
               <option key={c.id} value={c.id}>{locale === "ar" ? c.nameAr : c.nameEn}</option>
             ))}
           </select>
+          <select value={form.projectId} onChange={(e) => setForm({ ...form, projectId: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm">
+            <option value="">{locale === "ar" ? "اختر المشروع المرتبط" : "Select Project"}</option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>{p.code} — {locale === "ar" ? p.nameAr : p.nameEn}</option>
+            ))}
+          </select>
           <input type="number" required placeholder={locale === "ar" ? "القيمة" : "Value"} value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
           <input type="number" required placeholder={locale === "ar" ? "المدة (يوم)" : "Duration (Days)"} value={form.durationDays} onChange={(e) => setForm({ ...form, durationDays: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
+          <input type="number" min={0} max={50} step="0.5" required placeholder={locale === "ar" ? "نسبة الدفعة المقدمة %" : "Advance %"} value={form.advancePct} onChange={(e) => setForm({ ...form, advancePct: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
+          <input type="number" min={0} max={25} step="0.5" required placeholder={locale === "ar" ? "نسبة المحجوز %" : "Retention %"} value={form.retentionPct} onChange={(e) => setForm({ ...form, retentionPct: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
           <button type="submit" className="h-10 rounded-lg bg-primary text-primary-foreground text-sm font-semibold">
             {locale === "ar" ? "حفظ العقد" : "Save Contract"}
           </button>

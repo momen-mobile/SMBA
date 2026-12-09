@@ -3,7 +3,7 @@ import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, clients } from "@/db";
 import { ensureMasterSeeded } from "@/db/seed-master";
-import { getSessionUser, logAudit } from "@/lib/auth";
+import { getSessionUser, hasPermission, logAudit } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +24,9 @@ export async function GET() {
     await ensureMasterSeeded();
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!hasPermission(user, "tenders", "view")) {
+      return NextResponse.json({ error: "غير مصرح لك بعرض سجل العملاء" }, { status: 403 });
+    }
 
     const data = await db
       .select()
@@ -42,7 +45,7 @@ export async function POST(request: Request) {
     await ensureMasterSeeded();
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    if (user.roleCode === "ClientViewer" || user.roleCode === "SiteEngineer") {
+    if (!hasPermission(user, "tenders", "view") || user.roleCode === "ClientViewer" || user.roleCode === "SiteEngineer") {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
@@ -83,7 +86,7 @@ export async function DELETE(request: Request) {
   try {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    if (user.roleCode === "ClientViewer" || user.roleCode === "SiteEngineer") {
+    if (!hasPermission(user, "tenders", "view") || user.roleCode === "ClientViewer" || user.roleCode === "SiteEngineer") {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
     const { searchParams } = new URL(request.url);

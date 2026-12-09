@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Receipt, Plus, Printer, Banknote, AlertTriangle, Lock, Archive } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { formatSAR, formatNumber, formatPercent } from "@/lib/dates";
 import { translateStatus } from "@/lib/i18n";
 
@@ -32,6 +33,9 @@ export default function IpcsPage() {
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
   const [form, setForm] = useState({ projectId: "", currentAmount: "500000", ipcType: "interim" });
+  const [collectTarget, setCollectTarget] = useState<IpcRow | null>(null);
+  const [collectForm, setCollectForm] = useState({ amount: "", method: "bank_transfer", referenceNo: "" });
+  const [archiveTarget, setArchiveTarget] = useState<IpcRow | null>(null);
 
   async function loadData() {
     setLoading(true);
@@ -79,17 +83,18 @@ export default function IpcsPage() {
     }
   }
 
-  async function recordCollection(ipc: IpcRow) {
+  function openCollectModal(ipc: IpcRow) {
     const remaining = Number((Number(ipc.netPayable) - Number(ipc.paidAmount)).toFixed(2));
     if (remaining <= 0) return;
-    const entered = window.prompt(
-      locale === "ar"
-        ? `أدخل مبلغ التحصيل (المتبقي على المستخلص: ${formatSAR(remaining, locale)})`
-        : `Enter collection amount (Remaining: ${remaining})`,
-      String(remaining)
-    );
-    if (!entered) return;
-    const val = Number(entered);
+    setCollectTarget(ipc);
+    setCollectForm({ amount: String(remaining), method: "bank_transfer", referenceNo: "" });
+  }
+
+  async function submitCollection(e: React.FormEvent) {
+    e.preventDefault();
+    if (!collectTarget) return;
+    const remaining = Number((Number(collectTarget.netPayable) - Number(collectTarget.paidAmount)).toFixed(2));
+    const val = Number(collectForm.amount);
     if (Number.isNaN(val) || val <= 0 || val > remaining) {
       showToast(
         locale === "ar"
@@ -102,22 +107,24 @@ export default function IpcsPage() {
     const res = await fetch("/api/ipcs", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ipcId: ipc.id, collectAmount: val }),
+      body: JSON.stringify({ ipcId: collectTarget.id, collectAmount: val }),
     });
     const json = await res.json();
     if (res.ok) {
       showToast(locale === "ar" ? "تم تسجيل التحصيل بنجاح" : "Collection recorded");
+      setCollectTarget(null);
       loadData();
     } else {
       showToast(json.error || "تعذر تسجيل التحصيل", "error");
     }
   }
 
-  async function archiveIpc(ipc: IpcRow) {
-    if (!window.confirm(locale === "ar" ? `أرشفة المستخلص ${ipc.ipcNo}؟` : `Archive ${ipc.ipcNo}?`)) return;
-    const res = await fetch(`/api/ipcs?id=${ipc.id}`, { method: "DELETE" });
+  async function confirmArchiveIpc() {
+    if (!archiveTarget) return;
+    const res = await fetch(`/api/ipcs?id=${archiveTarget.id}`, { method: "DELETE" });
     if (res.ok) {
       showToast(locale === "ar" ? "تمت أرشفة المستخلص" : "IPC archived");
+      setArchiveTarget(null);
       loadData();
     }
   }
@@ -262,7 +269,7 @@ export default function IpcsPage() {
                     <div className="inline-flex items-center gap-1.5">
                       {Number(ipc.paidAmount) < Number(ipc.netPayable) && (
                         <button
-                          onClick={() => recordCollection(ipc)}
+                          onClick={() => openCollectModal(ipc)}
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-secondary text-secondary-foreground hover:bg-secondary/80 font-semibold"
                         >
                           <Banknote className="h-3.5 w-3.5" />
@@ -270,7 +277,7 @@ export default function IpcsPage() {
                         </button>
                       )}
                       <button
-                        onClick={() => archiveIpc(ipc)}
+                        onClick={() => setArchiveTarget(ipc)}
                         title={locale === "ar" ? "أرشفة" : "Archive"}
                         className="p-1 rounded-lg hover:bg-red-500/10 text-red-600"
                       >
@@ -284,6 +291,75 @@ export default function IpcsPage() {
           </table>
         )}
       </div>
+
+      {/* In-Page Collection Modal (T5) */}
+      {collectTarget && (
+        <div className="no-print fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-4">
+          <form onSubmit={submitCollection} className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-xl space-y-4">
+            <h3 className="font-bold text-base">
+              {locale === "ar" ? `تسجيل تحصيل — ${collectTarget.ipcNo}` : `Record Collection — ${collectTarget.ipcNo}`}
+            </h3>
+            <div className="p-3 rounded-xl bg-muted/60 text-xs">
+              {locale === "ar" ? "المتبقي على المستخلص: " : "Remaining Balance: "}
+              <span className="font-bold">
+                {formatSAR(Number(collectTarget.netPayable) - Number(collectTarget.paidAmount), locale)}
+              </span>
+            </div>
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold mb-1">{locale === "ar" ? "مبلغ التحصيل" : "Amount"}</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  required
+                  value={collectForm.amount}
+                  onChange={(e) => setCollectForm({ ...collectForm, amount: e.target.value })}
+                  className="w-full h-10 px-3 rounded-lg border border-input bg-background text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">{locale === "ar" ? "طريقة الدفع" : "Payment Method"}</label>
+                <select
+                  value={collectForm.method}
+                  onChange={(e) => setCollectForm({ ...collectForm, method: e.target.value })}
+                  className="w-full h-10 px-3 rounded-lg border border-input bg-background text-sm"
+                >
+                  <option value="bank_transfer">{locale === "ar" ? "تحويل بنكي" : "Bank Transfer"}</option>
+                  <option value="cheque">{locale === "ar" ? "شيك" : "Cheque"}</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">{locale === "ar" ? "رقم المرجع (اختياري)" : "Reference No."}</label>
+                <input
+                  value={collectForm.referenceNo}
+                  onChange={(e) => setCollectForm({ ...collectForm, referenceNo: e.target.value })}
+                  className="w-full h-10 px-3 rounded-lg border border-input bg-background text-sm"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setCollectTarget(null)} className="px-4 py-2 rounded-xl border border-border text-xs font-semibold">
+                {locale === "ar" ? "إلغاء" : "Cancel"}
+              </button>
+              <button type="submit" className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold">
+                {locale === "ar" ? "حفظ التحصيل" : "Save Collection"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={Boolean(archiveTarget)}
+        title={locale === "ar" ? "تأكيد أرشفة المستخلص" : "Archive IPC"}
+        message={
+          locale === "ar"
+            ? `هل تريد أرشفة المستخلص ${archiveTarget?.ipcNo ?? ""}؟ سيختفي من القائمة.`
+            : `Archive IPC ${archiveTarget?.ipcNo ?? ""}?`
+        }
+        onCancel={() => setArchiveTarget(null)}
+        onConfirm={confirmArchiveIpc}
+      />
     </div>
   );
 }

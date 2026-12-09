@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ShieldCheck, AlertTriangle, Lock } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
-import { formatSAR, formatNumber } from "@/lib/dates";
+import { formatSAR, formatNumber, formatGregorianDate } from "@/lib/dates";
 import { translateGuaranteeType } from "@/lib/i18n";
 
 interface GuaranteeRow {
@@ -195,7 +195,7 @@ export default function GuaranteesPage() {
                   <td className="p-3 text-xs">{g.issuerBank}</td>
                   <td className="p-3 font-mono text-xs">{g.contract?.contractNo ?? "-"}</td>
                   <td className="p-3 font-bold">{formatSAR(g.amount, locale)}</td>
-                  <td className="p-3 font-mono text-xs">{g.expiryDate}</td>
+                  <td className="p-3 text-xs">{formatGregorianDate(g.expiryDate, locale)}</td>
                   <td className="p-3">
                     <span
                       className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${

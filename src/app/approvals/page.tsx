@@ -12,6 +12,7 @@ interface WorkflowRow {
   id: number;
   entityType: string;
   entityRef: string;
+  entityStatus?: string | null;
   titleAr: string;
   titleEn: string;
   amount: string;
@@ -112,6 +113,11 @@ export default function ApprovalsPage() {
               </div>
               <div className="flex items-center gap-3">
                 <span className="font-bold text-sm">{formatSAR(wf.amount, locale)}</span>
+                {wf.entityStatus && (
+                  <span className="px-2 py-0.5 rounded-full bg-secondary text-secondary-foreground text-[11px] font-semibold">
+                    {locale === "ar" ? `السجل: ${translateStatus(wf.entityStatus, locale)}` : `Record: ${wf.entityStatus}`}
+                  </span>
+                )}
                 <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
                   wf.status === "approved"
                     ? "bg-emerald-500/15 text-emerald-700"

@@ -25,36 +25,59 @@ export async function POST(
       return NextResponse.json({ error: "معرّف العرض غير صالح" }, { status: 400 });
     }
 
-    // T6: Atomic conditional lock prevents duplicate concurrent conversion
+    // T1: Atomic conditional lock on conversionLockedAt + convertedProjectId
     const [lockedQuote] = await db
       .update(quotations)
-      .set({ status: "won" })
-      .where(and(eq(quotations.id, quoteId), isNull(quotations.convertedProjectId)))
+      .set({ status: "won", conversionLockedAt: new Date() })
+      .where(
+        and(
+          eq(quotations.id, quoteId),
+          isNull(quotations.convertedProjectId),
+          isNull(quotations.conversionLockedAt)
+        )
+      )
       .returning();
 
     if (!lockedQuote) {
-      const [existingQuote] = await db
-        .select()
-        .from(quotations)
-        .where(eq(quotations.id, quoteId))
-        .limit(1);
+      // Another concurrent or previous request already holds the lock / converted it
+      for (let attempt = 0; attempt < 6; attempt++) {
+        const [existingQuote] = await db
+          .select()
+          .from(quotations)
+          .where(eq(quotations.id, quoteId))
+          .limit(1);
 
-      if (!existingQuote) {
-        return NextResponse.json({ error: "عرض السعر غير موجود" }, { status: 404 });
+        if (!existingQuote) {
+          return NextResponse.json({ error: "عرض السعر غير موجود" }, { status: 404 });
+        }
+
+        if (existingQuote.convertedProjectId && existingQuote.convertedContractId) {
+          const [existingProj] = await db
+            .select()
+            .from(projects)
+            .where(eq(projects.id, existingQuote.convertedProjectId))
+            .limit(1);
+          const [existingCnt] = await db
+            .select()
+            .from(contracts)
+            .where(eq(contracts.id, existingQuote.convertedContractId))
+            .limit(1);
+
+          return NextResponse.json({
+            alreadyConverted: true,
+            message: "العرض ده اتحوّل قبل كده",
+            project: existingProj ?? null,
+            contract: existingCnt ?? null,
+          });
+        }
+        await new Promise((r) => setTimeout(r, 250));
       }
-
-      const [existingProj] = existingQuote.convertedProjectId
-        ? await db.select().from(projects).where(eq(projects.id, existingQuote.convertedProjectId)).limit(1)
-        : [];
-      const [existingCnt] = existingQuote.convertedContractId
-        ? await db.select().from(contracts).where(eq(contracts.id, existingQuote.convertedContractId)).limit(1)
-        : [];
 
       return NextResponse.json({
         alreadyConverted: true,
         message: "العرض ده اتحوّل قبل كده",
-        project: existingProj ?? null,
-        contract: existingCnt ?? null,
+        project: null,
+        contract: null,
       });
     }
 
@@ -65,12 +88,13 @@ export async function POST(
     const projectCode = await formatSerial("PRJ-QT", "prj", 4);
     const contractNo = await formatSerial("CNT-QT", "cnt", 4);
 
-    // T12: Expected profit excludes overhead & contingency
+    // T6: Expected profit excludes BOTH overheadPct AND contingencyPct
     const totalBeforeVat = Number(lockedQuote.totalBeforeVat);
     const subtotalCost = Number(lockedQuote.subtotalCost);
     const overheadPct = Number(lockedQuote.overheadPct);
-    const costWithOverhead = subtotalCost * (1 + overheadPct / 100);
-    const expectedProfit = Math.max(0, Number((totalBeforeVat - costWithOverhead).toFixed(2)));
+    const contingencyPct = Number(lockedQuote.contingencyPct);
+    const costWithLoads = subtotalCost * (1 + (overheadPct + contingencyPct) / 100);
+    const expectedProfit = Math.max(0, Number((totalBeforeVat - costWithLoads).toFixed(2)));
 
     const [newProject] = await db
       .insert(projects)
@@ -88,7 +112,7 @@ export async function POST(
         progressPct: 0,
         plannedPct: 5,
         contractValue: totalBeforeVat.toFixed(2),
-        budgetCost: costWithOverhead.toFixed(2),
+        budgetCost: costWithLoads.toFixed(2),
         actualCost: "0.00",
         expectedProfit: expectedProfit.toFixed(2),
         startDate: new Date().toISOString().slice(0, 10),
