@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Users, AlertTriangle, Lock } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
+import { SmbaLoader } from "@/components/ui/SmbaLoader";
 
 interface EmployeeRow {
   id: number;
@@ -79,7 +80,7 @@ export default function HrPage() {
 
       <div className="rounded-2xl border border-border bg-card overflow-x-auto">
         {loading ? (
-          <div className="p-8 text-center text-sm text-muted-foreground">...</div>
+          <SmbaLoader compact messageAr="جاري تحميل بيانات الموظفين..." messageEn="Loading employees..." />
         ) : (
           <table className="w-full text-xs">
             <thead className="bg-muted/60 border-b border-border">

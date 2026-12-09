@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Lock, Users, Shield, History, UserPlus, Check } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
+import { SmbaLoader } from "@/components/ui/SmbaLoader";
 import { ROLES_CATALOG } from "@/lib/rbac";
 
 interface UserRow {
@@ -221,7 +222,7 @@ export default function AdminPage() {
       </div>
 
       {loading ? (
-        <div className="p-8 text-center text-sm text-muted-foreground">...</div>
+        <SmbaLoader messageAr="جاري تحميل الصلاحيات وسجل التدقيق..." messageEn="Loading RBAC & audit logs..." />
       ) : tab === "users" ? (
         <div className="space-y-6">
           <form

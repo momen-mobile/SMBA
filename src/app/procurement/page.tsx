@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { ShoppingCart, Star, Lock, Plus } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
+import { SmbaLoader } from "@/components/ui/SmbaLoader";
 
 interface SupplierRow {
   id: number;
@@ -227,7 +228,7 @@ export default function ProcurementPage() {
 
       <div className="rounded-2xl border border-border bg-card overflow-x-auto">
         {loading ? (
-          <div className="p-8 text-center text-sm text-muted-foreground">...</div>
+          <SmbaLoader compact messageAr="جاري تحميل المشتريات والموردين..." messageEn="Loading procurement & suppliers..." />
         ) : tab === "rfqs" ? (
           <div className="p-5 space-y-4">
             {rfqList.map((rfq) => (

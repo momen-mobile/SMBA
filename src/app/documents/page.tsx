@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { FolderOpen, Search, ExternalLink, Plus, Mail, Lock } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
+import { SmbaLoader } from "@/components/ui/SmbaLoader";
 
 interface DocRow {
   id: number;
@@ -41,6 +42,7 @@ export default function DocumentsPage() {
   const [search, setSearch] = useState("");
   const [catFilter, setCatFilter] = useState("all");
   const [unauth, setUnauth] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
   const [form, setForm] = useState({
     kind: "correspondence",
@@ -54,18 +56,23 @@ export default function DocumentsPage() {
   });
 
   async function loadData() {
-    const res = await fetch("/api/documents");
-    if (res.status === 401) {
-      setUnauth(true);
-      return;
-    }
-    const json = await res.json();
-    setDocs(json.documents ?? []);
-    setLetters(json.correspondence ?? []);
-    const projs = json.projects ?? [];
-    setProjects(projs);
-    if (projs.length > 0 && !form.projectId) {
-      setForm((f) => ({ ...f, projectId: String(projs[0].id) }));
+    setLoading(true);
+    try {
+      const res = await fetch("/api/documents");
+      if (res.status === 401) {
+        setUnauth(true);
+        return;
+      }
+      const json = await res.json();
+      setDocs(json.documents ?? []);
+      setLetters(json.correspondence ?? []);
+      const projs = json.projects ?? [];
+      setProjects(projs);
+      if (projs.length > 0 && !form.projectId) {
+        setForm((f) => ({ ...f, projectId: String(projs[0].id) }));
+      }
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -210,7 +217,9 @@ export default function DocumentsPage() {
       </div>
 
       <div className="rounded-2xl border border-border bg-card overflow-x-auto">
-        {tab === "docs" ? (
+        {loading ? (
+          <SmbaLoader compact messageAr="جاري تحميل الوثائق والمراسلات..." messageEn="Loading documents & letters..." />
+        ) : tab === "docs" ? (
           <table className="w-full text-xs">
             <thead className="bg-muted/60 border-b border-border">
               <tr>

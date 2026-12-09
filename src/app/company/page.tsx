@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Building2, Edit3, Save, X, CheckCircle2, Globe, Phone, Mail, MapPin } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
+import { SmbaLoader } from "@/components/ui/SmbaLoader";
 
 interface CompanyData {
   id: number;
@@ -78,8 +79,8 @@ export default function CompanyProfilePage() {
 
   if (loading) {
     return (
-      <div className="max-w-5xl mx-auto p-8 text-center text-muted-foreground">
-        {locale === "ar" ? "جاري تحميل بيانات الشركة..." : "Loading company profile..."}
+      <div className="max-w-5xl mx-auto">
+        <SmbaLoader messageAr="جاري تحميل بيانات الشركة..." messageEn="Loading company profile..." />
       </div>
     );
   }

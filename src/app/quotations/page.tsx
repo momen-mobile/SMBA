@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { FileSpreadsheet, Printer, ArrowRightCircle, CheckCircle2, Lock } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
+import { SmbaLoader } from "@/components/ui/SmbaLoader";
 import { formatSAR } from "@/lib/dates";
 
 interface BoqItemRow {
@@ -253,7 +254,7 @@ export default function QuotationsPage() {
       )}
 
       {loading ? (
-        <div className="p-8 text-center text-sm text-muted-foreground">...</div>
+        <SmbaLoader messageAr="جاري تحميل عروض الأسعار وجداول الكميات..." messageEn="Loading quotations & BOQ..." />
       ) : activeQuote ? (
         <div className="rounded-2xl border border-border bg-card p-6 space-y-6">
           {/* Official Printable Header */}

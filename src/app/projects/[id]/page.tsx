@@ -15,6 +15,7 @@ import {
 } from "recharts";
 import { AlertTriangle, ArrowLeft, ArrowRight, CheckSquare, Calendar, ShieldAlert } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
+import { SmbaLoader } from "@/components/ui/SmbaLoader";
 import { formatSAR } from "@/lib/dates";
 
 interface ProjectDetailResponse {
@@ -90,7 +91,7 @@ export default function ProjectDetailPage() {
   const BackArrow = locale === "ar" ? ArrowRight : ArrowLeft;
 
   if (loading) {
-    return <div className="p-8 text-center text-sm text-muted-foreground">...</div>;
+    return <SmbaLoader messageAr="جاري تحميل ملف المشروع ومنحنى S..." messageEn="Loading project file & S-curve..." />;
   }
 
   if (error || !data) {

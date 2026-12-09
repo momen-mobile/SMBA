@@ -14,6 +14,7 @@ import {
 } from "recharts";
 import { BarChart3, Download, Bell, Printer, Lock } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
+import { SmbaLoader } from "@/components/ui/SmbaLoader";
 import { formatSAR } from "@/lib/dates";
 
 interface DashboardPayload {
@@ -106,7 +107,7 @@ export default function ReportsDashboardPage() {
     );
   }
 
-  if (!data) return <div className="p-8 text-center text-sm text-muted-foreground">...</div>;
+  if (!data) return <SmbaLoader messageAr="جاري تحميل لوحات الإدارة والتقارير..." messageEn="Loading executive dashboards & reports..." />;
 
   return (
     <div className="max-w-7xl mx-auto space-y-6">

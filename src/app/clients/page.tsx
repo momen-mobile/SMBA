@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Users, Plus, Search, Lock } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
+import { SmbaLoader } from "@/components/ui/SmbaLoader";
 
 interface ClientRow {
   id: number;
@@ -223,7 +224,7 @@ export default function ClientsPage() {
 
       <div className="rounded-2xl border border-border bg-card overflow-x-auto">
         {loading ? (
-          <div className="p-8 text-center text-sm text-muted-foreground">...</div>
+          <SmbaLoader compact messageAr="جاري تحميل سجل العملاء..." messageEn="Loading clients..." />
         ) : (
           <table className="w-full text-sm">
             <thead className="bg-muted/60 border-b border-border text-xs">

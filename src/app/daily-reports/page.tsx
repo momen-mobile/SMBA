@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ClipboardList, Printer, Eraser, CheckCircle2, Lock } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
+import { SmbaLoader } from "@/components/ui/SmbaLoader";
 
 interface DailyReportRow {
   id: number;
@@ -281,7 +282,7 @@ export default function DailyReportsPage() {
       {/* Printable Reports List */}
       <div className="space-y-4">
         {loading ? (
-          <div className="p-8 text-center text-sm text-muted-foreground">...</div>
+          <SmbaLoader compact messageAr="جاري تحميل التقارير اليومية..." messageEn="Loading daily reports..." />
         ) : (
           reports.map((r) => (
             <div key={r.id} className="rounded-2xl border border-border bg-card p-5 space-y-3">

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { HardHat, Lock, EyeOff, ShieldCheck } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
+import { SmbaLoader } from "@/components/ui/SmbaLoader";
 import { formatSAR } from "@/lib/dates";
 
 interface ProjectItem {
@@ -103,7 +104,7 @@ export default function ProjectsPage() {
       </div>
 
       {loading ? (
-        <div className="p-8 text-center text-sm text-muted-foreground">...</div>
+        <SmbaLoader messageAr="جاري تحميل المشاريع..." messageEn="Loading projects..." />
       ) : projects.length === 0 ? (
         <div className="p-8 rounded-2xl border border-border bg-card text-center text-sm text-muted-foreground">
           {locale === "ar"

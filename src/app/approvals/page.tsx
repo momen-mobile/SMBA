@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { CheckSquare, Check, X, Lock } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
+import { SmbaLoader } from "@/components/ui/SmbaLoader";
 import { formatSAR } from "@/lib/dates";
 
 interface WorkflowRow {
@@ -29,16 +30,22 @@ export default function ApprovalsPage() {
   const { locale, user } = useApp();
   const [workflows, setWorkflows] = useState<WorkflowRow[]>([]);
   const [unauth, setUnauth] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState<string | null>(null);
 
   async function loadData() {
-    const res = await fetch("/api/approvals");
-    if (res.status === 401) {
-      setUnauth(true);
-      return;
+    setLoading(true);
+    try {
+      const res = await fetch("/api/approvals");
+      if (res.status === 401) {
+        setUnauth(true);
+        return;
+      }
+      const json = await res.json();
+      setWorkflows(json.data ?? []);
+    } finally {
+      setLoading(false);
     }
-    const json = await res.json();
-    setWorkflows(json.data ?? []);
   }
 
   useEffect(() => {
@@ -92,7 +99,10 @@ export default function ApprovalsPage() {
       )}
 
       <div className="space-y-4">
-        {workflows.map((wf) => (
+        {loading ? (
+          <SmbaLoader compact messageAr="جاري تحميل مسارات الموافقات..." messageEn="Loading approval workflows..." />
+        ) : (
+          workflows.map((wf) => (
           <div key={wf.id} className="rounded-2xl border border-border bg-card p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -157,7 +167,8 @@ export default function ApprovalsPage() {
               </div>
             )}
           </div>
-        ))}
+        ))
+        )}
       </div>
     </div>
   );

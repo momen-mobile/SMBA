@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Receipt, Plus, Printer, Banknote, AlertTriangle, Lock } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
+import { SmbaLoader } from "@/components/ui/SmbaLoader";
 import { formatSAR } from "@/lib/dates";
 
 interface IpcRow {
@@ -185,7 +186,7 @@ export default function IpcsPage() {
 
       <div className="rounded-2xl border border-border bg-card overflow-x-auto">
         {loading ? (
-          <div className="p-8 text-center text-sm text-muted-foreground">...</div>
+          <SmbaLoader compact messageAr="جاري تحميل المستخلصات والتحصيل..." messageEn="Loading IPCs & collections..." />
         ) : (
           <table className="w-full text-xs">
             <thead className="bg-muted/60 border-b border-border">
