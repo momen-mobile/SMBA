@@ -47,11 +47,24 @@ interface QuotationRow {
 export default function QuotationsPage() {
   const { locale, user } = useApp();
   const [quotes, setQuotes] = useState<QuotationRow[]>([]);
+  const [clients, setClients] = useState<{ id: number; nameAr: string; nameEn: string }[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [unauth, setUnauth] = useState(false);
   const [loading, setLoading] = useState(true);
   const [converting, setConverting] = useState(false);
   const [convertMsg, setConvertMsg] = useState<string | null>(null);
+  const [showNew, setShowNew] = useState(false);
+  const [newForm, setNewForm] = useState({
+    quoteNo: `QT-2026-${String(Date.now()).slice(-3)}`,
+    titleAr: "",
+    titleEn: "",
+    clientId: "",
+    itemDescAr: "أعمال خرسانة وتشطيبات",
+    itemDescEn: "Concrete & Finishing Works",
+    quantity: "100",
+    materialsCost: "800",
+    laborCost: "300",
+  });
 
   async function loadQuotes() {
     setLoading(true);
@@ -64,11 +77,44 @@ export default function QuotationsPage() {
       const json = await res.json();
       const list = json.data ?? [];
       setQuotes(list);
+      setClients(json.clients ?? []);
       if (list.length > 0 && !selectedId) {
         setSelectedId(list[0].id);
       }
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleCreateQuote(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/quotations", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        quoteNo: newForm.quoteNo,
+        titleAr: newForm.titleAr,
+        titleEn: newForm.titleEn,
+        clientId: newForm.clientId ? Number(newForm.clientId) : null,
+        items: [
+          {
+            itemCode: "01.01",
+            descriptionAr: newForm.itemDescAr,
+            descriptionEn: newForm.itemDescEn,
+            unit: "م²",
+            quantity: Number(newForm.quantity),
+            materialsCost: Number(newForm.materialsCost),
+            laborCost: Number(newForm.laborCost),
+            isSection: false,
+          },
+        ],
+      }),
+    });
+    if (res.ok) {
+      const json = await res.json();
+      setShowNew(false);
+      setSelectedId(json.data?.id ?? null);
+      loadQuotes();
     }
   }
 
@@ -130,6 +176,27 @@ export default function QuotationsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {quotes.length > 1 && (
+            <select
+              value={selectedId ?? ""}
+              onChange={(e) => setSelectedId(Number(e.target.value))}
+              className="h-10 px-3 rounded-xl border border-border bg-card text-xs font-semibold"
+            >
+              {quotes.map((q) => (
+                <option key={q.id} value={q.id}>
+                  {q.quoteNo} — {locale === "ar" ? q.titleAr : q.titleEn}
+                </option>
+              ))}
+            </select>
+          )}
+          {canConvert && (
+            <button
+              onClick={() => setShowNew((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-border bg-card hover:bg-muted text-sm font-semibold"
+            >
+              <span>{locale === "ar" ? "+ عرض سعر جديد" : "+ New Quotation"}</span>
+            </button>
+          )}
           {activeQuote && (
             <button
               onClick={() => window.print()}
@@ -157,6 +224,26 @@ export default function QuotationsPage() {
           )}
         </div>
       </div>
+
+      {showNew && (
+        <form onSubmit={handleCreateQuote} className="no-print rounded-2xl border border-border bg-card p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <input required placeholder="QT-2026-002" value={newForm.quoteNo} onChange={(e) => setNewForm({ ...newForm, quoteNo: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
+          <input required placeholder={locale === "ar" ? "عنوان العرض (عربي)" : "Title (AR)"} value={newForm.titleAr} onChange={(e) => setNewForm({ ...newForm, titleAr: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
+          <input required dir="ltr" placeholder={locale === "ar" ? "عنوان العرض (إنجليزي)" : "Title (EN)"} value={newForm.titleEn} onChange={(e) => setNewForm({ ...newForm, titleEn: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
+          <select value={newForm.clientId} onChange={(e) => setNewForm({ ...newForm, clientId: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm">
+            <option value="">{locale === "ar" ? "اختر العميل" : "Select Client"}</option>
+            {clients.map((c) => (
+              <option key={c.id} value={c.id}>{locale === "ar" ? c.nameAr : c.nameEn}</option>
+            ))}
+          </select>
+          <input required placeholder={locale === "ar" ? "وصف البند" : "BOQ Item Desc"} value={newForm.itemDescAr} onChange={(e) => setNewForm({ ...newForm, itemDescAr: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
+          <input type="number" required placeholder={locale === "ar" ? "الكمية" : "Qty"} value={newForm.quantity} onChange={(e) => setNewForm({ ...newForm, quantity: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
+          <input type="number" required placeholder={locale === "ar" ? "تكلفة المواد للوحدة" : "Materials/Unit"} value={newForm.materialsCost} onChange={(e) => setNewForm({ ...newForm, materialsCost: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
+          <button type="submit" className="h-10 rounded-lg bg-primary text-primary-foreground text-sm font-semibold">
+            {locale === "ar" ? "حفظ العرض وحساب VAT" : "Save & Compute VAT"}
+          </button>
+        </form>
+      )}
 
       {convertMsg && (
         <div className="no-print p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-sm font-semibold flex items-center gap-2">

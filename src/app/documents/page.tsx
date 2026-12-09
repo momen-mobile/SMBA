@@ -39,6 +39,7 @@ export default function DocumentsPage() {
   const [letters, setLetters] = useState<CorrRow[]>([]);
   const [projects, setProjects] = useState<{ id: number; code: string; nameAr: string }[]>([]);
   const [search, setSearch] = useState("");
+  const [catFilter, setCatFilter] = useState("all");
   const [unauth, setUnauth] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
   const [form, setForm] = useState({
@@ -109,11 +110,12 @@ export default function DocumentsPage() {
   const q = search.trim().toLowerCase();
   const filteredDocs = docs.filter(
     (d) =>
-      !q ||
-      d.titleAr.toLowerCase().includes(q) ||
-      d.titleEn.toLowerCase().includes(q) ||
-      (d.serialNo ?? "").toLowerCase().includes(q) ||
-      (d.tags ?? "").toLowerCase().includes(q)
+      (catFilter === "all" || d.category === catFilter) &&
+      (!q ||
+        d.titleAr.toLowerCase().includes(q) ||
+        d.titleEn.toLowerCase().includes(q) ||
+        (d.serialNo ?? "").toLowerCase().includes(q) ||
+        (d.tags ?? "").toLowerCase().includes(q))
   );
   const filteredLetters = letters.filter(
     (l) =>
@@ -188,9 +190,22 @@ export default function DocumentsPage() {
           </button>
         </div>
 
-        <div className="relative w-72">
-          <Search className="h-4 w-4 absolute top-1/2 -translate-y-1/2 start-3 text-muted-foreground" />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={locale === "ar" ? "بحث في الوثائق والخطابات..." : "Search docs & letters..."} className="w-full h-10 ps-9 pe-3 rounded-xl border border-border bg-card text-sm" />
+        <div className="flex flex-wrap items-center gap-2">
+          {tab === "docs" && (
+            <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className="h-10 px-3 rounded-xl border border-border bg-card text-xs font-semibold">
+              <option value="all">{locale === "ar" ? "جميع التصنيفات" : "All Categories"}</option>
+              <option value="contract">Contract</option>
+              <option value="drawing">Drawing</option>
+              <option value="submittal">Submittal</option>
+              <option value="ipc">IPC</option>
+              <option value="handover">Handover</option>
+              <option value="minutes">Minutes</option>
+            </select>
+          )}
+          <div className="relative w-64">
+            <Search className="h-4 w-4 absolute top-1/2 -translate-y-1/2 start-3 text-muted-foreground" />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={locale === "ar" ? "بحث في الوثائق والخطابات..." : "Search docs & letters..."} className="w-full h-10 ps-9 pe-3 rounded-xl border border-border bg-card text-sm" />
+          </div>
         </div>
       </div>
 

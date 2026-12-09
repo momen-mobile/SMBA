@@ -1,10 +1,23 @@
 import { NextResponse } from "next/server";
 import { asc } from "drizzle-orm";
+import { z } from "zod";
 import { db, employees, projects } from "@/db";
 import { ensureOperationsSeeded } from "@/db/seed-operations";
-import { getSessionUser } from "@/lib/auth";
+import { getSessionUser, logAudit } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
+
+const empSchema = z.object({
+  empNo: z.string().min(2),
+  fullNameAr: z.string().min(2),
+  fullNameEn: z.string().min(2),
+  nationality: z.string().default("سعودي"),
+  jobTitleAr: z.string().min(2),
+  jobTitleEn: z.string().min(2),
+  department: z.string().default("SITE"),
+  assignedProjectId: z.coerce.number().int().optional().nullable(),
+  iqamaExpiry: z.string().optional().nullable(),
+});
 
 export async function GET() {
   try {
@@ -31,9 +44,39 @@ export async function GET() {
       };
     });
 
-    return NextResponse.json({ data });
+    return NextResponse.json({ data, projects: projs });
   } catch (error) {
     console.error("GET /api/hr error:", error);
     return NextResponse.json({ error: "Failed to load employees" }, { status: 500 });
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const user = await getSessionUser();
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (user.roleCode !== "GeneralManager" && user.roleCode !== "HR" && user.roleCode !== "ProjectsManagement") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    const body = await request.json();
+    const parsed = empSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: "Validation failed" }, { status: 400 });
+    }
+
+    const [created] = await db.insert(employees).values(parsed.data).returning();
+    await logAudit({
+      userId: user.id,
+      userEmail: user.email,
+      action: "CREATE",
+      entityType: "employee",
+      entityId: created.id,
+      newValues: created,
+    });
+    return NextResponse.json({ data: created }, { status: 201 });
+  } catch (error) {
+    console.error("POST /api/hr error:", error);
+    return NextResponse.json({ error: "Failed to create employee" }, { status: 500 });
   }
 }

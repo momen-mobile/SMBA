@@ -191,19 +191,36 @@ export default function ReportsDashboardPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 rounded-2xl border border-border bg-card p-5 space-y-4">
           <h2 className="font-bold text-base">
-            {locale === "ar" ? "تقرير الإنجاز: المخطط مقابل الفعلي لجميع المشاريع" : "Portfolio Progress: Planned vs Actual %"}
+            {view === "fin" && data.ipcByStatus.length > 0
+              ? locale === "ar"
+                ? "لوحة المالية: توزيع المستخلصات حسب الحالة (ر.س)"
+                : "Finance View: IPCs by Status (SAR)"
+              : locale === "ar"
+              ? `تقرير الإنجاز (${ROLE_VIEWS.find((r) => r.key === view)?.ar ?? ""}): المخطط مقابل الفعلي`
+              : `Progress Report (${ROLE_VIEWS.find((r) => r.key === view)?.en ?? ""}): Planned vs Actual %`}
           </h2>
           <div className="h-72 w-full" dir="ltr">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data.projectProgressChart}>
-                <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
-                <XAxis dataKey="code" tick={{ fontSize: 11 }} />
-                <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} />
-                <Tooltip />
-                <Legend />
-                <Bar dataKey="planned" name={locale === "ar" ? "المخطط %" : "Planned %"} fill="#6c82ea" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="actual" name={locale === "ar" ? "الفعلي %" : "Actual %"} fill="#b8861e" radius={[4, 4, 0, 0]} />
-              </BarChart>
+              {view === "fin" && data.ipcByStatus.length > 0 ? (
+                <BarChart data={data.ipcByStatus}>
+                  <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
+                  <XAxis dataKey="status" tick={{ fontSize: 11 }} />
+                  <YAxis tick={{ fontSize: 11 }} />
+                  <Tooltip />
+                  <Legend />
+                  <Bar dataKey="amount" name={locale === "ar" ? "القيمة (ر.س)" : "Amount (SAR)"} fill="#0d1036" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              ) : (
+                <BarChart data={data.projectProgressChart}>
+                  <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
+                  <XAxis dataKey="code" tick={{ fontSize: 11 }} />
+                  <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} />
+                  <Tooltip />
+                  <Legend />
+                  <Bar dataKey="planned" name={locale === "ar" ? "المخطط %" : "Planned %"} fill="#6c82ea" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="actual" name={locale === "ar" ? "الفعلي %" : "Actual %"} fill="#b8861e" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              )}
             </ResponsiveContainer>
           </div>
         </div>

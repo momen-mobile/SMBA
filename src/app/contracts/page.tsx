@@ -30,23 +30,58 @@ const TYPE_LABELS: Record<string, { ar: string; en: string }> = {
 };
 
 export default function ContractsPage() {
-  const { locale } = useApp();
+  const { locale, user } = useApp();
   const [contracts, setContracts] = useState<ContractRow[]>([]);
+  const [clients, setClients] = useState<{ id: number; nameAr: string; nameEn: string }[]>([]);
   const [unauth, setUnauth] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [showAdd, setShowAdd] = useState(false);
+  const [form, setForm] = useState({
+    contractNo: "",
+    titleAr: "",
+    titleEn: "",
+    contractType: "lump_sum",
+    value: "1000000",
+    durationDays: "365",
+    clientId: "",
+  });
+
+  async function loadContracts() {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/contracts");
+      if (res.status === 401) {
+        setUnauth(true);
+        return;
+      }
+      const json = await res.json();
+      setContracts(json.data ?? []);
+      setClients(json.clients ?? []);
+    } finally {
+      setLoading(false);
+    }
+  }
 
   useEffect(() => {
-    fetch("/api/contracts")
-      .then(async (res) => {
-        if (res.status === 401) {
-          setUnauth(true);
-          return;
-        }
-        const json = await res.json();
-        setContracts(json.data ?? []);
-      })
-      .finally(() => setLoading(false));
+    loadContracts();
   }, []);
+
+  async function handleCreate(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/contracts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...form,
+        clientId: form.clientId ? Number(form.clientId) : null,
+      }),
+    });
+    if (res.ok) {
+      setShowAdd(false);
+      setForm({ contractNo: "", titleAr: "", titleEn: "", contractType: "lump_sum", value: "1000000", durationDays: "365", clientId: "" });
+      loadContracts();
+    }
+  }
 
   if (unauth) {
     return (
@@ -62,17 +97,51 @@ export default function ContractsPage() {
 
   return (
     <div className="max-w-7xl mx-auto space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold flex items-center gap-2">
-          <FileCheck2 className="h-6 w-6 text-primary" />
-          <span>{locale === "ar" ? "سجل العقود" : "Contracts Registry"}</span>
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          {locale === "ar"
-            ? "متابعة العقود، أنواعها، الدفعات المقدمة، المحجوزات، وجدول الدفعات"
-            : "Manage contracts, types, advance recovery, retention, and payment schedules"}
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-extrabold flex items-center gap-2">
+            <FileCheck2 className="h-6 w-6 text-primary" />
+            <span>{locale === "ar" ? "سجل العقود" : "Contracts Registry"}</span>
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {locale === "ar"
+              ? "متابعة العقود، أنواعها، الدفعات المقدمة، المحجوزات، وجدول الدفعات"
+              : "Manage contracts, types, advance recovery, retention, and payment schedules"}
+          </p>
+        </div>
+        {user && user.roleCode !== "ClientViewer" && user.roleCode !== "SiteEngineer" && (
+          <button
+            onClick={() => setShowAdd((v) => !v)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold self-start"
+          >
+            <span>{locale === "ar" ? "+ عقد جديد" : "+ New Contract"}</span>
+          </button>
+        )}
       </div>
+
+      {showAdd && (
+        <form onSubmit={handleCreate} className="rounded-2xl border border-border bg-card p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <input required placeholder="CNT-2026-09" value={form.contractNo} onChange={(e) => setForm({ ...form, contractNo: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
+          <input required placeholder={locale === "ar" ? "عنوان العقد (عربي)" : "Title (AR)"} value={form.titleAr} onChange={(e) => setForm({ ...form, titleAr: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
+          <input required dir="ltr" placeholder={locale === "ar" ? "العنوان (إنجليزي)" : "Title (EN)"} value={form.titleEn} onChange={(e) => setForm({ ...form, titleEn: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
+          <select value={form.contractType} onChange={(e) => setForm({ ...form, contractType: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm">
+            {Object.entries(TYPE_LABELS).map(([k, v]) => (
+              <option key={k} value={k}>{locale === "ar" ? v.ar : v.en}</option>
+            ))}
+          </select>
+          <select value={form.clientId} onChange={(e) => setForm({ ...form, clientId: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm">
+            <option value="">{locale === "ar" ? "اختر العميل" : "Select Client"}</option>
+            {clients.map((c) => (
+              <option key={c.id} value={c.id}>{locale === "ar" ? c.nameAr : c.nameEn}</option>
+            ))}
+          </select>
+          <input type="number" required placeholder={locale === "ar" ? "القيمة" : "Value"} value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
+          <input type="number" required placeholder={locale === "ar" ? "المدة (يوم)" : "Duration (Days)"} value={form.durationDays} onChange={(e) => setForm({ ...form, durationDays: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
+          <button type="submit" className="h-10 rounded-lg bg-primary text-primary-foreground text-sm font-semibold">
+            {locale === "ar" ? "حفظ العقد" : "Save Contract"}
+          </button>
+        </form>
+      )}
 
       <div className="rounded-2xl border border-border bg-card overflow-x-auto">
         {loading ? (

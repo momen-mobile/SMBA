@@ -20,23 +20,57 @@ interface GuaranteeRow {
 }
 
 export default function GuaranteesPage() {
-  const { locale } = useApp();
+  const { locale, user } = useApp();
   const [items, setItems] = useState<GuaranteeRow[]>([]);
+  const [contracts, setContracts] = useState<{ id: number; contractNo: string }[]>([]);
   const [unauth, setUnauth] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [showAdd, setShowAdd] = useState(false);
+  const [form, setForm] = useState({
+    contractId: "",
+    guaranteeType: "performance",
+    referenceNo: "",
+    issuerBank: "البنك الأهلي السعودي (SNB)",
+    amount: "500000",
+    expiryDate: "",
+  });
+
+  async function loadGuarantees() {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/guarantees");
+      if (res.status === 401) {
+        setUnauth(true);
+        return;
+      }
+      const json = await res.json();
+      setItems(json.data ?? []);
+      setContracts(json.contracts ?? []);
+    } finally {
+      setLoading(false);
+    }
+  }
 
   useEffect(() => {
-    fetch("/api/guarantees")
-      .then(async (res) => {
-        if (res.status === 401) {
-          setUnauth(true);
-          return;
-        }
-        const json = await res.json();
-        setItems(json.data ?? []);
-      })
-      .finally(() => setLoading(false));
+    loadGuarantees();
   }, []);
+
+  async function handleCreate(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/guarantees", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...form,
+        contractId: form.contractId ? Number(form.contractId) : null,
+      }),
+    });
+    if (res.ok) {
+      setShowAdd(false);
+      setForm({ contractId: "", guaranteeType: "performance", referenceNo: "", issuerBank: "البنك الأهلي السعودي (SNB)", amount: "500000", expiryDate: "" });
+      loadGuarantees();
+    }
+  }
 
   if (unauth) {
     return (
@@ -56,17 +90,53 @@ export default function GuaranteesPage() {
 
   return (
     <div className="max-w-7xl mx-auto space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold flex items-center gap-2">
-          <ShieldCheck className="h-6 w-6 text-primary" />
-          <span>{locale === "ar" ? "الضمانات البنكية والتأمينات" : "Guarantees & Insurance Policies"}</span>
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          {locale === "ar"
-            ? "مراقبة ضمانات حسن التنفيذ والدفعات المقدمة والصيانة مع تنبيهات 30 / 60 / 90 يوماً"
-            : "Monitor performance, advance, maintenance bonds & insurance with 30/60/90-day expiry alerts"}
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-extrabold flex items-center gap-2">
+            <ShieldCheck className="h-6 w-6 text-primary" />
+            <span>{locale === "ar" ? "الضمانات البنكية والتأمينات" : "Guarantees & Insurance Policies"}</span>
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {locale === "ar"
+              ? "مراقبة ضمانات حسن التنفيذ والدفعات المقدمة والصيانة مع تنبيهات 30 / 60 / 90 يوماً"
+              : "Monitor performance, advance, maintenance bonds & insurance with 30/60/90-day expiry alerts"}
+          </p>
+        </div>
+        {user && user.roleCode !== "ClientViewer" && user.roleCode !== "SiteEngineer" && (
+          <button
+            onClick={() => setShowAdd((v) => !v)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold self-start"
+          >
+            <span>{locale === "ar" ? "+ ضمان / تأمين جديد" : "+ New Bond / Policy"}</span>
+          </button>
+        )}
       </div>
+
+      {showAdd && (
+        <form onSubmit={handleCreate} className="rounded-2xl border border-border bg-card p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <select value={form.contractId} onChange={(e) => setForm({ ...form, contractId: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm">
+            <option value="">{locale === "ar" ? "اختر العقد" : "Select Contract"}</option>
+            {contracts.map((c) => (
+              <option key={c.id} value={c.id}>{c.contractNo}</option>
+            ))}
+          </select>
+          <select value={form.guaranteeType} onChange={(e) => setForm({ ...form, guaranteeType: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm">
+            <option value="performance">Performance Bond</option>
+            <option value="advance_payment">Advance Payment</option>
+            <option value="maintenance">Maintenance Bond</option>
+            <option value="insurance">Insurance Policy</option>
+          </select>
+          <input required placeholder="LG-2026-999" value={form.referenceNo} onChange={(e) => setForm({ ...form, referenceNo: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
+          <input required placeholder={locale === "ar" ? "البنك / شركة التأمين" : "Issuer Bank"} value={form.issuerBank} onChange={(e) => setForm({ ...form, issuerBank: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
+          <input type="number" required placeholder={locale === "ar" ? "المبلغ" : "Amount"} value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
+          <div className="flex gap-2">
+            <input type="date" required value={form.expiryDate} onChange={(e) => setForm({ ...form, expiryDate: e.target.value })} className="flex-1 h-10 px-3 rounded-lg border border-input bg-background text-sm" />
+            <button type="submit" className="px-4 h-10 rounded-lg bg-primary text-primary-foreground text-sm font-semibold">
+              {locale === "ar" ? "حفظ" : "Save"}
+            </button>
+          </div>
+        </form>
+      )}
 
       {/* 30/60/90-day Alert Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
