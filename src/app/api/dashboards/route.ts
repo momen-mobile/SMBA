@@ -15,6 +15,7 @@ import {
 import { ensureOperationsSeeded } from "@/db/seed-operations";
 import { getSessionUser, hasPermission } from "@/lib/auth";
 import { isFinancialViewer, seesAllProjects } from "@/lib/rbac";
+import { formatSAR } from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
 
@@ -121,6 +122,23 @@ export async function GET() {
         : {}),
     }));
 
+    // T2: Generate live approval notifications from actually pending workflows (never stale static ones)
+    const pendingWorkflows = scopedApprovals.filter((a) => a.status === "pending");
+    const liveApprovalNotifs = pendingWorkflows.map((wf) => ({
+      id: 10000 + wf.id,
+      targetRole: null,
+      channel: "in_app",
+      titleAr: `موافقة معلقة: ${wf.titleAr}`,
+      titleEn: `Pending Approval: ${wf.titleEn}`,
+      messageAr: `المرجع ${wf.entityRef} بقيمة ${formatSAR(wf.amount, "ar")}`,
+      isRead: false,
+      linkUrl: "/approvals",
+      createdAt: wf.createdAt,
+    }));
+
+    const filteredStaticNotifs = scopedNotifs.filter((n) => n.linkUrl !== "/approvals");
+    const combinedNotifs = [...liveApprovalNotifs, ...filteredStaticNotifs];
+
     return NextResponse.json({
       roleCode: user.roleCode,
       financialsVisible: canSeeFin,
@@ -132,7 +150,7 @@ export async function GET() {
         totalCollected: canSeeFin ? totalCollected : null,
         totalExpectedProfit: canSeeFin ? totalProfit : null,
         expiringGuaranteesCount: expiringGuarantees.length,
-        pendingApprovalsCount: scopedApprovals.filter((a) => a.status === "pending").length,
+        pendingApprovalsCount: pendingWorkflows.length,
         documentsCount: scopedDocs.length + scopedCorr.length,
         employeesCount: canSeeHr ? hrList.length : null,
         expiringIqamasCount: canSeeHr ? expiringIqamas.length : null,
@@ -140,7 +158,7 @@ export async function GET() {
       ragSummary,
       ipcByStatus: canSeeFin ? ipcByStatus : [],
       projectProgressChart,
-      notifications: scopedNotifs,
+      notifications: combinedNotifs,
     });
   } catch (error) {
     console.error("GET /api/dashboards error:", error);

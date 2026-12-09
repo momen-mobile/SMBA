@@ -47,7 +47,7 @@ interface NavItem {
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { locale, t, toggleLocale, theme, toggleTheme, user, logout } = useApp();
+  const { locale, t, toggleLocale, theme, toggleTheme, user, authLoading, logout } = useApp();
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -164,7 +164,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <nav className="flex-1 overflow-y-auto p-3 space-y-5">
           {navGroups.map((group) => {
             const visibleItems = group.items.filter((item) => {
-              if (!item.requiredPerm || !user) return true;
+              if (!item.requiredPerm) return true;
+              if (authLoading || !user) return false;
               if (user.roleCode === "GeneralManager") return true;
               return user.permissions.includes(item.requiredPerm);
             });

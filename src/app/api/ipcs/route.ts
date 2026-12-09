@@ -6,6 +6,8 @@ import { ensureOperationsSeeded } from "@/db/seed-operations";
 import { getSessionUser, logAudit } from "@/lib/auth";
 import { isFinancialViewer, seesAllProjects } from "@/lib/rbac";
 import { formatSerial } from "@/lib/sequences";
+import { createApprovalWorkflow } from "@/lib/approvals";
+import { formatSAR } from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
 
@@ -145,10 +147,22 @@ export async function POST(request: Request) {
         netPayable: netPayable.toFixed(2),
         paidAmount: "0.00",
         dueDate: parsed.data.dueDate ?? new Date().toISOString().slice(0, 10),
-        status: "draft",
+        status: "submitted",
         notes: parsed.data.notes ?? null,
       })
       .returning();
+
+    // T1: Automatically create 3-step DOA approval workflow for the new IPC
+    await createApprovalWorkflow({
+      entityType: "ipc",
+      entityId: created.id,
+      entityRef: ipcNo,
+      projectId: proj.id,
+      titleAr: `اعتماد المستخلص ${ipcNo} – ${proj.nameAr}`,
+      titleEn: `Approve IPC ${ipcNo} – ${proj.nameEn}`,
+      amount: netPayable.toFixed(2),
+      requestedByEmail: user.email,
+    });
 
     await logAudit({
       userId: user.id,
@@ -186,6 +200,11 @@ export async function PATCH(request: Request) {
 
     const ipcId = Number(body.ipcId);
     const collectAmount = Number(body.collectAmount);
+    const paymentMethod = ["bank_transfer", "cheque", "cash"].includes(String(body.paymentMethod ?? ""))
+      ? String(body.paymentMethod)
+      : "bank_transfer";
+    const rawRef = typeof body.referenceNo === "string" ? body.referenceNo.trim() : "";
+    const referenceNo = rawRef || `COL-${String(Date.now()).slice(-5)}`;
 
     if (!Number.isInteger(ipcId) || Number.isNaN(collectAmount) || collectAmount <= 0) {
       return NextResponse.json(
@@ -197,12 +216,20 @@ export async function PATCH(request: Request) {
     const [existing] = await db.select().from(ipcs).where(eq(ipcs.id, ipcId)).limit(1);
     if (!existing) return NextResponse.json({ error: "المستخلص غير موجود" }, { status: 404 });
 
-    // T4: Prevent collecting more than remaining netPayable
+    // T3: Block collection before IPC is approved
+    if (existing.status !== "approved" && existing.status !== "overdue") {
+      return NextResponse.json(
+        { error: "لا يمكن التحصيل قبل اعتماد المستخلص" },
+        { status: 400 }
+      );
+    }
+
+    // T4: Prevent collecting more than remaining netPayable (Arabic formatted)
     const remaining = Number((Number(existing.netPayable) - Number(existing.paidAmount)).toFixed(2));
     if (collectAmount > remaining) {
       return NextResponse.json(
         {
-          error: `المبلغ أكبر من المتبقي على المستخلص (المتبقي: ${remaining.toLocaleString("en-US")} ر.س)`,
+          error: `المبلغ أكبر من المتبقي على المستخلص (المتبقي: ${formatSAR(remaining, "ar")})`,
         },
         { status: 400 }
       );
@@ -216,8 +243,8 @@ export async function PATCH(request: Request) {
       projectId: existing.projectId,
       paymentDate: new Date().toISOString().slice(0, 10),
       amount: collectAmount.toFixed(2),
-      referenceNo: `COL-${String(Date.now()).slice(-5)}`,
-      paymentMethod: "bank_transfer",
+      referenceNo,
+      paymentMethod,
     });
 
     const [updated] = await db

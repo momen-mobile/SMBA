@@ -15,7 +15,7 @@ const contractSchema = z.object({
   value: z.coerce.number().min(0),
   durationDays: z.coerce.number().int().min(1).default(365),
   clientId: z.coerce.number().int().optional().nullable(),
-  projectId: z.coerce.number().int().optional().nullable(),
+  projectId: z.coerce.number().int({ message: "اختر المشروع المرتبط بالعقد" }).positive("اختر المشروع المرتبط بالعقد"),
   advancePct: z.coerce.number().min(0).max(50).default(10),
   retentionPct: z.coerce.number().min(0).max(25).default(10),
   status: z.enum(["draft", "active", "suspended", "finished", "closed"]).default("active"),
@@ -49,7 +49,17 @@ export async function GET() {
       paymentSchedule: allSchedules.filter((s) => s.contractId === c.id),
     }));
 
-    return NextResponse.json({ data, clients: allClients, projects: allProjects });
+    const activeProjIds = new Set(
+      allContracts.filter((c) => c.status === "active" && c.projectId).map((c) => c.projectId!)
+    );
+    const availableProjects = allProjects.filter((p) => !activeProjIds.has(p.id));
+
+    return NextResponse.json({
+      data,
+      clients: allClients,
+      projects: allProjects,
+      availableProjects,
+    });
   } catch (error) {
     console.error("GET /api/contracts error:", error);
     return NextResponse.json({ error: "Failed to load contracts" }, { status: 500 });

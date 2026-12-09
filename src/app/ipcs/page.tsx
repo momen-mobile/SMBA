@@ -107,7 +107,12 @@ export default function IpcsPage() {
     const res = await fetch("/api/ipcs", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ipcId: collectTarget.id, collectAmount: val }),
+      body: JSON.stringify({
+        ipcId: collectTarget.id,
+        collectAmount: val,
+        paymentMethod: collectForm.method,
+        referenceNo: collectForm.referenceNo.trim(),
+      }),
     });
     const json = await res.json();
     if (res.ok) {
@@ -267,7 +272,8 @@ export default function IpcsPage() {
                   </td>
                   <td className="p-3 text-center no-print">
                     <div className="inline-flex items-center gap-1.5">
-                      {Number(ipc.paidAmount) < Number(ipc.netPayable) && (
+                      {(ipc.status === "approved" || ipc.status === "overdue") &&
+                        Number(ipc.paidAmount) < Number(ipc.netPayable) && (
                         <button
                           onClick={() => openCollectModal(ipc)}
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-secondary text-secondary-foreground hover:bg-secondary/80 font-semibold"

@@ -2,9 +2,10 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { FileCheck2, Lock } from "lucide-react";
+import { FileCheck2, Lock, Archive } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { formatSAR } from "@/lib/dates";
 
 interface ContractRow {
@@ -34,10 +35,11 @@ export default function ContractsPage() {
   const { locale, user, showToast } = useApp();
   const [contracts, setContracts] = useState<ContractRow[]>([]);
   const [clients, setClients] = useState<{ id: number; nameAr: string; nameEn: string }[]>([]);
-  const [projects, setProjects] = useState<{ id: number; code: string; nameAr: string; nameEn: string }[]>([]);
+  const [availableProjects, setAvailableProjects] = useState<{ id: number; code: string; nameAr: string; nameEn: string }[]>([]);
   const [unauth, setUnauth] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
+  const [archiveTarget, setArchiveTarget] = useState<ContractRow | null>(null);
   const [form, setForm] = useState({
     contractNo: "",
     titleAr: "",
@@ -62,7 +64,7 @@ export default function ContractsPage() {
       const json = await res.json();
       setContracts(json.data ?? []);
       setClients(json.clients ?? []);
-      setProjects(json.projects ?? []);
+      setAvailableProjects(json.availableProjects ?? []);
     } finally {
       setLoading(false);
     }
@@ -74,13 +76,17 @@ export default function ContractsPage() {
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
+    if (!form.projectId) {
+      showToast(locale === "ar" ? "اختر المشروع المرتبط بالعقد" : "Select the linked project", "error");
+      return;
+    }
     const res = await fetch("/api/contracts", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         ...form,
         clientId: form.clientId ? Number(form.clientId) : null,
-        projectId: form.projectId ? Number(form.projectId) : null,
+        projectId: Number(form.projectId),
         advancePct: Number(form.advancePct),
         retentionPct: Number(form.retentionPct),
       }),
@@ -104,6 +110,18 @@ export default function ContractsPage() {
       loadContracts();
     } else {
       showToast(json.error || "تعذر حفظ العقد", "error");
+    }
+  }
+
+  async function confirmArchiveContract() {
+    if (!archiveTarget) return;
+    const res = await fetch(`/api/contracts?id=${archiveTarget.id}`, { method: "DELETE" });
+    if (res.ok) {
+      showToast(locale === "ar" ? "تمت أرشفة العقد بنجاح" : "Contract archived");
+      setArchiveTarget(null);
+      loadContracts();
+    } else {
+      showToast(locale === "ar" ? "تعذر أرشفة العقد" : "Failed to archive contract", "error");
     }
   }
 
@@ -159,9 +177,17 @@ export default function ContractsPage() {
               <option key={c.id} value={c.id}>{locale === "ar" ? c.nameAr : c.nameEn}</option>
             ))}
           </select>
-          <select value={form.projectId} onChange={(e) => setForm({ ...form, projectId: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm">
-            <option value="">{locale === "ar" ? "اختر المشروع المرتبط" : "Select Project"}</option>
-            {projects.map((p) => (
+          <select required value={form.projectId} onChange={(e) => setForm({ ...form, projectId: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm">
+            <option value="">
+              {availableProjects.length === 0
+                ? locale === "ar"
+                  ? "كل المشاريع عليها عقود نشطة — أرشف عقداً أولاً"
+                  : "All projects have active contracts — archive one first"
+                : locale === "ar"
+                ? "اختر المشروع المرتبط"
+                : "Select Project"}
+            </option>
+            {availableProjects.map((p) => (
               <option key={p.id} value={p.id}>{p.code} — {locale === "ar" ? p.nameAr : p.nameEn}</option>
             ))}
           </select>
@@ -189,6 +215,9 @@ export default function ContractsPage() {
                 <th className="p-3 text-start">{locale === "ar" ? "الدفعة / المحجوز" : "Adv / Ret"}</th>
                 <th className="p-3 text-start">{locale === "ar" ? "المدة" : "Duration"}</th>
                 <th className="p-3 text-start">{locale === "ar" ? "الحالة" : "Status"}</th>
+                {user && user.roleCode !== "ClientViewer" && user.roleCode !== "SiteEngineer" && (
+                  <th className="p-3 text-center">{locale === "ar" ? "إجراء" : "Action"}</th>
+                )}
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -214,6 +243,17 @@ export default function ContractsPage() {
                         {c.status}
                       </span>
                     </td>
+                    {user && user.roleCode !== "ClientViewer" && user.roleCode !== "SiteEngineer" && (
+                      <td className="p-3 text-center">
+                        <button
+                          onClick={() => setArchiveTarget(c)}
+                          title={locale === "ar" ? "أرشفة العقد" : "Archive Contract"}
+                          className="p-1.5 rounded-lg hover:bg-red-500/10 text-red-600"
+                        >
+                          <Archive className="h-4 w-4" />
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 );
               })}
@@ -221,6 +261,18 @@ export default function ContractsPage() {
           </table>
         )}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(archiveTarget)}
+        title={locale === "ar" ? "تأكيد أرشفة العقد" : "Archive Contract"}
+        message={
+          locale === "ar"
+            ? `هل تريد أرشفة العقد "${archiveTarget?.contractNo ?? ""}"؟`
+            : `Archive contract "${archiveTarget?.contractNo ?? ""}"?`
+        }
+        onCancel={() => setArchiveTarget(null)}
+        onConfirm={confirmArchiveContract}
+      />
     </div>
   );
 }
