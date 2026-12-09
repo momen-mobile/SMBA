@@ -66,6 +66,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     {
       title: t.navGroups.commercial,
       items: [
+        { href: "/clients", labelKey: "clients", icon: Users },
         { href: "/tenders", labelKey: "tenders", icon: Briefcase, badge: "P3", requiredPerm: "tenders:view" },
         { href: "/quotations", labelKey: "quotations", icon: FileSpreadsheet, badge: "P3", requiredPerm: "quotations:view" },
         { href: "/contracts", labelKey: "contracts", icon: FileCheck2, badge: "P3", requiredPerm: "contracts:view" },
@@ -94,7 +95,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         { href: "/documents", labelKey: "documents", icon: FolderOpen, badge: "P6", requiredPerm: "documents:view" },
         { href: "/approvals", labelKey: "approvals", icon: CheckSquare, badge: "P7" },
         { href: "/reports", labelKey: "reports", icon: BarChart3, badge: "P8" },
-        { href: "/imports", labelKey: "imports", icon: Upload, badge: "P2" },
+        { href: "/imports", labelKey: "imports", icon: Upload },
         { href: "/admin", labelKey: "admin", icon: Lock, requiredPerm: "admin:manage" },
       ],
     },

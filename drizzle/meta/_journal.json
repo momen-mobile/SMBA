@@ -8,6 +8,13 @@
       "when": 1796818592077,
       "tag": "0000_narrow_metal_master",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796818953519,
+      "tag": "0001_messy_cobalt_man",
+      "breakpoints": true
     }
   ]
 }

@@ -401,6 +401,63 @@ export default function CompanyProfilePage() {
           </div>
         </div>
       )}
+
+      {/* Org Chart & Print Header Preview (T2.1) */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="rounded-2xl border border-border bg-card p-6 space-y-4">
+          <h2 className="font-bold text-base">
+            {locale === "ar" ? "الهيكل التنظيمي المعتمد" : "Organization Chart"}
+          </h2>
+          <div className="space-y-3 text-xs">
+            <div className="p-3 rounded-xl bg-primary text-primary-foreground text-center font-bold">
+              {locale === "ar" ? "المدير العام — محمد غياث صهيب حافظ" : "General Manager — Mohammed Ghiyath Hafez"}
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {[
+                { ar: "إدارة المشاريع (PMO)", en: "Projects Management" },
+                { ar: "مديرو المشاريع", en: "Project Managers" },
+                { ar: "مهندسو المواقع", en: "Site Engineers" },
+                { ar: "المالية والمستخلصات", en: "Finance & IPC" },
+                { ar: "المشتريات والعقود", en: "Procurement" },
+                { ar: "الموارد البشرية", en: "Human Resources" },
+              ].map((dept) => (
+                <div
+                  key={dept.en}
+                  className="p-2.5 rounded-xl bg-secondary text-secondary-foreground text-center font-semibold border border-border"
+                >
+                  {locale === "ar" ? dept.ar : dept.en}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-border bg-card p-6 space-y-4">
+          <h2 className="font-bold text-base">
+            {locale === "ar" ? "معاينة ترويسة الطباعة الرسمية (PDF)" : "Official Print / PDF Header Preview"}
+          </h2>
+          <div className="rounded-xl border-2 border-dashed border-border p-4 bg-white text-slate-900 space-y-2">
+            <div className="flex items-center justify-between gap-4 border-b border-slate-200 pb-3">
+              <div className="flex items-center gap-3">
+                <img src="/brand/logo.png" alt="Logo" className="h-12 w-12 object-contain" />
+                <div>
+                  <div className="font-bold text-sm">{company.nameAr}</div>
+                  <div className="text-[11px] text-slate-600">{company.nameEn}</div>
+                </div>
+              </div>
+              <div className="text-[10px] text-end text-slate-600 font-mono">
+                <div>CR: {company.crNumber}</div>
+                <div>VAT: {company.vatNumber}</div>
+              </div>
+            </div>
+            <div className="text-[11px] text-slate-500 text-center pt-1">
+              {locale === "ar"
+                ? "تُعتمد هذه الترويسة في عروض الأسعار، المستخلصات، التقارير اليومية، والخطابات الرسمية"
+                : "Used on all printed quotations, IPCs, daily reports, and official letters"}
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

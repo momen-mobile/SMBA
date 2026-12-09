@@ -2,14 +2,14 @@ import { NextResponse } from "next/server";
 import { inArray, asc } from "drizzle-orm";
 import { db, projects } from "@/db";
 import { getSessionUser, hasPermission } from "@/lib/auth";
-import { ensureAuthSeeded } from "@/db/seed-auth";
+import { ensureMasterSeeded } from "@/db/seed-master";
 import { isFinancialViewer, seesAllProjects } from "@/lib/rbac";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    await ensureAuthSeeded();
+    await ensureMasterSeeded();
     const user = await getSessionUser();
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

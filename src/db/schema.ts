@@ -145,3 +145,92 @@ export const auditLog = pgTable(
   },
   (t) => [index("idx_audit_entity").on(t.entityType, t.entityId)]
 );
+
+export const clients = pgTable("clients", {
+  id: serial("id").primaryKey(),
+  code: varchar("code", { length: 32 }).notNull().unique(),
+  nameAr: varchar("name_ar", { length: 255 }).notNull(),
+  nameEn: varchar("name_en", { length: 255 }).notNull(),
+  sector: varchar("sector", { length: 32 }).default("private").notNull(),
+  contactName: varchar("contact_name", { length: 150 }),
+  phone: varchar("phone", { length: 50 }),
+  email: varchar("email", { length: 255 }),
+  city: varchar("city", { length: 100 }),
+  vatNumber: varchar("vat_number", { length: 50 }),
+  notes: text("notes"),
+  isActive: boolean("is_active").default(true).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const suppliers = pgTable("suppliers", {
+  id: serial("id").primaryKey(),
+  code: varchar("code", { length: 32 }).notNull().unique(),
+  nameAr: varchar("name_ar", { length: 255 }).notNull(),
+  nameEn: varchar("name_en", { length: 255 }).notNull(),
+  category: varchar("category", { length: 64 }).default("materials").notNull(),
+  contactName: varchar("contact_name", { length: 150 }),
+  phone: varchar("phone", { length: 50 }),
+  email: varchar("email", { length: 255 }),
+  city: varchar("city", { length: 100 }),
+  vatNumber: varchar("vat_number", { length: 50 }),
+  rating: integer("rating").default(4).notNull(),
+  isActive: boolean("is_active").default(true).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const subcontractors = pgTable("subcontractors", {
+  id: serial("id").primaryKey(),
+  code: varchar("code", { length: 32 }).notNull().unique(),
+  nameAr: varchar("name_ar", { length: 255 }).notNull(),
+  nameEn: varchar("name_en", { length: 255 }).notNull(),
+  specialtyAr: varchar("specialty_ar", { length: 150 }),
+  specialtyEn: varchar("specialty_en", { length: 150 }),
+  contactName: varchar("contact_name", { length: 150 }),
+  phone: varchar("phone", { length: 50 }),
+  email: varchar("email", { length: 255 }),
+  city: varchar("city", { length: 100 }),
+  vatNumber: varchar("vat_number", { length: 50 }),
+  rating: integer("rating").default(4).notNull(),
+  isActive: boolean("is_active").default(true).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const contracts = pgTable(
+  "contracts",
+  {
+    id: serial("id").primaryKey(),
+    contractNo: varchar("contract_no", { length: 64 }).notNull().unique(),
+    projectId: integer("project_id"),
+    clientId: integer("client_id"),
+    titleAr: varchar("title_ar", { length: 255 }).notNull(),
+    titleEn: varchar("title_en", { length: 255 }).notNull(),
+    contractType: varchar("contract_type", { length: 32 }).default("lump_sum").notNull(),
+    value: numeric("value", { precision: 14, scale: 2 }).default("0").notNull(),
+    durationDays: integer("duration_days").default(365).notNull(),
+    startDate: varchar("start_date", { length: 32 }),
+    endDate: varchar("end_date", { length: 32 }),
+    advancePct: numeric("advance_pct", { precision: 5, scale: 2 }).default("10"),
+    retentionPct: numeric("retention_pct", { precision: 5, scale: 2 }).default("10"),
+    delayPenaltyCapPct: numeric("delay_penalty_cap_pct", { precision: 5, scale: 2 }).default("10"),
+    status: varchar("status", { length: 32 }).default("active").notNull(),
+    notes: text("notes"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [
+    index("idx_contracts_project").on(t.projectId),
+    index("idx_contracts_client").on(t.clientId),
+  ]
+);
+
+export const importJobs = pgTable("import_jobs", {
+  id: serial("id").primaryKey(),
+  entityType: varchar("entity_type", { length: 32 }).notNull(),
+  fileName: varchar("file_name", { length: 255 }).notNull(),
+  totalRows: integer("total_rows").default(0).notNull(),
+  successRows: integer("success_rows").default(0).notNull(),
+  errorRows: integer("error_rows").default(0).notNull(),
+  errors: jsonb("errors"),
+  importedByUserId: integer("imported_by_user_id"),
+  importedByEmail: varchar("imported_by_email", { length: 255 }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});

@@ -1,0 +1,272 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { Users, Plus, Search, Lock } from "lucide-react";
+import { useApp } from "@/components/providers/AppProviders";
+
+interface ClientRow {
+  id: number;
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  sector: string;
+  contactName: string | null;
+  phone: string | null;
+  email: string | null;
+  city: string | null;
+}
+
+export default function ClientsPage() {
+  const { locale, user } = useApp();
+  const [clients, setClients] = useState<ClientRow[]>([]);
+  const [search, setSearch] = useState("");
+  const [sectorFilter, setSectorFilter] = useState("all");
+  const [loading, setLoading] = useState(true);
+  const [unauth, setUnauth] = useState(false);
+  const [showForm, setShowForm] = useState(false);
+  const [form, setForm] = useState({
+    code: "",
+    nameAr: "",
+    nameEn: "",
+    sector: "private",
+    contactName: "",
+    phone: "",
+    email: "",
+    city: "الرياض",
+  });
+
+  async function loadClients() {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/master/clients");
+      if (res.status === 401) {
+        setUnauth(true);
+        return;
+      }
+      const json = await res.json();
+      setClients(json.data ?? []);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadClients();
+  }, []);
+
+  async function handleCreate(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/master/clients", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(form),
+    });
+    if (res.ok) {
+      setShowForm(false);
+      setForm({
+        code: "",
+        nameAr: "",
+        nameEn: "",
+        sector: "private",
+        contactName: "",
+        phone: "",
+        email: "",
+        city: "الرياض",
+      });
+      loadClients();
+    }
+  }
+
+  if (unauth) {
+    return (
+      <div className="max-w-3xl mx-auto rounded-2xl border border-border bg-card p-8 text-center space-y-4">
+        <Lock className="h-10 w-10 mx-auto text-accent" />
+        <h1 className="text-lg font-bold">
+          {locale === "ar" ? "يرجى تسجيل الدخول لعرض سجل العملاء" : "Sign in to view Client Registry"}
+        </h1>
+        <Link
+          href="/login"
+          className="inline-flex px-5 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold"
+        >
+          {locale === "ar" ? "تسجيل الدخول" : "Sign In"}
+        </Link>
+      </div>
+    );
+  }
+
+  const filtered = clients.filter((c) => {
+    const matchesSector = sectorFilter === "all" || c.sector === sectorFilter;
+    const q = search.trim().toLowerCase();
+    const matchesSearch =
+      !q ||
+      c.nameAr.toLowerCase().includes(q) ||
+      c.nameEn.toLowerCase().includes(q) ||
+      c.code.toLowerCase().includes(q) ||
+      (c.city ?? "").toLowerCase().includes(q);
+    return matchesSector && matchesSearch;
+  });
+
+  const canCreate = user && user.roleCode !== "ClientViewer" && user.roleCode !== "SiteEngineer";
+
+  return (
+    <div className="max-w-7xl mx-auto space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-extrabold flex items-center gap-2">
+            <Users className="h-6 w-6 text-primary" />
+            <span>{locale === "ar" ? "سجل العملاء" : "Client Registry"}</span>
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {locale === "ar"
+              ? "العملاء من القطاع الخاص وشبه الحكومي والحكومي"
+              : "Private, semi-government, and government clients"}
+          </p>
+        </div>
+
+        {canCreate && (
+          <button
+            onClick={() => setShowForm((v) => !v)}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold"
+          >
+            <Plus className="h-4 w-4" />
+            <span>{locale === "ar" ? "عميل جديد" : "New Client"}</span>
+          </button>
+        )}
+      </div>
+
+      {showForm && (
+        <form
+          onSubmit={handleCreate}
+          className="rounded-2xl border border-border bg-card p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
+        >
+          <input
+            required
+            placeholder={locale === "ar" ? "الرمز (مثال CL-011)" : "Code (e.g. CL-011)"}
+            value={form.code}
+            onChange={(e) => setForm({ ...form, code: e.target.value })}
+            className="h-10 px-3 rounded-lg border border-input bg-background text-sm"
+          />
+          <input
+            required
+            placeholder={locale === "ar" ? "الاسم بالعربية" : "Name (AR)"}
+            value={form.nameAr}
+            onChange={(e) => setForm({ ...form, nameAr: e.target.value })}
+            className="h-10 px-3 rounded-lg border border-input bg-background text-sm"
+          />
+          <input
+            required
+            dir="ltr"
+            placeholder={locale === "ar" ? "الاسم بالإنجليزية" : "Name (EN)"}
+            value={form.nameEn}
+            onChange={(e) => setForm({ ...form, nameEn: e.target.value })}
+            className="h-10 px-3 rounded-lg border border-input bg-background text-sm"
+          />
+          <select
+            value={form.sector}
+            onChange={(e) => setForm({ ...form, sector: e.target.value })}
+            className="h-10 px-3 rounded-lg border border-input bg-background text-sm"
+          >
+            <option value="private">{locale === "ar" ? "قطاع خاص" : "Private"}</option>
+            <option value="semi_gov">{locale === "ar" ? "شبه حكومي" : "Semi-Gov"}</option>
+            <option value="government">{locale === "ar" ? "حكومي" : "Government"}</option>
+          </select>
+          <input
+            placeholder={locale === "ar" ? "مسؤول التواصل" : "Contact Name"}
+            value={form.contactName}
+            onChange={(e) => setForm({ ...form, contactName: e.target.value })}
+            className="h-10 px-3 rounded-lg border border-input bg-background text-sm"
+          />
+          <input
+            dir="ltr"
+            placeholder={locale === "ar" ? "الهاتف" : "Phone"}
+            value={form.phone}
+            onChange={(e) => setForm({ ...form, phone: e.target.value })}
+            className="h-10 px-3 rounded-lg border border-input bg-background text-sm"
+          />
+          <input
+            placeholder={locale === "ar" ? "المدينة" : "City"}
+            value={form.city}
+            onChange={(e) => setForm({ ...form, city: e.target.value })}
+            className="h-10 px-3 rounded-lg border border-input bg-background text-sm"
+          />
+          <button
+            type="submit"
+            className="h-10 rounded-lg bg-primary text-primary-foreground text-sm font-semibold"
+          >
+            {locale === "ar" ? "حفظ العميل" : "Save Client"}
+          </button>
+        </form>
+      )}
+
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative flex-1 min-w-60 max-w-sm">
+          <Search className="h-4 w-4 absolute top-1/2 -translate-y-1/2 start-3 text-muted-foreground" />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={locale === "ar" ? "بحث عن عميل..." : "Search clients..."}
+            className="w-full h-10 ps-9 pe-3 rounded-xl border border-border bg-card text-sm"
+          />
+        </div>
+        <select
+          value={sectorFilter}
+          onChange={(e) => setSectorFilter(e.target.value)}
+          className="h-10 px-3 rounded-xl border border-border bg-card text-sm"
+        >
+          <option value="all">{locale === "ar" ? "جميع القطاعات" : "All Sectors"}</option>
+          <option value="private">{locale === "ar" ? "قطاع خاص" : "Private"}</option>
+          <option value="semi_gov">{locale === "ar" ? "شبه حكومي" : "Semi-Gov"}</option>
+          <option value="government">{locale === "ar" ? "حكومي" : "Government"}</option>
+        </select>
+      </div>
+
+      <div className="rounded-2xl border border-border bg-card overflow-x-auto">
+        {loading ? (
+          <div className="p-8 text-center text-sm text-muted-foreground">...</div>
+        ) : (
+          <table className="w-full text-sm">
+            <thead className="bg-muted/60 border-b border-border text-xs">
+              <tr>
+                <th className="p-3 text-start">{locale === "ar" ? "الرمز" : "Code"}</th>
+                <th className="p-3 text-start">{locale === "ar" ? "العميل" : "Client"}</th>
+                <th className="p-3 text-start">{locale === "ar" ? "القطاع" : "Sector"}</th>
+                <th className="p-3 text-start">{locale === "ar" ? "مسؤول التواصل" : "Contact"}</th>
+                <th className="p-3 text-start">{locale === "ar" ? "المدينة" : "City"}</th>
+                <th className="p-3 text-start">{locale === "ar" ? "الهاتف" : "Phone"}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {filtered.map((c) => (
+                <tr key={c.id} className="hover:bg-muted/30">
+                  <td className="p-3 font-mono text-xs">{c.code}</td>
+                  <td className="p-3 font-semibold">{locale === "ar" ? c.nameAr : c.nameEn}</td>
+                  <td className="p-3">
+                    <span className="px-2 py-0.5 rounded-full bg-secondary text-secondary-foreground text-xs">
+                      {c.sector === "private"
+                        ? locale === "ar"
+                          ? "خاص"
+                          : "Private"
+                        : c.sector === "government"
+                        ? locale === "ar"
+                          ? "حكومي"
+                          : "Gov"
+                        : locale === "ar"
+                        ? "شبه حكومي"
+                        : "Semi-Gov"}
+                    </span>
+                  </td>
+                  <td className="p-3 text-muted-foreground">{c.contactName ?? "-"}</td>
+                  <td className="p-3">{c.city ?? "-"}</td>
+                  <td className="p-3 font-mono text-xs" dir="ltr">
+                    {c.phone ?? "-"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,271 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { ShoppingCart, Star, Lock, Plus } from "lucide-react";
+import { useApp } from "@/components/providers/AppProviders";
+
+interface SupplierRow {
+  id: number;
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  category: string;
+  contactName: string | null;
+  phone: string | null;
+  city: string | null;
+  rating: number;
+}
+
+interface SubcontractorRow {
+  id: number;
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  specialtyAr: string | null;
+  specialtyEn: string | null;
+  contactName: string | null;
+  phone: string | null;
+  city: string | null;
+  rating: number;
+}
+
+export default function ProcurementPage() {
+  const { locale, user } = useApp();
+  const [tab, setTab] = useState<"suppliers" | "subcontractors">("suppliers");
+  const [suppliersList, setSuppliersList] = useState<SupplierRow[]>([]);
+  const [subsList, setSubsList] = useState<SubcontractorRow[]>([]);
+  const [unauth, setUnauth] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [showAdd, setShowAdd] = useState(false);
+  const [newSupplier, setNewSupplier] = useState({
+    code: "",
+    nameAr: "",
+    nameEn: "",
+    category: "materials",
+    contactName: "",
+    phone: "",
+    city: "الرياض",
+  });
+
+  async function loadData() {
+    setLoading(true);
+    try {
+      const [sRes, subRes] = await Promise.all([
+        fetch("/api/master/suppliers"),
+        fetch("/api/master/subcontractors"),
+      ]);
+      if (sRes.status === 401) {
+        setUnauth(true);
+        return;
+      }
+      const sJson = await sRes.json();
+      const subJson = await subRes.json();
+      setSuppliersList(sJson.data ?? []);
+      setSubsList(subJson.data ?? []);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  async function handleAddSupplier(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/master/suppliers", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(newSupplier),
+    });
+    if (res.ok) {
+      setShowAdd(false);
+      setNewSupplier({
+        code: "",
+        nameAr: "",
+        nameEn: "",
+        category: "materials",
+        contactName: "",
+        phone: "",
+        city: "الرياض",
+      });
+      loadData();
+    }
+  }
+
+  if (unauth) {
+    return (
+      <div className="max-w-3xl mx-auto rounded-2xl border border-border bg-card p-8 text-center space-y-4">
+        <Lock className="h-10 w-10 mx-auto text-accent" />
+        <h1 className="text-lg font-bold">
+          {locale === "ar"
+            ? "يرجى تسجيل الدخول لعرض الموردين ومقاولي الباطن"
+            : "Sign in to view Suppliers & Subcontractors"}
+        </h1>
+        <Link
+          href="/login"
+          className="inline-flex px-5 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold"
+        >
+          {locale === "ar" ? "تسجيل الدخول" : "Sign In"}
+        </Link>
+      </div>
+    );
+  }
+
+  const canCreate = user && user.roleCode !== "ClientViewer" && user.roleCode !== "SiteEngineer";
+
+  return (
+    <div className="max-w-7xl mx-auto space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-extrabold flex items-center gap-2">
+            <ShoppingCart className="h-6 w-6 text-primary" />
+            <span>
+              {locale === "ar" ? "الموردون ومقاولو الباطن والمشتريات" : "Procurement, Suppliers & Subcontractors"}
+            </span>
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {locale === "ar"
+              ? "قاعدة بيانات الموردين المعتمدين ومقاولي الباطن (يُضاف لها طلبات التسعير RFQ في المرحلة 7)"
+              : "Approved suppliers and subcontractors registry (RFQ & quote comparisons added in Phase 7)"}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div className="bg-card border border-border p-1 rounded-xl flex gap-1">
+            <button
+              onClick={() => setTab("suppliers")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
+                tab === "suppliers" ? "bg-primary text-primary-foreground" : "hover:bg-muted"
+              }`}
+            >
+              {locale === "ar" ? `الموردون (${suppliersList.length})` : `Suppliers (${suppliersList.length})`}
+            </button>
+            <button
+              onClick={() => setTab("subcontractors")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
+                tab === "subcontractors" ? "bg-primary text-primary-foreground" : "hover:bg-muted"
+              }`}
+            >
+              {locale === "ar" ? `مقاولو الباطن (${subsList.length})` : `Subcontractors (${subsList.length})`}
+            </button>
+          </div>
+          {canCreate && tab === "suppliers" && (
+            <button
+              onClick={() => setShowAdd((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold"
+            >
+              <Plus className="h-4 w-4" />
+              <span>{locale === "ar" ? "مورد جديد" : "Add Supplier"}</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {showAdd && tab === "suppliers" && (
+        <form
+          onSubmit={handleAddSupplier}
+          className="rounded-2xl border border-border bg-card p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
+        >
+          <input
+            required
+            placeholder="SUP-011"
+            value={newSupplier.code}
+            onChange={(e) => setNewSupplier({ ...newSupplier, code: e.target.value })}
+            className="h-10 px-3 rounded-lg border border-input bg-background text-sm"
+          />
+          <input
+            required
+            placeholder={locale === "ar" ? "اسم المورد (عربي)" : "Name (AR)"}
+            value={newSupplier.nameAr}
+            onChange={(e) => setNewSupplier({ ...newSupplier, nameAr: e.target.value })}
+            className="h-10 px-3 rounded-lg border border-input bg-background text-sm"
+          />
+          <input
+            required
+            dir="ltr"
+            placeholder={locale === "ar" ? "اسم المورد (إنجليزي)" : "Name (EN)"}
+            value={newSupplier.nameEn}
+            onChange={(e) => setNewSupplier({ ...newSupplier, nameEn: e.target.value })}
+            className="h-10 px-3 rounded-lg border border-input bg-background text-sm"
+          />
+          <button
+            type="submit"
+            className="h-10 rounded-lg bg-primary text-primary-foreground text-sm font-semibold"
+          >
+            {locale === "ar" ? "حفظ المورد" : "Save Supplier"}
+          </button>
+        </form>
+      )}
+
+      <div className="rounded-2xl border border-border bg-card overflow-x-auto">
+        {loading ? (
+          <div className="p-8 text-center text-sm text-muted-foreground">...</div>
+        ) : tab === "suppliers" ? (
+          <table className="w-full text-sm">
+            <thead className="bg-muted/60 border-b border-border text-xs">
+              <tr>
+                <th className="p-3 text-start">{locale === "ar" ? "الرمز" : "Code"}</th>
+                <th className="p-3 text-start">{locale === "ar" ? "المورد" : "Supplier"}</th>
+                <th className="p-3 text-start">{locale === "ar" ? "التصنيف" : "Category"}</th>
+                <th className="p-3 text-start">{locale === "ar" ? "المدينة" : "City"}</th>
+                <th className="p-3 text-start">{locale === "ar" ? "التقييم" : "Rating"}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {suppliersList.map((s) => (
+                <tr key={s.id} className="hover:bg-muted/30">
+                  <td className="p-3 font-mono text-xs">{s.code}</td>
+                  <td className="p-3 font-semibold">{locale === "ar" ? s.nameAr : s.nameEn}</td>
+                  <td className="p-3">
+                    <span className="px-2 py-0.5 rounded bg-secondary text-secondary-foreground text-xs">
+                      {s.category}
+                    </span>
+                  </td>
+                  <td className="p-3">{s.city ?? "-"}</td>
+                  <td className="p-3">
+                    <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-600">
+                      <Star className="h-3.5 w-3.5 fill-amber-500 text-amber-500" />
+                      {s.rating}/5
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <table className="w-full text-sm">
+            <thead className="bg-muted/60 border-b border-border text-xs">
+              <tr>
+                <th className="p-3 text-start">{locale === "ar" ? "الرمز" : "Code"}</th>
+                <th className="p-3 text-start">{locale === "ar" ? "مقاول الباطن" : "Subcontractor"}</th>
+                <th className="p-3 text-start">{locale === "ar" ? "التخصص" : "Specialty"}</th>
+                <th className="p-3 text-start">{locale === "ar" ? "المدينة" : "City"}</th>
+                <th className="p-3 text-start">{locale === "ar" ? "التقييم" : "Rating"}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {subsList.map((s) => (
+                <tr key={s.id} className="hover:bg-muted/30">
+                  <td className="p-3 font-mono text-xs">{s.code}</td>
+                  <td className="p-3 font-semibold">{locale === "ar" ? s.nameAr : s.nameEn}</td>
+                  <td className="p-3 text-xs text-muted-foreground">
+                    {locale === "ar" ? s.specialtyAr : s.specialtyEn}
+                  </td>
+                  <td className="p-3">{s.city ?? "-"}</td>
+                  <td className="p-3">
+                    <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-600">
+                      <Star className="h-3.5 w-3.5 fill-amber-500 text-amber-500" />
+                      {s.rating}/5
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+}
