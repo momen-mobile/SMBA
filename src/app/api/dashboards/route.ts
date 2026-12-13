@@ -11,6 +11,12 @@ import {
   correspondence,
   employees,
   notifications,
+  paymentSchedule,
+  tenders,
+  changeOrders,
+  clients,
+  suppliers,
+  subcontractors,
 } from "@/db";
 import { ensureOperationsSeeded } from "@/db/seed-operations";
 import { getSessionUser, hasPermission } from "@/lib/auth";
@@ -83,6 +89,39 @@ export async function GET() {
         .limit(20),
     ]);
 
+    // Dashboard insight blocks: every figure below is computed from rows the app already
+    // stores (IPC amounts, payment schedule, guarantees, tenders, change orders, contracts).
+    // Nothing here estimates cost, cash flow or payroll, because no ledger backs those.
+    const [
+      scopedSchedules,
+      scopedTenders,
+      scopedChangeOrders,
+      scopedClients,
+      vatRows,
+    ] = await Promise.all([
+      projIds.length > 0
+        ? db
+            .select()
+            .from(paymentSchedule)
+            .where(
+              inArray(
+                paymentSchedule.contractId,
+                scopedContracts.map((c) => c.id).length > 0 ? scopedContracts.map((c) => c.id) : [-1]
+              )
+            )
+        : Promise.resolve([]),
+      db.select().from(tenders).where(eq(tenders.isArchived, false)),
+      db.select().from(changeOrders),
+      db.select().from(clients),
+      Promise.all([
+        db.select({ vatNumber: suppliers.vatNumber }).from(suppliers).where(eq(suppliers.isArchived, false)),
+        db
+          .select({ vatNumber: subcontractors.vatNumber })
+          .from(subcontractors)
+          .where(eq(subcontractors.isArchived, false)),
+      ]),
+    ]);
+
     const canSeeHr = hasPermission(user, "hr", "view");
     const hrList = canSeeHr
       ? await db.select({ iqamaExpiry: employees.iqamaExpiry }).from(employees).where(eq(employees.isArchived, false))
@@ -150,8 +189,180 @@ export async function GET() {
     const filteredStaticNotifs = scopedNotifs.filter((n) => n.linkUrl !== "/approvals");
     const combinedNotifs = [...liveApprovalNotifs, ...filteredStaticNotifs];
 
+    // ---- Collection and retention (IPC money only; no cash-flow projection) ----
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const plusDays = (n: number) => {
+      const d = new Date();
+      d.setDate(d.getDate() + n);
+      return d.toISOString().slice(0, 10);
+    };
+    const daysBetween = (iso: string | null | undefined) => {
+      if (!iso) return null;
+      const t = new Date(`${iso}T00:00:00Z`).getTime();
+      if (Number.isNaN(t)) return null;
+      return Math.round((t - new Date(`${todayIso}T00:00:00Z`).getTime()) / 86400000);
+    };
+
+    const ipcBilled = scopedIpcs.reduce((sum, i) => sum + Number(i.netPayable), 0);
+    const ipcCollected = scopedIpcs.reduce((sum, i) => sum + Number(i.paidAmount), 0);
+    const retentionHeld = scopedIpcs.reduce((sum, i) => sum + Number(i.retentionDeduction ?? 0), 0);
+    const ipcOutstanding = scopedIpcs
+      .filter((i) => i.status !== "paid")
+      .reduce((sum, i) => sum + (Number(i.netPayable) - Number(i.paidAmount)), 0);
+    const collectionRate = ipcBilled > 0 ? (ipcCollected / ipcBilled) * 100 : 0;
+
+    const collectionByProject = scopedProjects
+      .map((p) => {
+        const rows = scopedIpcs.filter((i) => i.projectId === p.id);
+        const billed = rows.reduce((sum, i) => sum + Number(i.netPayable), 0);
+        const collected = rows.reduce((sum, i) => sum + Number(i.paidAmount), 0);
+        return {
+          code: p.code,
+          nameAr: p.nameAr,
+          billed,
+          collected,
+          outstanding: billed - collected,
+          rate: billed > 0 ? (collected / billed) * 100 : 0,
+        };
+      })
+      .filter((row) => row.billed > 0)
+      .sort((a, b) => b.outstanding - a.outstanding)
+      .slice(0, 8);
+
+    // ---- Payment milestones that are already due and not settled ----
+    const overdueMilestones = scopedSchedules.filter(
+      (m) => m.dueDate && m.dueDate < todayIso && m.status !== "paid"
+    );
+    const dueSoonMilestones = scopedSchedules.filter(
+      (m) => m.dueDate && m.dueDate >= todayIso && m.dueDate <= plusDays(30) && m.status !== "paid"
+    );
+    const milestoneTotal = scopedSchedules.reduce((sum, m) => sum + Number(m.amount), 0);
+    const milestonePaid = scopedSchedules
+      .filter((m) => m.status === "paid")
+      .reduce((sum, m) => sum + Number(m.amount), 0);
+
+    // ---- Statutory compliance the app can actually see ----
+    const guaranteesExpiring = scopedGuarantees
+      .map((g) => ({
+        referenceNo: g.referenceNo,
+        issuerBank: g.issuerBank,
+        guaranteeType: g.guaranteeType,
+        amount: Number(g.amount),
+        expiryDate: g.expiryDate,
+        daysLeft: daysBetween(g.expiryDate),
+      }))
+      .filter((g) => g.daysLeft !== null && g.daysLeft <= 60)
+      .sort((a, b) => (a.daysLeft ?? 0) - (b.daysLeft ?? 0));
+
+    const vatMissingSuppliers = vatRows[0].filter((r) => !r.vatNumber || !String(r.vatNumber).trim()).length;
+    const vatMissingSubcontractors = vatRows[1].filter((r) => !r.vatNumber || !String(r.vatNumber).trim()).length;
+
+    // ---- Tender pipeline and upcoming deadlines ----
+    const tenderStatuses = ["under_study", "submitted", "won", "lost", "cancelled"];
+    const tenderPipeline = tenderStatuses.map((st) => {
+      const rows = scopedTenders.filter((t) => t.status === st);
+      return {
+        status: st,
+        count: rows.length,
+        value: rows.reduce((sum, t) => sum + Number(t.estimatedValue ?? 0), 0),
+      };
+    });
+    const tendersWon = scopedTenders.filter((t) => t.status === "won").length;
+    const tendersLost = scopedTenders.filter((t) => t.status === "lost").length;
+    const tenderWinRate = tendersWon + tendersLost > 0 ? (tendersWon / (tendersWon + tendersLost)) * 100 : null;
+    const tenderDeadlines = scopedTenders
+      .filter((t) => ["under_study", "submitted"].includes(t.status) && t.submissionDeadline)
+      .map((t) => ({
+        tenderNo: t.tenderNo,
+        titleAr: t.titleAr,
+        estimatedValue: Number(t.estimatedValue ?? 0),
+        submissionDeadline: t.submissionDeadline,
+        daysLeft: daysBetween(t.submissionDeadline),
+      }))
+      .filter((t) => t.daysLeft !== null && t.daysLeft >= 0)
+      .sort((a, b) => (a.daysLeft ?? 0) - (b.daysLeft ?? 0))
+      .slice(0, 5);
+
+    // ---- Client concentration on live contract value ----
+    const contractValueTotal = scopedContracts.reduce((sum, c) => sum + Number(c.value), 0);
+    const concentrationMap = new Map<number, { nameAr: string; value: number; contracts: number }>();
+    scopedContracts.forEach((c) => {
+      if (!c.clientId) return;
+      const client = scopedClients.find((cl) => cl.id === c.clientId);
+      const nameAr = client?.nameAr ?? `#${c.clientId}`;
+      const entry = concentrationMap.get(c.clientId) ?? { nameAr, value: 0, contracts: 0 };
+      entry.value += Number(c.value);
+      entry.contracts += 1;
+      concentrationMap.set(c.clientId, entry);
+    });
+    const clientConcentration = [...concentrationMap.values()]
+      .sort((a, b) => b.value - a.value)
+      .slice(0, 5)
+      .map((row) => ({ ...row, share: contractValueTotal > 0 ? (row.value / contractValueTotal) * 100 : 0 }));
+
+    // ---- Schedule slippage and change orders ----
+    const behindPlan = scopedProjects
+      .map((p) => ({
+        code: p.code,
+        nameAr: p.nameAr,
+        planned: Number(p.plannedPct ?? 0),
+        actual: Number(p.progressPct ?? 0),
+        gap: Number(p.plannedPct ?? 0) - Number(p.progressPct ?? 0),
+      }))
+      .filter((p) => p.gap > 0)
+      .sort((a, b) => b.gap - a.gap)
+      .slice(0, 8);
+
+    const changeOrderPending = scopedChangeOrders.filter((c) => c.status === "pending");
+    const changeOrderApproved = scopedChangeOrders.filter((c) => c.status === "approved");
+    const changeOrderSummary = {
+      pendingCount: changeOrderPending.length,
+      pendingAmount: changeOrderPending.reduce((sum, c) => sum + Number(c.amount ?? 0), 0),
+      approvedCount: changeOrderApproved.length,
+      approvedAmount: changeOrderApproved.reduce((sum, c) => sum + Number(c.amount ?? 0), 0),
+    };
+
+    const insights = {
+      collection: {
+        billed: ipcBilled,
+        collected: ipcCollected,
+        outstanding: ipcOutstanding,
+        retention: retentionHeld,
+        rate: collectionRate,
+        byProject: collectionByProject,
+      },
+      milestones: {
+        total: milestoneTotal,
+        paid: milestonePaid,
+        overdueCount: overdueMilestones.length,
+        overdueAmount: overdueMilestones.reduce((sum, m) => sum + Number(m.amount), 0),
+        dueSoonCount: dueSoonMilestones.length,
+        dueSoonAmount: dueSoonMilestones.reduce((sum, m) => sum + Number(m.amount), 0),
+      },
+      compliance: {
+        guaranteesCount: scopedGuarantees.length,
+        guaranteesAmount: scopedGuarantees.reduce((sum, g) => sum + Number(g.amount), 0),
+        guaranteesExpiring,
+        guaranteesExpiringCount: guaranteesExpiring.length,
+        vatMissingSuppliers,
+        vatMissingSubcontractors,
+        iqamasExpiringCount: expiringIqamas.length,
+      },
+      tenders: {
+        pipeline: tenderPipeline,
+        winRate: tenderWinRate,
+        deadlines: tenderDeadlines,
+        activeValue: tenderPipeline
+          .filter((t) => ["under_study", "submitted"].includes(t.status))
+          .reduce((sum, t) => sum + t.value, 0),
+      },
+      concentration: { total: contractValueTotal, top: clientConcentration },
+      schedule: { behindPlan, changeOrders: changeOrderSummary },
+    };
+
     return NextResponse.json({
       roleCode: user.roleCode,
+      insights: canSeeFin ? insights : null,
       financialsVisible: canSeeFin,
       hrVisible: canSeeHr,
       kpis: {
