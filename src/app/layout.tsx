@@ -4,7 +4,8 @@ import { AppProviders } from "@/components/providers/AppProviders";
 import { AppShell } from "@/components/layout/AppShell";
 
 export const metadata: Metadata = {
-  title: "نظام إدارة شركة صهيب الحافظ وشركاه للمقاولات | SMBA",
+  // The tab title is rendered by AppShell, which knows the chosen language; a static
+  // title here would overwrite it on every render.
   description:
     "منصة موحدة لإدارة المناقصات، العقود، المشاريع، المستخلصات، والوثائق لشركة صهيب الحافظ وشركاه للمقاولات",
   icons: {

@@ -89,17 +89,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setDualDate(formatDualDate(new Date(), locale));
   }, [locale]);
 
-  // The browser tab follows the chosen language, so an English session does not
-  // keep an Arabic title (and vice versa).
-  useEffect(() => {
-    const appName =
-      locale === "ar"
-        ? "نظام إدارة شركة صهيب الحافظ وشركاه للمقاولات"
-        : "Souhaib Alhafez Contracting Management System";
-    const pageKey = NAV_TITLE_KEYS[pathname] ?? null;
-    const pageLabel = pageKey ? String(t[pageKey]) : null;
-    document.title = pageLabel ? `${pageLabel} — ${appName}` : appName;
-  }, [locale, t, pathname]);
+  // The browser tab follows the chosen language. React 19 hoists this <title> into the
+  // document head and re-applies it on every render, which a plain document.title write
+  // could not survive: the layout metadata kept putting the Arabic title back.
+  const appName =
+    locale === "ar"
+      ? "نظام إدارة شركة صهيب الحافظ وشركاه للمقاولات"
+      : "Souhaib Alhafez Contracting Management System";
+  const pageKey = NAV_TITLE_KEYS[pathname] ?? null;
+  const pageLabel = pageKey ? String(t[pageKey]) : null;
+  const documentTitle = pageLabel ? `${pageLabel} — ${appName}` : appName;
 
   useEffect(() => {
     if (!user) {
@@ -216,6 +215,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="h-screen overflow-hidden flex bg-background text-foreground print:h-auto print:overflow-visible">
+      <title>{documentTitle}</title>
       {sidebarOpen && (
         <div
           className="fixed inset-0 z-40 bg-black/50 lg:hidden"
