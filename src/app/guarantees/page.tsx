@@ -201,7 +201,7 @@ export default function GuaranteesPage() {
         <div className="rounded-2xl border border-blue-500/30 bg-blue-500/10 p-4 flex items-center justify-between">
           <div>
             <div className="text-xs font-semibold text-blue-700 dark:text-blue-300">
-              {locale === "ar" ? "تنتهي خلال 61–90 يوماً" : "Expiring 61–90 Days"}
+              {locale === "ar" ? "تنتهي خلال ٦١–٩٠ يوماً" : "Expiring 61–90 Days"}
             </div>
             <div className="text-2xl font-extrabold text-blue-700 dark:text-blue-300 mt-1">{count90}</div>
           </div>
