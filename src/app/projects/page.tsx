@@ -9,6 +9,7 @@ import { SmbaLoader } from "@/components/ui/SmbaLoader";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { formatSAR, formatPercent } from "@/lib/dates";
 import { translateRole } from "@/lib/i18n";
+import { redirectIfUnauthorized } from "@/lib/unauth";
 
 interface ProjectItem {
   id: number;
@@ -51,6 +52,7 @@ export default function ProjectsPage() {
     setLoading(true);
     try {
       const res = await fetch(`/api/projects${showArchived ? "?archived=1" : ""}`);
+      if (redirectIfUnauthorized(res)) return;
       if (res.status === 401) {
         setError(
           locale === "ar"

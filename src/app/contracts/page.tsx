@@ -7,6 +7,7 @@ import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { formatSAR } from "@/lib/dates";
+import { redirectIfUnauthorized } from "@/lib/unauth";
 
 interface ContractRow {
   id: number;
@@ -120,6 +121,7 @@ export default function ContractsPage() {
     setLoading(true);
     try {
       const res = await fetch("/api/contracts");
+      if (redirectIfUnauthorized(res)) return;
       if (res.status === 401 || res.status === 403) {
         setUnauth(true);
         return;

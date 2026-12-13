@@ -8,6 +8,7 @@ import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
 import { formatSAR, formatNumber } from "@/lib/dates";
 import { translateStatus } from "@/lib/i18n";
+import { redirectIfUnauthorized } from "@/lib/unauth";
 
 interface SupplierRow {
   id: number;
@@ -91,6 +92,7 @@ export default function ProcurementPage() {
         fetch("/api/master/subcontractors"),
         fetch("/api/procurement/rfqs"),
       ]);
+      if (redirectIfUnauthorized(sRes)) return;
       if (sRes.status === 401) {
         setUnauth(true);
         return;

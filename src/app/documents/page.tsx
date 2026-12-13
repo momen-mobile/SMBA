@@ -7,6 +7,7 @@ import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
 import { translateDocCategory } from "@/lib/i18n";
 import { formatNumber } from "@/lib/dates";
+import { redirectIfUnauthorized } from "@/lib/unauth";
 
 interface DocRow {
   id: number;
@@ -95,6 +96,7 @@ export default function DocumentsPage() {
     setLoading(true);
     try {
       const res = await fetch("/api/documents");
+      if (redirectIfUnauthorized(res)) return;
       if (res.status === 401) {
         setUnauth(true);
         return;
