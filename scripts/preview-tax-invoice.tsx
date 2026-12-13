@@ -68,11 +68,15 @@ async function main() {
       .join("\n");
   }
 
+  const devNote = `<div dir="rtl" style="max-width:48rem;margin:16px auto 0;padding:10px 14px;border:1px dashed #94a3b8;border-radius:8px;background:#f8fafc;font:12px/1.7 'DejaVu Sans',sans-serif;color:#475569">
+  ملاحظة تطوير (لا تُطبع مع الفاتورة): رمز الاستجابة السريعة يحمل الوسوم 1-5 فقط وفق مواصفات هيئة الزكاة والضريبة والجمارك. الوسوم 6-9 (توقيع المستند والمفتاح العام) تتطلب شهادة تكامل (CSID) من الهيئة، ولم تُصدر لهذه المنصة بعد.
+</div>`;
+
   const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <style>${css}
 body{background:#e5e7eb;margin:0;padding:24px}
 article{box-shadow:0 1px 6px rgba(0,0,0,.18)}
-</style></head><body>${body}</body></html>`;
+</style></head><body>${body}${devNote}</body></html>`;
 
   fs.writeFileSync(out, html, "utf8");
   console.log(`written ${out} (css bytes: ${css.length}, qr payload chars: ${qr.length})`);

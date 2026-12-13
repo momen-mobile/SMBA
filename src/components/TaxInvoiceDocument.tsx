@@ -125,14 +125,6 @@ export default function TaxInvoiceDocument({ data }: { data: TaxInvoiceData }) {
           <div className="mt-1 text-[10px] text-slate-500">رمز الفاتورة الإلكترونية (ZATCA)</div>
         </div>
       </section>
-
-      <footer className="mt-6 border-t border-slate-300 pt-3 text-[10px] text-slate-500">
-        <p>
-          رمز الاستجابة السريعة يحمل الوسوم 1–5 وفق مواصفات هيئة الزكاة والضريبة والجمارك: اسم البائع، الرقم الضريبي،
-          وقت الإصدار، الإجمالي مع الضريبة، وإجمالي الضريبة. الوسوم 6–9 (توقيع المستند والمفتاح العام) تتطلب شهادة
-          تكامل (CSID) من الهيئة، ولم تُصدر لهذه المنصة بعد.
-        </p>
-      </footer>
     </article>
   );
 }
