@@ -284,7 +284,6 @@ export const MODULES: GuideModule[] = [
     roles: { ar: "عرض لمن يملك صلاحية العقود، والإنشاء والأرشفة للمدير العام وإدارة المشاريع ومدير المشروع", en: "View for contracts permission holders; create and archive for GM, PMO and project managers" },
     capabilities: [
       { ar: "تعديل العقد من زر تعديل: العنوان والقيمة والمدة ونسب المقدمة والمحجوز والحالة، مع تحذير أن المستخلصات المعتمدة لا تتغير", en: "Edit a contract from its Edit button: title, value, duration, advance and retention percentages and status, with a warning that approved IPCs do not change" },
-      { ar: "جدول الدفعات: مراحل بمبالغ وتواريخ استحقاق مجموعها يطابق قيمة العقد تماماً", en: "Payment schedule: milestones with amounts and due dates whose total matches the contract value exactly" },
       { ar: "أرشفة العقد واسترجاعه في أي وقت من الشاشة نفسها دون فقدان أي سجل", en: "Archive and restore a contract from the same screen at any time without losing any record" },
       { ar: "أربعة أنواع: مقطوعية، أسعار وحدات، تكلفة + نسبة، تسليم مفتاح", en: "Four types: lump sum, unit price, cost-plus, turnkey" },
       { ar: "نسب الدفعة المقدمة والمحجوز وحدود غرامات التأخير", en: "Advance, retention and delay-penalty caps" },
@@ -435,7 +434,7 @@ export const MODULES: GuideModule[] = [
     tagline: { ar: "مستودع موحد لكل مشروع، وترقيم مسلسل للخطابات الصادرة والواردة، وروابط Google Drive.", en: "One archive per project, serial-numbered outgoing and incoming letters, and Google Drive links." },
     roles: { ar: "كل الأدوار ما عدا العميل في التعديل (العميل يرى المصرح له فقط)", en: "Every role except the client for edits (the client sees only what is shared)" },
     capabilities: [
-      { ar: "تعديل موضوع الخطاب وجهته من زر تعديل؛ الرقم المسلسل والاتجاه والتاريخ لا تتغير بعد الإصدار", en: "Edit a letter subject and party from its Edit button; the serial, direction and date never change after issue" },
+      { ar: "تعديل موضوع الخطاب وجهته من زر تعديل داخل تبويب المراسلات المسلسلة؛ الرقم المسلسل والاتجاه والتاريخ لا تتغير بعد الإصدار", en: "Edit a letter subject and party from its Edit button inside the serial correspondence tab; the serial, direction and date never change after issue" },
       { ar: "ترقيم موحد بأربع خانات يكمل بعد أعلى رقم قائم في السجل، فلا يتكرر رقم ولا يعود العد للخلف", en: "Uniform four-digit numbering that continues after the highest number in the register, so no number repeats and the counter never goes back" },
       { ar: "تبويبان: الوثائق والمخططات، والمراسلات المسلسلة", en: "Two tabs: documents and drawings, and serial correspondence" },
       { ar: "رقم مسلسل تلقائي: SMBA-OUT / SMBA-IN / DOC", en: "Automatic serial: SMBA-OUT, SMBA-IN and DOC" },
