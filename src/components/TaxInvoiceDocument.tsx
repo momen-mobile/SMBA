@@ -56,7 +56,10 @@ export default function TaxInvoiceDocument({ data }: { data: TaxInvoiceData }) {
             رقم الفاتورة: <span className="font-mono">{data.invoiceNumber}</span>
           </div>
           <div className="text-xs">
-            تاريخ الإصدار: <span className="font-mono">{data.timestamp.replace("T", " ")}</span>
+            تاريخ الإصدار:{" "}
+            <span dir="ltr" className="inline-block font-mono">
+              {data.timestamp.replace("T", " ")}
+            </span>
           </div>
         </div>
       </header>
@@ -74,7 +77,14 @@ export default function TaxInvoiceDocument({ data }: { data: TaxInvoiceData }) {
           <div className="font-semibold">{data.projectName}</div>
           <div className="font-mono text-xs">{data.projectCode}</div>
           <div className="text-xs">
-            الفترة: {data.periodFrom ?? "—"} إلى {data.periodTo ?? "—"}
+            الفترة:{" "}
+            <span dir="ltr" className="inline-block font-mono">
+              {data.periodFrom ?? "—"}
+            </span>{" "}
+            إلى{" "}
+            <span dir="ltr" className="inline-block font-mono">
+              {data.periodTo ?? "—"}
+            </span>
           </div>
         </div>
       </section>
