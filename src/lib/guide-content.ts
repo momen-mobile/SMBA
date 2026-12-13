@@ -121,7 +121,7 @@ export const ROLE_GUIDE: GuideRole[] = [
     scope: { ar: "ملفات الموظفين كاملة بكل الحقول الحساسة (الإقامة والتأمين والراتب).", en: "Full employee files including sensitive fields (iqama, insurance, salary)." },
     canSee: [
       { ar: "إضافة الموظفين وأرشفتهم", en: "Adding and archiving employees" },
-      { ar: "تنبيهات انتهاء الإقامة خلال 30 يوماً", en: "Iqama expiry alerts within 30 days" },
+      { ar: "تنبيهات انتهاء الإقامة خلال ٣٠ يوماً", en: "Iqama expiry alerts within 30 days" },
     ],
     cannot: [
       { ar: "الأسعار والأرباح والمستخلصات", en: "Prices, profits and IPCs" },
@@ -159,8 +159,8 @@ export const MODULES: GuideModule[] = [
       { ar: "بطاقات مؤشرات: المشاريع النشطة، قيمة العقود، المستخلصات، المحصل، غير المحصل، المحتجز، الضمانات القريبة من الانتهاء، الموافقات المعلقة", en: "KPI cards: active projects, contract value, billed, collected, outstanding, retention, bonds nearing expiry, pending approvals" },
       { ar: "كل رقم في اللوحة رابط: الضغط عليه يفتح الشاشة التي تحمل السجلات خلفه (المستخلصات، العقود، الضمانات، الموافقات، المناقصات، العملاء، المشاريع، أوامر التغيير)", en: "Every figure is a link: clicking it opens the screen holding the records behind it (IPCs, contracts, bonds, approvals, tenders, clients, projects, change orders)" },
       { ar: "بطاقة التحصيل والمحتجز: المستخلص، المحصل، غير المحصل، المحتجز، نسبة التحصيل، وجدول بكل مشروع", en: "Collection and retention card: billed, collected, outstanding, retention, collection rate, and a per-project table" },
-      { ar: "بطاقة جدول الدفعات: مراحل مستحقة ولم تُسدّد، وما يستحق خلال 30 يوماً، وإجمالي الجدول", en: "Payment milestones card: due and unsettled, due within 30 days, and the schedule total" },
-      { ar: "بطاقة الالتزام النظامي: الضمانات السارية، والضمانات التي تنتهي خلال 60 يوماً بعدد أيام كل واحد، والأرقام الضريبية الناقصة، والإقامات التي تنتهي خلال 30 يوماً", en: "Statutory standing card: active bonds, bonds expiring within 60 days with the days left for each, missing VAT numbers, and iqamas expiring within 30 days" },
+      { ar: "بطاقة جدول الدفعات: مراحل مستحقة ولم تُسدّد، وما يستحق خلال ٣٠ يوماً، وإجمالي الجدول", en: "Payment milestones card: due and unsettled, due within 30 days, and the schedule total" },
+      { ar: "بطاقة الالتزام النظامي: الضمانات السارية، والضمانات التي تنتهي خلال ٦٠ يوماً بعدد أيام كل واحد، والأرقام الضريبية الناقصة، والإقامات التي تنتهي خلال ٣٠ يوماً", en: "Statutory standing card: active bonds, bonds expiring within 60 days with the days left for each, missing VAT numbers, and iqamas expiring within 30 days" },
       { ar: "بطاقة المناقصات: القيمة قيد الدراسة والتقديم، نسبة الفوز، توزيع الحالات بالقيمة، وأقرب مواعيد تقديم", en: "Tenders card: value under study and submitted, win rate, status split by value, and the nearest submission deadlines" },
       { ar: "بطاقة تركّز العملاء: أعلى خمسة عملاء بنسبة كل واحد من إجمالي قيمة العقود، وتنبيه عند تجاوز عميل 30%", en: "Client concentration card: the top five clients with each one's share of total contract value, flagged when a client passes 30%" },
       { ar: "بطاقة الجدول الزمني: المشاريع المتأخرة عن المخطط بنسبة الفارق، وأوامر التغيير المعلقة والمعتمدة بالقيمة", en: "Schedule card: projects behind plan with the gap percentage, and pending and approved change orders by value" },
@@ -199,7 +199,7 @@ export const MODULES: GuideModule[] = [
     roles: { ar: "إدارة المشاريع ومدير المشروع (بصلاحية عرض المناقصات)", en: "PMO and project managers (tenders-view permission)" },
     capabilities: [
       { ar: "تعديل بيانات العميل من زر «تعديل» في صفه، مع تسجيل القيم القديمة والجديدة في سجل التدقيق", en: "Edit a client from its row Edit button; the old and new values go to the audit log" },
-      { ar: "الرقم الضريبي للعميل بصيغة 15 رقماً يبدأ وينتهي بـ 3، ويظهر في الفاتورة الضريبية كمشتري", en: "Client VAT number in 15 digits starting and ending with 3; it appears as the buyer VAT on the tax invoice" },
+      { ar: "الرقم الضريبي للعميل بصيغة ١٥ رقماً يبدأ وينتهي بـ ٣، ويظهر في الفاتورة الضريبية كمشتري", en: "Client VAT number in 15 digits starting and ending with 3; it appears as the buyer VAT on the tax invoice" },
       { ar: "زر «الأرشيف» يعرض العملاء المؤرشفين، ومنه زر استرجاع يعيد العميل إلى القائمة النشطة، وزر «عرض النشط» يرجعك للقائمة", en: "The Archive toggle lists archived clients, Restore returns one to the active list, and Show active brings you back" },
       { ar: "إضافة عميل بكود فريد وتحقق من الحقول", en: "Add a client with a unique code and field validation" },
       { ar: "أرشفة العميل بدل الحذف النهائي", en: "Archive a client instead of hard delete" },
@@ -262,7 +262,7 @@ export const MODULES: GuideModule[] = [
     group: "commercial",
     icon: "ShieldCheck",
     name: { ar: "الضمانات والتأمينات", en: "Guarantees & Insurance" },
-    tagline: { ar: "الضمانات البنكية وبوالص التأمين مع تنبيهات انتهاء على 30 و60 و90 يوماً.", en: "Bank guarantees and insurance policies with 30, 60 and 90 day expiry alerts." },
+    tagline: { ar: "الضمانات البنكية وبوالص التأمين مع تنبيهات انتهاء على ٣٠ و٦٠ و٩٠ يوماً.", en: "Bank guarantees and insurance policies with 30, 60 and 90 day expiry alerts." },
     roles: { ar: "المدير العام وإدارة المشاريع ومدير المشروع والمالية", en: "GM, PMO, project managers and finance" },
     capabilities: [
       { ar: "تعديل الضمان: البنك المصدر والمبلغ وتاريخ الانتهاء والحالة والملاحظات، مع سجل تدقيق لكل تغيير", en: "Edit a guarantee: issuer bank, amount, expiry date, status and notes, with an audit entry for every change" },
@@ -365,7 +365,7 @@ export const MODULES: GuideModule[] = [
     roles: { ar: "المشتريات وإدارة المشاريع والمدير العام", en: "Procurement, PMO and the GM" },
     capabilities: [
       { ar: "تعديل المورد ومقاول الباطن من زر تعديل في صف كل منهما", en: "Edit a supplier or subcontractor from the Edit button on its row" },
-      { ar: "الرقم الضريبي للمورد ومقاول الباطن مطلوب لفاتورة الشراء المتوافقة مع زاتكا، ويُدقق بصيغة 15 رقماً", en: "A supplier and subcontractor VAT number is required for a ZATCA-compliant purchase invoice, validated at 15 digits" },
+      { ar: "الرقم الضريبي للمورد ومقاول الباطن مطلوب لفاتورة الشراء المتوافقة مع زاتكا، ويُدقق بصيغة ١٥ رقماً", en: "A supplier and subcontractor VAT number is required for a ZATCA-compliant purchase invoice, validated at 15 digits" },
       { ar: "أرشفة المورد أو مقاول الباطن من زر الأرشفة، واسترجاعه من قائمة «الأرشيف»", en: "Archive a supplier or subcontractor from its Archive button and restore it from the Archive list" },
       { ar: "عرض السعر: تغيير الحالة بين قيد المقارنة والترسية والإغلاق والإلغاء، وتحديد تاريخ الاستحقاق", en: "RFQ: move the status between comparing, awarded, closed and cancelled, and set the due date" },
       { ar: "تصنيف المورد وتقييمه من 1 إلى 5", en: "Supplier category and a 1 to 5 rating" },
@@ -386,7 +386,7 @@ export const MODULES: GuideModule[] = [
       { ar: "أرشفة الموظف من زر الأرشفة، واسترجاعه من قائمة «الأرشيف» ثم «عرض النشط» للرجوع", en: "Archive an employee from its Archive button, restore from the Archive list, then Show active to return" },
       { ar: "رقم وظيفي فريد وملف كامل لكل موظف", en: "A unique employee number and a full file per employee" },
       { ar: "توزيع الموظف على مشروع", en: "Allocation of an employee to a project" },
-      { ar: "أيام متبقية للإقامة وتنبيه خلال 30 يوماً", en: "Days left on the iqama, with an alert inside 30 days" },
+      { ar: "أيام متبقية للإقامة وتنبيه خلال ٣٠ يوماً", en: "Days left on the iqama, with an alert inside 30 days" },
       { ar: "إخفاء الراتب ورقم الإقامة عن غير المصرح لهم", en: "Salary and iqama number hidden from everyone else" },
     ],
   },
