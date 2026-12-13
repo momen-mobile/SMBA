@@ -6,7 +6,11 @@ import { ensureOperationsSeeded } from "@/db/seed-operations";
 import { getSessionUser, hasPermission, logAudit } from "@/lib/auth";
 import { isFinancialViewer, seesAllProjects } from "@/lib/rbac";
 import { formatSerial } from "@/lib/sequences";
-import { createApprovalWorkflow } from "@/lib/approvals";
+import {
+  cancelPendingWorkflowsForEntity,
+  createApprovalWorkflow,
+} from "@/lib/approvals";
+import { canArchiveIpc, computeCollectionUpdate } from "@/lib/ipc-integrity";
 import { formatSAR } from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
@@ -156,48 +160,58 @@ export async function POST(request: Request) {
     const netPayable = Number((netBeforeVat + vat).toFixed(2));
     const ipcNo = await formatSerial("IPC", "ipc", 3);
 
-    const [created] = await db
-      .insert(ipcs)
-      .values({
-        ipcNo,
-        projectId: proj.id,
-        contractId: contract.id,
-        ipcType: parsed.data.ipcType,
-        previousCumulative: prevCum.toFixed(2),
-        currentAmount: cur.toFixed(2),
-        cumulativeAmount: (prevCum + cur).toFixed(2),
-        advanceDeduction: advDed.toFixed(2),
-        retentionDeduction: retDed.toFixed(2),
-        changeOrdersAmount: co.toFixed(2),
-        netBeforeVat: netBeforeVat.toFixed(2),
-        vatAmount: vat.toFixed(2),
-        netPayable: netPayable.toFixed(2),
-        paidAmount: "0.00",
-        dueDate: parsed.data.dueDate ?? new Date().toISOString().slice(0, 10),
-        status: "submitted",
-        notes: parsed.data.notes ?? null,
-      })
-      .returning();
+    const created = await db.transaction(async (tx) => {
+      const [inserted] = await tx
+        .insert(ipcs)
+        .values({
+          ipcNo,
+          projectId: proj.id,
+          contractId: contract.id,
+          ipcType: parsed.data.ipcType,
+          previousCumulative: prevCum.toFixed(2),
+          currentAmount: cur.toFixed(2),
+          cumulativeAmount: (prevCum + cur).toFixed(2),
+          advanceDeduction: advDed.toFixed(2),
+          retentionDeduction: retDed.toFixed(2),
+          changeOrdersAmount: co.toFixed(2),
+          netBeforeVat: netBeforeVat.toFixed(2),
+          vatAmount: vat.toFixed(2),
+          netPayable: netPayable.toFixed(2),
+          paidAmount: "0.00",
+          dueDate: parsed.data.dueDate ?? new Date().toISOString().slice(0, 10),
+          status: "submitted",
+          notes: parsed.data.notes ?? null,
+        })
+        .returning();
 
-    // T1: Automatically create 3-step DOA approval workflow for the new IPC
-    await createApprovalWorkflow({
-      entityType: "ipc",
-      entityId: created.id,
-      entityRef: ipcNo,
-      projectId: proj.id,
-      titleAr: `اعتماد المستخلص ${ipcNo} – ${proj.nameAr}`,
-      titleEn: `Approve IPC ${ipcNo} – ${proj.nameEn}`,
-      amount: netPayable.toFixed(2),
-      requestedByEmail: user.email,
-    });
+      // T1: Automatically create 3-step DOA approval workflow inside the same transaction
+      await createApprovalWorkflow(
+        {
+          entityType: "ipc",
+          entityId: inserted.id,
+          entityRef: ipcNo,
+          projectId: proj.id,
+          titleAr: `اعتماد المستخلص ${ipcNo} – ${proj.nameAr}`,
+          titleEn: `Approve IPC ${ipcNo} – ${proj.nameEn}`,
+          amount: netPayable.toFixed(2),
+          requestedByEmail: user.email,
+        },
+        tx
+      );
 
-    await logAudit({
-      userId: user.id,
-      userEmail: user.email,
-      action: "CREATE",
-      entityType: "ipc",
-      entityId: created.id,
-      newValues: { ipcNo, netPayable, advDed, retDed },
+      await logAudit(
+        {
+          userId: user.id,
+          userEmail: user.email,
+          action: "CREATE",
+          entityType: "ipc",
+          entityId: inserted.id,
+          newValues: { ipcNo, netPayable, advDed, retDed },
+        },
+        tx
+      );
+
+      return inserted;
     });
 
     return NextResponse.json({ data: created }, { status: 201 });
@@ -240,60 +254,101 @@ export async function PATCH(request: Request) {
       );
     }
 
-    const [existing] = await db.select().from(ipcs).where(eq(ipcs.id, ipcId)).limit(1);
-    if (!existing) return NextResponse.json({ error: "المستخلص غير موجود" }, { status: 404 });
-    if (!seesAllProjects(user.roleCode) && !user.assignedProjectIds.includes(existing.projectId)) {
-      return NextResponse.json({ error: "غير مصرح لك بهذا المشروع" }, { status: 403 });
-    }
+    const txResult = await db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select()
+        .from(ipcs)
+        .where(and(eq(ipcs.id, ipcId), eq(ipcs.isArchived, false)))
+        .limit(1);
+      if (!existing) {
+        return { error: "المستخلص غير موجود", status: 404 as const };
+      }
+      if (!seesAllProjects(user.roleCode) && !user.assignedProjectIds.includes(existing.projectId)) {
+        return { error: "غير مصرح لك بهذا المشروع", status: 403 as const };
+      }
 
-    // T3: Block collection before IPC is approved
-    if (existing.status !== "approved" && existing.status !== "overdue") {
-      return NextResponse.json(
-        { error: "لا يمكن التحصيل قبل اعتماد المستخلص" },
-        { status: 400 }
-      );
-    }
+      if (rawRef) {
+        const [dupRef] = await tx
+          .select({ id: collections.id })
+          .from(collections)
+          .where(and(eq(collections.ipcId, ipcId), eq(collections.referenceNo, rawRef)))
+          .limit(1);
+        if (dupRef) {
+          return { error: "تم تسجيل تحصيل بنفس رقم المرجع مسبقًا", status: 409 as const };
+        }
+      }
 
-    // T4: Prevent collecting more than remaining netPayable (Arabic formatted)
-    const remaining = Number((Number(existing.netPayable) - Number(existing.paidAmount)).toFixed(2));
-    if (collectAmount > remaining) {
-      return NextResponse.json(
+      const calc = computeCollectionUpdate({
+        status: existing.status,
+        netPayable: existing.netPayable,
+        paidAmount: existing.paidAmount,
+        collectAmount,
+      });
+      if (!calc.ok) {
+        return {
+          error:
+            calc.remaining !== undefined
+              ? `المبلغ أكبر من المتبقي على المستخلص (المتبقي: ${formatSAR(calc.remaining, "ar")})`
+              : calc.error,
+          status: 400 as const,
+        };
+      }
+
+      const [updated] = await tx
+        .update(ipcs)
+        .set({ paidAmount: calc.nextPaid, status: calc.nextStatus })
+        .where(
+          and(
+            eq(ipcs.id, ipcId),
+            eq(ipcs.paidAmount, existing.paidAmount),
+            eq(ipcs.status, existing.status),
+            eq(ipcs.isArchived, false)
+          )
+        )
+        .returning();
+
+      if (!updated) {
+        return {
+          error: "تعارض مع عملية تحصيل متزامنة؛ يرجى إعادة المحاولة",
+          status: 409 as const,
+        };
+      }
+
+      await tx.insert(collections).values({
+        ipcId: existing.id,
+        projectId: existing.projectId,
+        paymentDate: new Date().toISOString().slice(0, 10),
+        amount: collectAmount.toFixed(2),
+        referenceNo,
+        paymentMethod,
+      });
+
+      await logAudit(
         {
-          error: `المبلغ أكبر من المتبقي على المستخلص (المتبقي: ${formatSAR(remaining, "ar")})`,
+          userId: user.id,
+          userEmail: user.email,
+          action: "UPDATE",
+          entityType: "ipc_collection",
+          entityId: ipcId,
+          oldValues: { paidAmount: existing.paidAmount, status: existing.status },
+          newValues: {
+            paidAmount: updated.paidAmount,
+            status: updated.status,
+            collected: collectAmount,
+            referenceNo,
+          },
         },
-        { status: 400 }
+        tx
       );
+
+      return { data: updated, status: 200 as const };
+    });
+
+    if ("error" in txResult) {
+      return NextResponse.json({ error: txResult.error }, { status: txResult.status });
     }
 
-    const nextPaid = Number((Number(existing.paidAmount) + collectAmount).toFixed(2));
-    const computedStatus = nextPaid >= Number(existing.netPayable) ? "paid" : existing.status;
-
-    await db.insert(collections).values({
-      ipcId: existing.id,
-      projectId: existing.projectId,
-      paymentDate: new Date().toISOString().slice(0, 10),
-      amount: collectAmount.toFixed(2),
-      referenceNo,
-      paymentMethod,
-    });
-
-    const [updated] = await db
-      .update(ipcs)
-      .set({ paidAmount: nextPaid.toFixed(2), status: computedStatus })
-      .where(eq(ipcs.id, ipcId))
-      .returning();
-
-    await logAudit({
-      userId: user.id,
-      userEmail: user.email,
-      action: "UPDATE",
-      entityType: "ipc_collection",
-      entityId: ipcId,
-      oldValues: { paidAmount: existing.paidAmount, status: existing.status },
-      newValues: { paidAmount: updated.paidAmount, status: updated.status, collected: collectAmount },
-    });
-
-    return NextResponse.json({ data: updated });
+    return NextResponse.json({ data: txResult.data });
   } catch (error) {
     console.error("PATCH /api/ipcs error:", error);
     return NextResponse.json({ error: "تعذر تسجيل التحصيل" }, { status: 500 });
@@ -317,19 +372,39 @@ export async function DELETE(request: Request) {
       return NextResponse.json({ error: "غير مصرح لك بهذا المشروع" }, { status: 403 });
     }
 
-    const [updated] = await db
-      .update(ipcs)
-      .set({ isArchived: true })
-      .where(eq(ipcs.id, id))
-      .returning();
+    const archiveCheck = canArchiveIpc(existingIpc);
+    if (!archiveCheck.allowed) {
+      return NextResponse.json({ error: archiveCheck.error }, { status: 400 });
+    }
 
-    await logAudit({
-      userId: user.id,
-      userEmail: user.email,
-      action: "DELETE",
-      entityType: "ipc",
-      entityId: id,
-      newValues: { isArchived: true },
+    const updated = await db.transaction(async (tx) => {
+      const [archived] = await tx
+        .update(ipcs)
+        .set({ isArchived: true })
+        .where(and(eq(ipcs.id, id), eq(ipcs.isArchived, false)))
+        .returning();
+
+      const cancelledWorkflows = await cancelPendingWorkflowsForEntity(
+        "ipc",
+        id,
+        `تمت أرشفة المستخلص بواسطة ${user.email}`,
+        tx
+      );
+
+      await logAudit(
+        {
+          userId: user.id,
+          userEmail: user.email,
+          action: "DELETE",
+          entityType: "ipc",
+          entityId: id,
+          oldValues: { status: existingIpc.status, isArchived: false },
+          newValues: { isArchived: true, cancelledWorkflows },
+        },
+        tx
+      );
+
+      return archived;
     });
 
     return NextResponse.json({ data: updated });

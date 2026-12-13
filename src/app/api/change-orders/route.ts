@@ -147,9 +147,14 @@ export async function PATCH(request: Request) {
     const body = await request.json();
     const id = Number(body.id);
     const status = String(body.status ?? "");
+    const reason = typeof body.reasonAr === "string" ? body.reasonAr.trim() : typeof body.comment === "string" ? body.comment.trim() : "";
     if (!id || !["pending", "approved", "rejected"].includes(status)) {
       return NextResponse.json({ error: "حالة غير صالحة" }, { status: 400 });
     }
+    if (status === "rejected" && !reason) {
+      return NextResponse.json({ error: "يجب إدخال سبب الرفض" }, { status: 400 });
+    }
+
     const [existing] = await db.select().from(changeOrders).where(eq(changeOrders.id, id)).limit(1);
     if (!existing) return NextResponse.json({ error: "أمر التغيير غير موجود" }, { status: 404 });
 
@@ -158,20 +163,38 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: authz.error }, { status: authz.status });
     }
 
-    const [updated] = await db
-      .update(changeOrders)
-      .set({ status })
-      .where(eq(changeOrders.id, id))
-      .returning();
+    if (existing.status === "approved") {
+      return NextResponse.json(
+        { error: "لا يمكن تعديل أمر تغيير معتمد؛ أنشئ أمر تغيير جديدًا للتسوية" },
+        { status: 400 }
+      );
+    }
 
-    await logAudit({
-      userId: user.id,
-      userEmail: user.email,
-      action: "UPDATE",
-      entityType: "change_order",
-      entityId: id,
-      oldValues: { status: existing.status },
-      newValues: { status },
+    const updated = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .update(changeOrders)
+        .set({ status, ...(reason ? { reasonAr: reason } : {}) })
+        .where(and(eq(changeOrders.id, id), eq(changeOrders.status, existing.status)))
+        .returning();
+
+      if (!row) {
+        throw new Error("CONCURRENT_CHANGE_ORDER_CONFLICT");
+      }
+
+      await logAudit(
+        {
+          userId: user.id,
+          userEmail: user.email,
+          action: "UPDATE",
+          entityType: "change_order",
+          entityId: id,
+          oldValues: { status: existing.status },
+          newValues: { status, reasonAr: reason || existing.reasonAr },
+        },
+        tx
+      );
+
+      return row;
     });
 
     return NextResponse.json({ data: updated });

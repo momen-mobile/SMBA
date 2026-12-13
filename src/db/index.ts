@@ -1,5 +1,5 @@
-import { neon, neonConfig } from "@neondatabase/serverless";
-import { drizzle } from "drizzle-orm/neon-http";
+import { Pool, neonConfig } from "@neondatabase/serverless";
+import { drizzle } from "drizzle-orm/neon-serverless";
 import * as schema from "./schema";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -10,20 +10,15 @@ if (!databaseUrl) {
   );
 }
 
-neonConfig.fetchFunction = async (url: RequestInfo | URL, init?: RequestInit) => {
-  let lastErr: unknown;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      return await fetch(url, init);
-    } catch (err) {
-      lastErr = err;
-      await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
-    }
-  }
-  throw lastErr;
-};
+if (typeof WebSocket !== "undefined") {
+  neonConfig.webSocketConstructor = WebSocket;
+}
 
-const sql = neon(databaseUrl);
+const pool = new Pool({ connectionString: databaseUrl });
 
-export const db = drizzle(sql, { schema });
+export const db = drizzle(pool, { schema });
+export type DbClient = typeof db;
+export type DbTransaction = Parameters<Parameters<DbClient["transaction"]>[0]>[0];
+export type DbOrTx = DbClient | DbTransaction;
+
 export * from "./schema";

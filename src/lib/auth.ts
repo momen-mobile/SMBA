@@ -1,7 +1,7 @@
 import { cookies, headers } from "next/headers";
 import { SignJWT, jwtVerify } from "jose";
 import { and, eq } from "drizzle-orm";
-import { db, users, rolePermissions, permissions, auditLog, projectMembers } from "@/db";
+import { db, users, rolePermissions, permissions, auditLog, projectMembers, type DbOrTx } from "@/db";
 import { DEFAULT_ROLE_MATRIX, isFinancialViewer, seesAllProjects, type RoleCode } from "./rbac";
 
 export const SESSION_COOKIE_NAME = "smba_session";
@@ -184,16 +184,19 @@ export function sanitizeProjectRecord<T extends Record<string, unknown>>(
   return { ...rest, financialsHidden: true };
 }
 
-export async function logAudit(entry: {
-  userId?: number | null;
-  userEmail?: string | null;
-  action: "CREATE" | "UPDATE" | "DELETE" | "LOGIN" | "LOGOUT";
-  entityType: string;
-  entityId?: string | number | null;
-  oldValues?: unknown;
-  newValues?: unknown;
-  ipAddress?: string | null;
-}) {
+export async function logAudit(
+  entry: {
+    userId?: number | null;
+    userEmail?: string | null;
+    action: "CREATE" | "UPDATE" | "DELETE" | "LOGIN" | "LOGOUT";
+    entityType: string;
+    entityId?: string | number | null;
+    oldValues?: unknown;
+    newValues?: unknown;
+    ipAddress?: string | null;
+  },
+  executor: DbOrTx = db
+) {
   try {
     let ip = entry.ipAddress ?? null;
     if (!ip) {
@@ -205,7 +208,7 @@ export async function logAudit(entry: {
         // Ignore if called outside request context
       }
     }
-    await db.insert(auditLog).values({
+    await executor.insert(auditLog).values({
       userId: entry.userId ?? null,
       userEmail: entry.userEmail ?? null,
       action: entry.action,

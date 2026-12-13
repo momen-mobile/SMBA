@@ -13,12 +13,10 @@ export async function getNextSequence(docType: string, year?: number): Promise<n
     )`
     : sql`0`;
 
-  // Neon HTTP runs the batch in one transaction. Acquire the lock in a separate
-  // statement so the allocation query gets a fresh snapshot after waiting.
-  // This does not require a new constraint on an existing deployment.
-  const [, result] = await db.batch([
-    db.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`smba:document-sequence:${docType}`}), ${y}::integer)`),
-    db.execute<{ last_number: number }>(sql`
+  // Run lock + sequence allocation in one interactive transaction.
+  const result = await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`smba:document-sequence:${docType}`}), ${y}::integer)`);
+    return tx.execute<{ last_number: number }>(sql`
       WITH next_number AS (
         SELECT (GREATEST(
           COALESCE(MAX(${documentSequences.lastNumber}), 0), ${existingMax}
@@ -37,8 +35,8 @@ export async function getNextSequence(docType: string, year?: number): Promise<n
         RETURNING last_number
       )
       SELECT last_number FROM updated UNION ALL SELECT last_number FROM inserted LIMIT 1
-    `),
-  ]);
+    `);
+  });
   const next = result.rows[0]?.last_number;
   if (!Number.isSafeInteger(next) || next <= 0) throw new Error("Could not allocate a document number");
   return next;
