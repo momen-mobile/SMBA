@@ -232,3 +232,62 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "تعذر تنفيذ الموافقة" }, { status: 500 });
   }
 }
+
+const cancelSchema = z.object({
+  workflowId: z.coerce.number().int().positive(),
+  reason: z.string().min(3).max(500),
+});
+
+/**
+ * Cancels a pending approval request. Nothing is deleted: the workflow keeps its
+ * steps and history, and the status change is written to the audit log.
+ */
+export async function DELETE(request: Request) {
+  try {
+    const user = await getSessionUser();
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!hasPermission(user, "approvals", "approve")) {
+      return NextResponse.json({ error: "غير مصرح لك بإلغاء الموافقات" }, { status: 403 });
+    }
+
+    const body = await request.json().catch(() => null);
+    const parsed = cancelSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: "بيانات الإلغاء غير صالحة", details: parsed.error.flatten() }, { status: 400 });
+    }
+
+    const [wf] = await db
+      .select()
+      .from(approvalsWorkflow)
+      .where(eq(approvalsWorkflow.id, parsed.data.workflowId))
+      .limit(1);
+    if (!wf) return NextResponse.json({ error: "طلب الموافقة غير موجود" }, { status: 404 });
+    if (!canAccessProject(user, wf.projectId)) {
+      return NextResponse.json({ error: "غير مصرح لك بهذا المشروع" }, { status: 403 });
+    }
+    if (wf.status !== "pending") {
+      return NextResponse.json({ error: "لا يمكن إلغاء طلب تم البت فيه" }, { status: 409 });
+    }
+
+    const [updated] = await db
+      .update(approvalsWorkflow)
+      .set({ status: "cancelled" })
+      .where(eq(approvalsWorkflow.id, wf.id))
+      .returning();
+
+    await logAudit({
+      userId: user.id,
+      userEmail: user.email,
+      action: "UPDATE",
+      entityType: "approval_workflow",
+      entityId: wf.entityRef,
+      oldValues: { status: wf.status, currentStep: wf.currentStep },
+      newValues: { status: "cancelled", reason: parsed.data.reason },
+    });
+
+    return NextResponse.json({ data: updated });
+  } catch (error) {
+    console.error("DELETE /api/approvals error:", error);
+    return NextResponse.json({ error: "تعذر إلغاء طلب الموافقة" }, { status: 500 });
+  }
+}
