@@ -8,6 +8,7 @@ import { useProjectFromQuery, useIdFromQuery } from "@/lib/use-project-query";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { formatSAR, formatPercent } from "@/lib/dates";
+import { translateStatus } from "@/lib/i18n";
 import { redirectIfUnauthorized } from "@/lib/unauth";
 
 interface ContractRow {
@@ -346,7 +347,7 @@ export default function ContractsPage() {
                     <td className="p-3 text-xs">{c.durationDays} {locale === "ar" ? "يوم" : "days"}</td>
                     <td className="p-3">
                       <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-semibold">
-                        {c.status}
+                        {translateStatus(c.status, locale)}
                       </span>
                     </td>
                     {user && user.roleCode !== "ClientViewer" && user.roleCode !== "SiteEngineer" && (
