@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Briefcase, Plus, Lock } from "lucide-react";
+import { Briefcase, Plus, Lock, RotateCcw } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
 import { formatSAR } from "@/lib/dates";
@@ -36,6 +36,7 @@ export default function TendersPage() {
   const [unauth, setUnauth] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
   const [form, setForm] = useState({
     tenderNo: "",
     titleAr: "",
@@ -49,7 +50,7 @@ export default function TendersPage() {
   async function loadData() {
     setLoading(true);
     try {
-      const res = await fetch("/api/tenders");
+      const res = await fetch(`/api/tenders${showArchived ? "?archived=1" : ""}`);
       if (res.status === 401) {
         setUnauth(true);
         return;
@@ -64,7 +65,8 @@ export default function TendersPage() {
 
   useEffect(() => {
     loadData();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showArchived]);
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -162,7 +164,22 @@ export default function TendersPage() {
         </form>
       )}
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setShowArchived((v) => !v)}
+          className={`px-3 py-1.5 rounded-xl text-xs font-semibold border ${
+            showArchived ? "border-primary bg-primary/10 text-primary" : "bg-card border-border hover:bg-muted"
+          }`}
+        >
+          {showArchived
+            ? locale === "ar"
+              ? "عرض المناقصات النشطة"
+              : "Show active"
+            : locale === "ar"
+            ? "المناقصات المؤرشفة"
+            : "Archived"}
+        </button>
         {["all", "under_study", "submitted", "won", "lost", "cancelled"].map((st) => (
           <button
             key={st}
@@ -220,6 +237,22 @@ export default function TendersPage() {
                         <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${st.cls}`}>
                           {locale === "ar" ? st.ar : st.en}
                         </span>
+                      )}
+                      {showArchived && (
+                        <button
+                          onClick={async () => {
+                            await fetch("/api/tenders", {
+                              method: "PATCH",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ id: t.id, isArchived: false }),
+                            });
+                            loadData();
+                          }}
+                          className="ms-2 inline-flex min-h-8 items-center gap-1 rounded-lg border border-border px-2 text-xs font-semibold hover:bg-muted"
+                        >
+                          <RotateCcw className="h-3 w-3" />
+                          {locale === "ar" ? "استرجاع" : "Restore"}
+                        </button>
                       )}
                     </td>
                   </tr>

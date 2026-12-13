@@ -19,7 +19,8 @@ const tenderSchema = z.object({
   status: z.enum(["under_study", "submitted", "won", "lost", "cancelled"]).default("under_study"),
 });
 
-export async function GET() {
+export async function GET(request: Request) {
+  const archived = new URL(request.url).searchParams.get("archived") === "1";
   try {
     await ensureCommercialSeeded();
     const user = await getSessionUser();
@@ -28,7 +29,11 @@ export async function GET() {
       return NextResponse.json({ error: "غير مصرح لك بعرض المناقصات" }, { status: 403 });
     }
 
-    const allTenders = await db.select().from(tenders).orderBy(desc(tenders.id));
+    const allTenders = await db
+      .select()
+      .from(tenders)
+      .where(eq(tenders.isArchived, archived))
+      .orderBy(desc(tenders.id));
     const allClients = await db.select().from(clients);
     const clientMap = new Map(allClients.map((c) => [c.id, c]));
 
@@ -92,6 +97,27 @@ export async function PATCH(request: Request) {
     }
     const body = await request.json();
     const id = Number(body.id);
+
+    // Restore path: an archived tender comes back without touching its status.
+    if (body.isArchived === false) {
+      const [restored] = await db
+        .update(tenders)
+        .set({ isArchived: false })
+        .where(eq(tenders.id, id))
+        .returning();
+      if (!restored) return NextResponse.json({ error: "المناقصة غير موجودة" }, { status: 404 });
+      await logAudit({
+        userId: user.id,
+        userEmail: user.email,
+        action: "UPDATE",
+        entityType: "tender",
+        entityId: id,
+        oldValues: { isArchived: true },
+        newValues: { isArchived: false },
+      });
+      return NextResponse.json({ data: restored });
+    }
+
     const status = String(body.status ?? "");
     if (!id || !["under_study", "submitted", "won", "lost", "cancelled"].includes(status)) {
       return NextResponse.json({ error: "Invalid tender status update" }, { status: 400 });
@@ -113,5 +139,43 @@ export async function PATCH(request: Request) {
   } catch (error) {
     console.error("PATCH /api/tenders error:", error);
     return NextResponse.json({ error: "Failed to update tender" }, { status: 500 });
+  }
+}
+
+/** Archiving keeps the tender and its history; the restore button on the screen reverses it. */
+export async function DELETE(request: Request) {
+  try {
+    const user = await getSessionUser();
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!hasPermission(user, "tenders", "view") || user.roleCode === "ClientViewer") {
+      return NextResponse.json({ error: "غير مصرح لك بأرشفة المناقصة" }, { status: 403 });
+    }
+    const { searchParams } = new URL(request.url);
+    const id = Number(searchParams.get("id"));
+    if (!id) return NextResponse.json({ error: "Invalid id" }, { status: 400 });
+
+    const [row] = await db.select().from(tenders).where(eq(tenders.id, id)).limit(1);
+    if (!row) return NextResponse.json({ error: "المناقصة غير موجودة" }, { status: 404 });
+
+    const [updated] = await db
+      .update(tenders)
+      .set({ isArchived: true })
+      .where(eq(tenders.id, id))
+      .returning();
+
+    await logAudit({
+      userId: user.id,
+      userEmail: user.email,
+      action: "DELETE",
+      entityType: "tender",
+      entityId: row.tenderNo,
+      oldValues: { isArchived: false },
+      newValues: { isArchived: true },
+    });
+
+    return NextResponse.json({ data: updated });
+  } catch (error) {
+    console.error("DELETE /api/tenders error:", error);
+    return NextResponse.json({ error: "تعذر أرشفة المناقصة" }, { status: 500 });
   }
 }
