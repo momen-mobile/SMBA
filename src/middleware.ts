@@ -1,34 +1,28 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { jwtVerify } from "jose";
 
 const SESSION_COOKIE_NAME = "smba_session";
 
 const PUBLIC_PATHS = ["/login"];
 
-async function hasValidSession(token: string | undefined): Promise<boolean> {
-  if (!token) return false;
-  const secret = process.env.AUTH_SECRET;
-  // The secret is mandatory for the app to boot (src/lib/auth.ts throws without it).
-  // If it is missing here we cannot judge the token, so let the page render and its
-  // own 401 handling decide rather than locking every route out.
-  if (!secret || secret.trim().length < 16) return true;
-  try {
-    await jwtVerify(token, new TextEncoder().encode(secret));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export async function middleware(request: NextRequest) {
+/**
+ * Gate only on the presence of the session cookie.
+ *
+ * The cookie's signature and the user's state are enforced where they can be
+ * checked reliably: every API route calls getSessionUser() and returns 401, and
+ * each page renders its own unauthenticated state from that 401. Verifying the
+ * JWT here was tried and rejected: the edge runtime rejected tokens that the
+ * API accepted, which locked signed-in users out of the whole app.
+ */
+export function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
   if (PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
     return NextResponse.next();
   }
 
-  const ok = await hasValidSession(request.cookies.get(SESSION_COOKIE_NAME)?.value);
-  if (ok) return NextResponse.next();
+  if (request.cookies.get(SESSION_COOKIE_NAME)?.value) {
+    return NextResponse.next();
+  }
 
   const url = request.nextUrl.clone();
   url.pathname = "/login";
