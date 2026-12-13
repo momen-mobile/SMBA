@@ -26,6 +26,9 @@ import { formatSAR } from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
 
+let lastReconcileAt = 0;
+const RECONCILE_INTERVAL_MS = 5 * 60 * 1000;
+
 export async function GET() {
   try {
     const user = await getSessionUser();
@@ -44,8 +47,10 @@ export async function GET() {
     const projIds = scopedProjects.map((p) => p.id);
 
     // F4: keep the pending-approvals count honest for change orders that predate the
-    // workflow fix (idempotent; no-op once every pending change order has a workflow).
-    if (hasPermission(user, "approvals", "approve")) {
+    // workflow fix. It is idempotent, and running it on every dashboard request cost a
+    // round trip each time, so it runs at most once every few minutes per instance.
+    if (hasPermission(user, "approvals", "approve") && Date.now() - lastReconcileAt > RECONCILE_INTERVAL_MS) {
+      lastReconcileAt = Date.now();
       try {
         await ensurePendingChangeOrderWorkflows();
       } catch (reconcileError) {
@@ -91,12 +96,14 @@ export async function GET() {
     // Dashboard insight blocks: every figure below is computed from rows the app already
     // stores (IPC amounts, payment schedule, guarantees, tenders, change orders, contracts).
     // Nothing here estimates cost, cash flow or payroll, because no ledger backs those.
+    const canSeeHr = hasPermission(user, "hr", "view");
     const [
       scopedSchedules,
       scopedTenders,
       scopedChangeOrders,
       scopedClients,
       vatRows,
+      hrList,
     ] = await Promise.all([
       projIds.length > 0
         ? db
@@ -119,12 +126,10 @@ export async function GET() {
           .from(subcontractors)
           .where(eq(subcontractors.isArchived, false)),
       ]),
+      canSeeHr
+        ? db.select({ iqamaExpiry: employees.iqamaExpiry }).from(employees).where(eq(employees.isArchived, false))
+        : Promise.resolve([]),
     ]);
-
-    const canSeeHr = hasPermission(user, "hr", "view");
-    const hrList = canSeeHr
-      ? await db.select({ iqamaExpiry: employees.iqamaExpiry }).from(employees).where(eq(employees.isArchived, false))
-      : [];
 
     const canSeeFin = isFinancialViewer(user.roleCode);
     const totalContractValue = scopedContracts.reduce((s, c) => s + Number(c.value), 0);

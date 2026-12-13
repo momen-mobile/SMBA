@@ -64,7 +64,20 @@ export async function verifySessionToken(token: string): Promise<SessionPayload 
   }
 }
 
+/**
+ * Role permissions change only when an administrator edits the matrix, so they are held
+ * for a short window instead of costing a database round trip on every single request.
+ */
+const PERMISSION_CACHE_TTL_MS = 60_000;
+const permissionCache = new Map<string, { permissions: string[]; expiresAt: number }>();
+
+export function invalidatePermissionCache(): void {
+  permissionCache.clear();
+}
+
 export async function getRolePermissionsList(roleCode: RoleCode): Promise<string[]> {
+  const cached = permissionCache.get(roleCode);
+  if (cached && cached.expiresAt > Date.now()) return cached.permissions;
   try {
     const rows = await db
       .select({
@@ -77,12 +90,16 @@ export async function getRolePermissionsList(roleCode: RoleCode): Promise<string
       .where(and(eq(rolePermissions.roleCode, roleCode), eq(rolePermissions.allowed, true)));
 
     if (rows.length > 0) {
-      return rows.map((r) => `${r.module}:${r.action}`);
+      const permissions = rows.map((r) => `${r.module}:${r.action}`);
+      permissionCache.set(roleCode, { permissions, expiresAt: Date.now() + PERMISSION_CACHE_TTL_MS });
+      return permissions;
     }
   } catch {
     // Fallback to default matrix if DB permissions aren't seeded yet
   }
-  return DEFAULT_ROLE_MATRIX[roleCode] ?? [];
+  const fallback = DEFAULT_ROLE_MATRIX[roleCode] ?? [];
+  permissionCache.set(roleCode, { permissions: fallback, expiresAt: Date.now() + PERMISSION_CACHE_TTL_MS });
+  return fallback;
 }
 
 export async function getSessionUser(): Promise<AuthenticatedUser | null> {

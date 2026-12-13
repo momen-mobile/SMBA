@@ -3,7 +3,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, roles, permissions, rolePermissions } from "@/db";
 import { ensureAuthSeeded } from "@/db/seed-auth";
-import { getSessionUser, hasPermission, logAudit } from "@/lib/auth";
+import { getSessionUser, hasPermission, invalidatePermissionCache, logAudit } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -65,6 +65,9 @@ export async function PATCH(request: Request) {
     } else {
       await db.insert(rolePermissions).values(parsed.data);
     }
+
+    // A matrix change takes effect immediately, not after the cache window.
+    invalidatePermissionCache();
 
     await logAudit({
       userId: actor.id,
