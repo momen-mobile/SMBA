@@ -246,7 +246,7 @@ export default function GuidePage() {
           </div>
 
           <div className="flex flex-col sm:flex-row gap-3">
-            <div className="relative flex-1">
+            <div className="no-print relative flex-1">
               <Search className="h-4 w-4 absolute top-1/2 -translate-y-1/2 start-3 text-muted-foreground" />
               <input
                 ref={searchRef}
@@ -325,7 +325,7 @@ export default function GuidePage() {
                   key={s.id}
                   href={`#${s.id}`}
                   onClick={() => setTocOpen(false)}
-                  className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
+                  className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold ${
                     isActive
                       ? "bg-primary text-primary-foreground"
                       : "text-foreground/75 hover:bg-muted hover:text-foreground"

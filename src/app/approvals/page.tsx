@@ -56,16 +56,29 @@ export default function ApprovalsPage() {
 
   async function decide(workflowId: number, decision: "approved" | "rejected") {
     setMsg(null);
-    const res = await fetch("/api/approvals", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ workflowId, decision }),
-    });
-    const json = await res.json();
-    if (!res.ok) {
-      setMsg(json.error || "Not authorized for this step");
-    } else {
-      loadData();
+    const fail = locale === "ar" ? "تعذر حفظ قرار الاعتماد. حاول مرة تانية." : "Could not save the approval decision. Try again.";
+    try {
+      const res = await fetch("/api/approvals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ workflowId, decision }),
+      });
+      if (res.ok) {
+        await loadData();
+        return;
+      }
+      if (res.status === 401) {
+        setMsg(locale === "ar" ? "انتهت الجلسة. سجل الدخول مرة تانية." : "Your session expired. Sign in again.");
+        return;
+      }
+      if (res.status === 403) {
+        setMsg(locale === "ar" ? "مش مسموح لك باتخاذ قرار في المرحلة دي." : "You cannot decide this approval at its current step.");
+        return;
+      }
+      const json = await res.json().catch(() => null);
+      setMsg(locale === "ar" && typeof json?.error === "string" && /[\u0600-\u06FF]/u.test(json.error) ? json.error : fail);
+    } catch {
+      setMsg(fail);
     }
   }
 
