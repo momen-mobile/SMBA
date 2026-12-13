@@ -173,7 +173,7 @@ export default function ProcurementPage() {
         <div className="flex items-center gap-2">
           <div className="bg-card border border-border p-1 rounded-xl flex gap-1">
             <button
-              onClick={() => setTab("rfqs")}
+              onClick={() => { setTab("rfqs"); setEditSupplier(null); setEditSub(null); }}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
                 tab === "rfqs" ? "bg-primary text-primary-foreground" : "hover:bg-muted"
               }`}
@@ -181,7 +181,7 @@ export default function ProcurementPage() {
               {locale === "ar" ? `طلبات التسعير (${rfqList.length})` : `RFQs (${rfqList.length})`}
             </button>
             <button
-              onClick={() => setTab("suppliers")}
+              onClick={() => { setTab("suppliers"); setRfqTarget(null); setEditSub(null); }}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
                 tab === "suppliers" ? "bg-primary text-primary-foreground" : "hover:bg-muted"
               }`}
@@ -189,7 +189,7 @@ export default function ProcurementPage() {
               {locale === "ar" ? `الموردون (${suppliersList.length})` : `Suppliers (${suppliersList.length})`}
             </button>
             <button
-              onClick={() => setTab("subcontractors")}
+              onClick={() => { setTab("subcontractors"); setRfqTarget(null); setEditSupplier(null); }}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
                 tab === "subcontractors" ? "bg-primary text-primary-foreground" : "hover:bg-muted"
               }`}
