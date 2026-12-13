@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { asc, desc, eq } from "drizzle-orm";
+import { asc, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
-import { db, quotations, boqItems, clients } from "@/db";
+import { db, quotations, boqItems, clients, projects, contracts } from "@/db";
 import { ensureCommercialSeeded } from "@/db/seed-commercial";
 import { getSessionUser, hasPermission, logAudit } from "@/lib/auth";
 
@@ -51,11 +51,42 @@ export async function GET() {
     const allClients = await db.select().from(clients);
     const clientMap = new Map(allClients.map((c) => [c.id, c]));
 
-    const data = allQuotes.map((q) => ({
-      ...q,
-      client: q.clientId ? clientMap.get(q.clientId) ?? null : null,
-      items: allItems.filter((i) => i.quotationId === q.id),
-    }));
+    // F2: surface whether the converted project/contract still exists and is visible,
+    // so a quotation never claims a live conversion to an archived record.
+    const convertedProjectIds = allQuotes
+      .map((q) => q.convertedProjectId)
+      .filter((v): v is number => typeof v === "number");
+    const convertedContractIds = allQuotes
+      .map((q) => q.convertedContractId)
+      .filter((v): v is number => typeof v === "number");
+    const [convProjects, convContracts] = await Promise.all([
+      convertedProjectIds.length > 0
+        ? db
+            .select({ id: projects.id, code: projects.code, isArchived: projects.isArchived })
+            .from(projects)
+            .where(inArray(projects.id, convertedProjectIds))
+        : Promise.resolve([]),
+      convertedContractIds.length > 0
+        ? db
+            .select({ id: contracts.id, contractNo: contracts.contractNo, isArchived: contracts.isArchived })
+            .from(contracts)
+            .where(inArray(contracts.id, convertedContractIds))
+        : Promise.resolve([]),
+    ]);
+    const convProjectMap = new Map(convProjects.map((p) => [p.id, p]));
+    const convContractMap = new Map(convContracts.map((c) => [c.id, c]));
+
+    const data = allQuotes.map((q) => {
+      const convProject = q.convertedProjectId ? convProjectMap.get(q.convertedProjectId) ?? null : null;
+      const convContract = q.convertedContractId ? convContractMap.get(q.convertedContractId) ?? null : null;
+      return {
+        ...q,
+        client: q.clientId ? clientMap.get(q.clientId) ?? null : null,
+        items: allItems.filter((i) => i.quotationId === q.id),
+        convertedProjectArchived: q.convertedProjectId ? !convProject || convProject.isArchived : null,
+        convertedContractArchived: q.convertedContractId ? !convContract || convContract.isArchived : null,
+      };
+    });
 
     return NextResponse.json({ data, clients: allClients });
   } catch (error) {

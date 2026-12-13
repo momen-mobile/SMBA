@@ -17,6 +17,7 @@ interface IpcRow {
   currentAmount: string;
   advanceDeduction: string;
   retentionDeduction: string;
+  netBeforeVat: string;
   vatAmount: string;
   netPayable: string;
   paidAmount: string;
@@ -326,7 +327,10 @@ export default function IpcsPage() {
                 </div>
                 <dl className="grid grid-cols-2 gap-3 text-sm">
                   <div><dt className="text-muted-foreground">{locale === "ar" ? "الأعمال الحالية" : "Current"}</dt><dd>{formatSAR(ipc.currentAmount, locale)}</dd></div>
-                  <div><dt className="text-muted-foreground">{locale === "ar" ? "الضريبة" : "VAT"}</dt><dd>{formatSAR(ipc.vatAmount, locale)}</dd></div>
+                  <div><dt className="text-muted-foreground">{locale === "ar" ? "الدفعة المقدمة (10%)" : "Advance (10%)"}</dt><dd className="text-red-600">-{formatSAR(ipc.advanceDeduction, locale)}</dd></div>
+                  <div><dt className="text-muted-foreground">{locale === "ar" ? "المحجوز (10%)" : "Retention (10%)"}</dt><dd className="text-red-600">-{formatSAR(ipc.retentionDeduction, locale)}</dd></div>
+                  <div><dt className="text-muted-foreground">{locale === "ar" ? "الصافي قبل الضريبة" : "Net before VAT"}</dt><dd>{formatSAR(ipc.netBeforeVat, locale)}</dd></div>
+                  <div><dt className="text-muted-foreground">{locale === "ar" ? "الضريبة (15%)" : "VAT (15%)"}</dt><dd>{formatSAR(ipc.vatAmount, locale)}</dd></div>
                   <div><dt className="text-muted-foreground">{locale === "ar" ? "الصافي المستحق" : "Net payable"}</dt><dd className="font-bold">{formatSAR(ipc.netPayable, locale)}</dd></div>
                   <div><dt className="text-muted-foreground">{locale === "ar" ? "المحصّل" : "Collected"}</dt><dd>{formatSAR(ipc.paidAmount, locale)}</dd></div>
                 </dl>
@@ -342,6 +346,9 @@ export default function IpcsPage() {
                 <th className="p-3 text-start">{locale === "ar" ? "رقم المستخلص" : "IPC No."}</th>
                 <th className="p-3 text-start">{locale === "ar" ? "المشروع" : "Project"}</th>
                 <th className="p-3 text-end">{locale === "ar" ? "الأعمال الحالية" : "Current"}</th>
+                <th className="p-3 text-end">{locale === "ar" ? "الدفعة المقدمة (10%)" : "Advance (10%)"}</th>
+                <th className="p-3 text-end">{locale === "ar" ? "المحجوز (10%)" : "Retention (10%)"}</th>
+                <th className="p-3 text-end">{locale === "ar" ? "الصافي قبل الضريبة" : "Net before VAT"}</th>
                 <th className="p-3 text-end">{locale === "ar" ? `الضريبة ${formatPercent(15, locale)}` : "VAT 15%"}</th>
                 <th className="p-3 text-end">{locale === "ar" ? "الصافي المستحق" : "Net Payable"}</th>
                 <th className="p-3 text-end">{locale === "ar" ? "المحصّل" : "Collected"}</th>
@@ -355,6 +362,9 @@ export default function IpcsPage() {
                   <td className="p-3 font-mono font-semibold">{ipc.ipcNo}</td>
                   <td className="p-3">{ipc.project ? `${ipc.project.code}` : "-"}</td>
                   <td className="p-3 text-end font-mono">{formatSAR(ipc.currentAmount, locale)}</td>
+                  <td className="p-3 text-end font-mono text-red-600">-{formatSAR(ipc.advanceDeduction, locale)}</td>
+                  <td className="p-3 text-end font-mono text-red-600">-{formatSAR(ipc.retentionDeduction, locale)}</td>
+                  <td className="p-3 text-end font-mono">{formatSAR(ipc.netBeforeVat, locale)}</td>
                   <td className="p-3 text-end font-mono">{formatSAR(ipc.vatAmount, locale)}</td>
                   <td className="p-3 text-end font-bold">{formatSAR(ipc.netPayable, locale)}</td>
                   <td className="p-3 text-end font-bold text-emerald-600">{formatSAR(ipc.paidAmount, locale)}</td>

@@ -13,6 +13,7 @@ import {
 } from "@/lib/auth";
 import { seesAllProjects } from "@/lib/rbac";
 import { formatSerial } from "@/lib/sequences";
+import { createApprovalWorkflow, cancelPendingWorkflowsForEntity } from "@/lib/approvals";
 
 export const dynamic = "force-dynamic";
 
@@ -106,27 +107,51 @@ export async function POST(request: Request) {
     }
 
     const coNo = await formatSerial("CO", "co", 3);
-    const [created] = await db
-      .insert(changeOrders)
-      .values({
-        coNo,
-        projectId: parsed.data.projectId,
-        titleAr: parsed.data.titleAr,
-        titleEn: parsed.data.titleEn,
-        amount: parsed.data.amount.toFixed(2),
-        timeExtensionDays: parsed.data.timeExtensionDays,
-        reasonAr: parsed.data.reasonAr ?? null,
-        status: "pending",
-      })
-      .returning();
 
-    await logAudit({
-      userId: user.id,
-      userEmail: user.email,
-      action: "CREATE",
-      entityType: "change_order",
-      entityId: created.id,
-      newValues: created,
+    // F4: a change order must enter the approval engine the same way an IPC does,
+    // so it shows up in /approvals, in the pending-approvals count and in the alerts.
+    const created = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(changeOrders)
+        .values({
+          coNo,
+          projectId: parsed.data.projectId,
+          titleAr: parsed.data.titleAr,
+          titleEn: parsed.data.titleEn,
+          amount: parsed.data.amount.toFixed(2),
+          timeExtensionDays: parsed.data.timeExtensionDays,
+          reasonAr: parsed.data.reasonAr ?? null,
+          status: "pending",
+        })
+        .returning();
+
+      await createApprovalWorkflow(
+        {
+          entityType: "change_order",
+          entityId: row.id,
+          entityRef: row.coNo,
+          projectId: row.projectId,
+          titleAr: `اعتماد أمر التغيير ${row.coNo} (${row.titleAr})`,
+          titleEn: `Approve Change Order ${row.coNo} (${row.titleEn})`,
+          amount: row.amount,
+          requestedByEmail: user.email,
+        },
+        tx
+      );
+
+      await logAudit(
+        {
+          userId: user.id,
+          userEmail: user.email,
+          action: "CREATE",
+          entityType: "change_order",
+          entityId: row.id,
+          newValues: row,
+        },
+        tx
+      );
+
+      return row;
     });
 
     return NextResponse.json({ data: created }, { status: 201 });
@@ -179,6 +204,17 @@ export async function PATCH(request: Request) {
 
       if (!row) {
         throw new Error("CONCURRENT_CHANGE_ORDER_CONFLICT");
+      }
+
+      if (status === "approved" || status === "rejected") {
+        await cancelPendingWorkflowsForEntity(
+          "change_order",
+          id,
+          status === "rejected"
+            ? reason || "رفض من شاشة أوامر التغيير"
+            : "اعتماد مباشر من شاشة أوامر التغيير",
+          tx
+        );
       }
 
       await logAudit(

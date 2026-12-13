@@ -12,6 +12,7 @@ import {
 } from "@/lib/auth";
 import { canOverrideApprovalStep, seesAllProjects } from "@/lib/rbac";
 import { validateApprovalDecisionInput } from "@/lib/ipc-integrity";
+import { ensurePendingChangeOrderWorkflows } from "@/lib/approvals";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,16 @@ export async function GET() {
 
     const allAccess = seesAllProjects(user.roleCode);
     const canSeeFin = canViewFinancialFields(user);
+
+    // F4: change orders awaiting approval that predate the workflow fix get their workflow
+    // here, so they appear in the list, in the count and in the alerts (idempotent).
+    if (hasPermission(user, "approvals", "approve")) {
+      try {
+        await ensurePendingChangeOrderWorkflows();
+      } catch (reconcileError) {
+        console.error("approvals reconcile failed:", reconcileError);
+      }
+    }
 
     const workflows = allAccess
       ? await db.select().from(approvalsWorkflow).orderBy(desc(approvalsWorkflow.id))

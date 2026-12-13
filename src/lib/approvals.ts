@@ -1,5 +1,5 @@
 import { and, eq, inArray } from "drizzle-orm";
-import { db, approvalsWorkflow, approvalSteps, type DbOrTx } from "@/db";
+import { db, approvalsWorkflow, approvalSteps, changeOrders, type DbOrTx } from "@/db";
 
 export async function createApprovalWorkflow(
   input: {
@@ -66,4 +66,57 @@ export async function cancelPendingWorkflowsForEntity(
   }
 
   return cancelled.length;
+}
+
+/**
+ * F4: change orders are created with status "pending" but the approval engine only knows
+ * about rows in approvals_workflow, so a change order raised outside the workflow (or before
+ * this fix) could never be approved and never counted. This reconciles the two: every
+ * change order awaiting approval gets the same 3-step workflow an IPC gets. Idempotent.
+ */
+export async function ensurePendingChangeOrderWorkflows(executor: DbOrTx = db) {
+  const pendingCos = await executor
+    .select({
+      id: changeOrders.id,
+      coNo: changeOrders.coNo,
+      titleAr: changeOrders.titleAr,
+      titleEn: changeOrders.titleEn,
+      projectId: changeOrders.projectId,
+      amount: changeOrders.amount,
+    })
+    .from(changeOrders)
+    .where(eq(changeOrders.status, "pending"));
+
+  if (pendingCos.length === 0) return 0;
+
+  const covered = await executor
+    .select({ entityId: approvalsWorkflow.entityId })
+    .from(approvalsWorkflow)
+    .where(
+      and(
+        eq(approvalsWorkflow.entityType, "change_order"),
+        eq(approvalsWorkflow.status, "pending")
+      )
+    );
+  const coveredIds = new Set(covered.map((c) => c.entityId));
+
+  let created = 0;
+  for (const co of pendingCos) {
+    if (coveredIds.has(co.id)) continue;
+    await createApprovalWorkflow(
+      {
+        entityType: "change_order",
+        entityId: co.id,
+        entityRef: co.coNo,
+        projectId: co.projectId,
+        titleAr: `اعتماد أمر التغيير ${co.coNo} (${co.titleAr})`,
+        titleEn: `Approve Change Order ${co.coNo} (${co.titleEn})`,
+        amount: String(co.amount),
+        requestedByEmail: "system@smba.sa",
+      },
+      executor
+    );
+    created += 1;
+  }
+  return created;
 }

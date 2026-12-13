@@ -15,6 +15,7 @@ import {
 import { ensureOperationsSeeded } from "@/db/seed-operations";
 import { getSessionUser, hasPermission } from "@/lib/auth";
 import { isFinancialViewer, seesAllProjects } from "@/lib/rbac";
+import { ensurePendingChangeOrderWorkflows } from "@/lib/approvals";
 import { formatSAR } from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
@@ -36,6 +37,16 @@ export async function GET() {
       : [];
 
     const projIds = scopedProjects.map((p) => p.id);
+
+    // F4: keep the pending-approvals count honest for change orders that predate the
+    // workflow fix (idempotent; no-op once every pending change order has a workflow).
+    if (hasPermission(user, "approvals", "approve")) {
+      try {
+        await ensurePendingChangeOrderWorkflows();
+      } catch (reconcileError) {
+        console.error("dashboards reconcile failed:", reconcileError);
+      }
+    }
 
     const [
       scopedContracts,

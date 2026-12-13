@@ -41,6 +41,8 @@ interface QuotationRow {
   status: string;
   convertedContractId: number | null;
   convertedProjectId: number | null;
+  convertedProjectArchived?: boolean | null;
+  convertedContractArchived?: boolean | null;
   client?: { nameAr: string; nameEn: string } | null;
   items: BoqItemRow[];
 }
@@ -282,9 +284,17 @@ export default function QuotationsPage() {
                 {activeQuote.client ? (locale === "ar" ? activeQuote.client.nameAr : activeQuote.client.nameEn) : "-"}
               </div>
               {activeQuote.convertedContractId && (
-                <span className="inline-block px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold">
-                  {locale === "ar" ? "تم التحويل لعقد ومشروع" : "Converted to Contract & Project"}
-                </span>
+                activeQuote.convertedProjectArchived || activeQuote.convertedContractArchived ? (
+                  <span className="inline-block px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold">
+                    {locale === "ar"
+                      ? "تم التحويل — المشروع/العقد الناتج مؤرشف"
+                      : "Converted — target project/contract is archived"}
+                  </span>
+                ) : (
+                  <span className="inline-block px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold">
+                    {locale === "ar" ? "تم التحويل لعقد ومشروع" : "Converted to Contract & Project"}
+                  </span>
+                )
               )}
             </div>
           </div>

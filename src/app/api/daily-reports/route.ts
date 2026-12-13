@@ -45,9 +45,12 @@ export async function GET(request: Request) {
     }
 
     let accessibleProjects = allAccess
-      ? await db.select().from(projects)
+      ? await db.select().from(projects).where(eq(projects.isArchived, false))
       : user.assignedProjectIds.length > 0
-      ? await db.select().from(projects).where(inArray(projects.id, user.assignedProjectIds))
+      ? await db
+          .select()
+          .from(projects)
+          .where(and(inArray(projects.id, user.assignedProjectIds), eq(projects.isArchived, false)))
       : [];
 
     if (requestedProjectId !== null) {

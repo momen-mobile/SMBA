@@ -55,6 +55,7 @@ export async function GET() {
     const allProjects = await db
       .select({ id: projects.id, code: projects.code, nameAr: projects.nameAr, nameEn: projects.nameEn })
       .from(projects)
+      .where(eq(projects.isArchived, false))
       .orderBy(asc(projects.id));
 
     const usersWithProjects = allUsers.map((u) => ({
