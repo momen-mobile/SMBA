@@ -233,6 +233,9 @@ export const MODULES: GuideModule[] = [
     tagline: { ar: "سجل موحد للعملاء بالقطاع الخاص والحكومي وشبه الحكومي، هو مصدر كل عرض سعر.", en: "One registry for private, government and semi-government clients; the source for every quotation." },
     roles: { ar: "إدارة المشاريع ومدير المشروع (بصلاحية عرض المناقصات)", en: "PMO and project managers (tenders-view permission)" },
     capabilities: [
+      { ar: "تعديل بيانات العميل من زر «تعديل» في صفه، مع تسجيل القيم القديمة والجديدة في سجل التدقيق", en: "Edit a client from its row Edit button; the old and new values go to the audit log" },
+      { ar: "الرقم الضريبي للعميل بصيغة 15 رقماً يبدأ وينتهي بـ 3، ويظهر في الفاتورة الضريبية كمشتري", en: "Client VAT number in 15 digits starting and ending with 3; it appears as the buyer VAT on the tax invoice" },
+      { ar: "زر الأرشيف يعرض العملاء المؤرشفين، ومنه زر استرجاع يعيد العميل إلى القائمة النشطة", en: "The Archived toggle lists archived clients, and Restore returns one to the active list" },
       { ar: "إضافة عميل بكود فريد وتحقق من الحقول", en: "Add a client with a unique code and field validation" },
       { ar: "أرشفة العميل بدل الحذف النهائي", en: "Archive a client instead of hard delete" },
       { ar: "بحث وتصفية بالقطاع والمدينة", en: "Search and filter by sector and city" },
@@ -247,6 +250,8 @@ export const MODULES: GuideModule[] = [
     tagline: { ar: "خط أنابيب المناقصات من الدراسة حتى الترسية أو الخسارة.", en: "The tender pipeline from study through award or loss." },
     roles: { ar: "من يملك صلاحية عرض المناقصات، وتغيير الحالة لمن يملك صلاحية الاعتماد", en: "Anyone with tenders-view; status changes need approval rights" },
     capabilities: [
+      { ar: "أرشفة المناقصة من زر الأرشفة، وعرض المؤرشف بزر المناقصات المؤرشفة ثم استرجاعها", en: "Archive a tender, list archived ones with the Archived toggle, and restore from there" },
+      { ar: "إلغاء المناقصة من قائمة الحالة مع تأكيد قبل التنفيذ، ويبقى سجلها كاملاً", en: "Cancel a tender from its status list with a confirmation step; its record stays complete" },
       { ar: "خمس حالات: قيد الدراسة، مقدّمة، فائزة، خاسرة، ملغاة", en: "Five statuses: under study, submitted, won, lost, cancelled" },
       { ar: "تاريخ آخر موعد للتقديم والقيمة التقديرية", en: "Submission deadline and estimated value" },
       { ar: "ربط المناقصة بعميل من السجل", en: "Link the tender to a client from the registry" },
@@ -278,6 +283,9 @@ export const MODULES: GuideModule[] = [
     tagline: { ar: "سجل العقود بأنواعها ونسب الدفعة المقدمة والمحجوز، وهو المرجع الذي تُحسب منه المستخلصات.", en: "The contract registry with types, advance and retention percentages; the reference every IPC is calculated from." },
     roles: { ar: "عرض لمن يملك صلاحية العقود، والإنشاء والأرشفة للمدير العام وإدارة المشاريع ومدير المشروع", en: "View for contracts permission holders; create and archive for GM, PMO and project managers" },
     capabilities: [
+      { ar: "تعديل العقد من زر تعديل: العنوان والقيمة والمدة ونسب المقدمة والمحجوز والحالة، مع تحذير أن المستخلصات المعتمدة لا تتغير", en: "Edit a contract from its Edit button: title, value, duration, advance and retention percentages and status, with a warning that approved IPCs do not change" },
+      { ar: "جدول الدفعات: مراحل بمبالغ وتواريخ استحقاق مجموعها يطابق قيمة العقد تماماً", en: "Payment schedule: milestones with amounts and due dates whose total matches the contract value exactly" },
+      { ar: "أرشفة العقد واسترجاعه في أي وقت من الشاشة نفسها دون فقدان أي سجل", en: "Archive and restore a contract from the same screen at any time without losing any record" },
       { ar: "أربعة أنواع: مقطوعية، أسعار وحدات، تكلفة + نسبة، تسليم مفتاح", en: "Four types: lump sum, unit price, cost-plus, turnkey" },
       { ar: "نسب الدفعة المقدمة والمحجوز وحدود غرامات التأخير", en: "Advance, retention and delay-penalty caps" },
       { ar: "منع ربط عقد نشط ثانٍ بنفس المشروع", en: "Blocks a second active contract on the same project" },
@@ -293,6 +301,7 @@ export const MODULES: GuideModule[] = [
     tagline: { ar: "الضمانات البنكية وبوالص التأمين مع تنبيهات انتهاء على 30 و60 و90 يوماً.", en: "Bank guarantees and insurance policies with 30, 60 and 90 day expiry alerts." },
     roles: { ar: "المدير العام وإدارة المشاريع ومدير المشروع والمالية", en: "GM, PMO, project managers and finance" },
     capabilities: [
+      { ar: "تعديل الضمان: البنك المصدر والمبلغ وتاريخ الانتهاء والحالة والملاحظات، مع سجل تدقيق لكل تغيير", en: "Edit a guarantee: issuer bank, amount, expiry date, status and notes, with an audit entry for every change" },
       { ar: "خمسة أنواع: ابتدائي، حسن تنفيذ، دفعة مقدمة، صيانة، بوليصة تأمين", en: "Five types: bid bond, performance, advance payment, maintenance, insurance" },
       { ar: "حساب الأيام المتبقية وتصنيفها إلى 30/60/90", en: "Days remaining computed and bucketed into 30/60/90" },
       { ar: "ربط الضمان بالعقد ورقم المرجع والبنك المُصدر", en: "Link to the contract with reference number and issuing bank" },
@@ -307,6 +316,10 @@ export const MODULES: GuideModule[] = [
     tagline: { ar: "قائمة المشاريع بحالة RAG ونسبة التقدم، ومصدرها العقد أو الإنشاء المباشر.", en: "The project list with RAG status and progress, sourced from contracts or created directly." },
     roles: { ar: "من يملك صلاحية عرض المشاريع، ومحدود بالمشاريع المسندة لغير أصحاب الصلاحية الشاملة", en: "Anyone with projects-view, limited to assigned projects unless they see the whole portfolio" },
     capabilities: [
+      { ar: "زر مشروع جديد في رأس الشاشة: يقترح رمز المشروع التالي تلقائياً ويسمح بتعديله، ويرفض الرمز المكرر برسالة واضحة", en: "A New Project button on the header: it suggests the next free project code, lets you edit it, and rejects a duplicate with a clear message" },
+      { ar: "من المشروع الجديد يمكن إنشاء عقد مرتبط به مباشرة، وهو المسار المعتاد عند توقيع عقد جديد", en: "A new project can carry a new contract straight away, the usual path when a contract is signed" },
+      { ar: "تعديل المشروع من زر تعديل: الاسم والعميل والقطاع والمنطقة والتصنيف والحالة والتواريخ والميزانية", en: "Edit a project from its Edit button: name, client, sector, region, category, status, dates and budget" },
+      { ar: "زر المشاريع المؤرشفة ثم استرجاع يعيد أي مشروع مؤرشف إلى قائمة العمل", en: "Archived projects followed by Restore bring any archived project back to the working list" },
       { ar: "حالة RAG (أخضر/أصفر/أحمر) ونسبة التقدم مقابل المخطط", en: "RAG status (green/amber/red) and actual versus planned progress" },
       { ar: "إخفاء تام للأرباح والأسعار لأي دور غير مالي", en: "Prices and profit fully stripped for any non-financial role" },
       { ar: "أرشفة المشروع مع منع الأرشفة لو عليه عقد أو مستخلص نشط", en: "Archive a project, blocked while it has an active contract or IPC" },
@@ -352,6 +365,9 @@ export const MODULES: GuideModule[] = [
     tagline: { ar: "حساب المستخلص آلياً من نسب العقد، ثم مسار اعتماد ثلاثي، ثم تسجيل التحصيل الفعلي.", en: "The IPC is computed from the contract percentages, approved in three steps, then collected against." },
     roles: { ar: "المدير العام وإدارة المشاريع ومدير المشروع والمالية", en: "GM, PMO, project managers and finance" },
     capabilities: [
+      { ar: "الفاتورة الضريبية لكل مستخلص بزر فاتورة ضريبية: أرقام البائع والمشتري الضريبية، السجل التجاري، تفصيل الخصومات، ورمز QR وفق لائحة زاتكا", en: "A tax invoice per IPC from its Tax Invoice button: seller and buyer VAT numbers, CR number, deduction breakdown and a ZATCA QR code" },
+      { ar: "المحصّل يُحسب من سجل التحصيلات: كل تحصيل صف بتاريخه ومرجعه وطريقة دفعه، والمحصّل على المستخلص مجموعها", en: "Collected amounts are derived from the collection log: every collection is a row with date, reference and method, and the IPC collected figure is their sum" },
+      { ar: "شارة تحذير على أي مستخلص يكون محصّله مختلفاً عن مجموع تحصيلاته، فلا يمر تعارض مالي بصمت", en: "A warning badge on any IPC whose collected amount differs from its collection log, so a money conflict never passes silently" },
       { ar: "خصم الدفعة المقدمة والمحجوز آلياً من نسب العقد", en: "Advance and retention deducted automatically from the contract percentages" },
       { ar: "ضريبة 15% وصافي المستحق لكل مستخلص", en: "15% VAT and net payable per IPC" },
       { ar: "مسار اعتماد ثلاثي يُنشأ تلقائياً مع كل مستخلص", en: "A three-step approval workflow created with every IPC" },
@@ -384,6 +400,10 @@ export const MODULES: GuideModule[] = [
     tagline: { ar: "سجل الموردين ومقاولي الباطن، وطلبات التسعير مع مقارنة العروض والترسية.", en: "Supplier and subcontractor registry, plus RFQs with quote comparison and award." },
     roles: { ar: "المشتريات وإدارة المشاريع والمدير العام", en: "Procurement, PMO and the GM" },
     capabilities: [
+      { ar: "تعديل المورد ومقاول الباطن من زر تعديل في صف كل منهما", en: "Edit a supplier or subcontractor from the Edit button on its row" },
+      { ar: "الرقم الضريبي للمورد ومقاول الباطن مطلوب لفاتورة الشراء المتوافقة مع زاتكا، ويُدقق بصيغة 15 رقماً", en: "A supplier and subcontractor VAT number is required for a ZATCA-compliant purchase invoice, validated at 15 digits" },
+      { ar: "أرشفة المورد أو مقاول الباطن واسترجاعه من زر السجلات المؤرشفة", en: "Archive a supplier or subcontractor and restore it from the Archived records toggle" },
+      { ar: "عرض السعر: تغيير الحالة بين قيد المقارنة والترسية والإغلاق والإلغاء، وتحديد تاريخ الاستحقاق", en: "RFQ: move the status between comparing, awarded, closed and cancelled, and set the due date" },
       { ar: "تصنيف المورد وتقييمه من 1 إلى 5", en: "Supplier category and a 1 to 5 rating" },
       { ar: "طلب تسعير بعدة عروض ثم مقارنة", en: "An RFQ with several quotes, then comparison" },
       { ar: "ترسية العرض الفائز مع تسجيل القرار", en: "Award the winning quote with the decision logged" },
@@ -398,6 +418,8 @@ export const MODULES: GuideModule[] = [
     tagline: { ar: "ملفات الموظفين وتوزيعهم على المشاريع وتنبيهات انتهاء الإقامة والتأمين.", en: "Employee files, project allocation, and iqama and insurance expiry alerts." },
     roles: { ar: "الموارد البشرية وإدارة المشاريع والمدير العام (الحقول الحساسة لهذه الأدوار فقط)", en: "HR, PMO and the GM (sensitive fields for these roles only)" },
     capabilities: [
+      { ar: "تعديل بيانات الموظف: الاسم والمسمى والقسم والمشروع المسند وتاريخ انتهاء الإقامة", en: "Edit an employee: name, job title, department, assigned project and iqama expiry" },
+      { ar: "أرشفة الموظف واسترجاعه من زر الموظفون المؤرشفون", en: "Archive an employee and restore from the Archived employees toggle" },
       { ar: "رقم وظيفي فريد وملف كامل لكل موظف", en: "A unique employee number and a full file per employee" },
       { ar: "توزيع الموظف على مشروع", en: "Allocation of an employee to a project" },
       { ar: "أيام متبقية للإقامة وتنبيه خلال 30 يوماً", en: "Days left on the iqama, with an alert inside 30 days" },
@@ -413,6 +435,8 @@ export const MODULES: GuideModule[] = [
     tagline: { ar: "مستودع موحد لكل مشروع، وترقيم مسلسل للخطابات الصادرة والواردة، وروابط Google Drive.", en: "One archive per project, serial-numbered outgoing and incoming letters, and Google Drive links." },
     roles: { ar: "كل الأدوار ما عدا العميل في التعديل (العميل يرى المصرح له فقط)", en: "Every role except the client for edits (the client sees only what is shared)" },
     capabilities: [
+      { ar: "تعديل موضوع الخطاب وجهته من زر تعديل؛ الرقم المسلسل والاتجاه والتاريخ لا تتغير بعد الإصدار", en: "Edit a letter subject and party from its Edit button; the serial, direction and date never change after issue" },
+      { ar: "ترقيم موحد بأربع خانات يكمل بعد أعلى رقم قائم في السجل، فلا يتكرر رقم ولا يعود العد للخلف", en: "Uniform four-digit numbering that continues after the highest number in the register, so no number repeats and the counter never goes back" },
       { ar: "تبويبان: الوثائق والمخططات، والمراسلات المسلسلة", en: "Two tabs: documents and drawings, and serial correspondence" },
       { ar: "رقم مسلسل تلقائي: SMBA-OUT / SMBA-IN / DOC", en: "Automatic serial: SMBA-OUT, SMBA-IN and DOC" },
       { ar: "تصنيف الوثيقة وإصدارها ووسومها", en: "Category, revision and tags per document" },
@@ -429,6 +453,8 @@ export const MODULES: GuideModule[] = [
     tagline: { ar: "محرك اعتماد ثلاثي: إدارة المشاريع ثم مدير المشروع ثم المدير العام.", en: "A three-step approval engine: PMO, then project manager, then the general manager." },
     roles: { ar: "كل من يملك صلاحية عرض أو اعتماد الموافقات، وكل خطوة تُنفَّذ بدورها", en: "Anyone with approvals view or approve; each step must be taken by its own role" },
     capabilities: [
+      { ar: "كل مسار يعرض خطواته وأدوارها والقرار في كل خطوة، والاعتماد يتقدم خطوة خطوة حتى الإغلاق", en: "Every workflow shows its steps, roles and each step decision; approving advances one step at a time to closure" },
+      { ar: "إلغاء مسار اعتماد معلّق من الشاشة نفسها مع سبب، ويبقى السجل في سجل التدقيق", en: "Cancel a pending approval workflow from the same screen with a reason, and the record stays in the audit log" },
       { ar: "مسار يُنشأ تلقائياً مع كل مستخلص", en: "A workflow created automatically with every IPC" },
       { ar: "رفض أو اعتماد مع تعليق إلزامي اختياري", en: "Approve or reject with an optional comment" },
       { ar: "مزامنة القرار النهائي مع المستخلص أو أمر التغيير", en: "The final decision syncs back to the IPC or change order" },
@@ -444,6 +470,8 @@ export const MODULES: GuideModule[] = [
     tagline: { ar: "إدارة المستخدمين، إسناد المشاريع، مصفوفة الصلاحيات، وسجل التدقيق الكامل.", en: "User management, project assignment, the permission matrix and the full audit log." },
     roles: { ar: "المدير العام ومن يملك صلاحية إدارة الأمان", en: "The GM and anyone with security administration" },
     capabilities: [
+      { ar: "لوحة فحص تكامل البيانات: تقرأ من قاعدة البيانات مباشرة وتعرض كل تعارض بدرجته وعدده ونموذج منه ورابط للشاشة المعنية", en: "Data integrity panel: reads the database directly and shows every conflict with its severity, count, a sample and a link to the screen" },
+      { ar: "أي شاشة تفقد جلستها تحوّلك إلى تسجيل الدخول بدل أن تنتظر بلا نهاية", en: "A screen that loses its session sends you to sign-in instead of waiting forever" },
       { ar: "إنشاء مستخدم بدور وكلمة مرور تحقق الشرط", en: "Create a user with a role and a password that meets the rule" },
       { ar: "إسناد المشاريع لكل مستخدم", en: "Assign projects to each user" },
       { ar: "تفعيل أو تعطيل أي صلاحية لكل دور", en: "Toggle any permission for any role" },
@@ -521,14 +549,28 @@ export const FAQ: GuideFaq[] = [
   {
     q: { ar: "لماذا لا أستطيع إضافة عقد على مشروع؟", en: "Why can't I add a contract to a project?" },
     a: {
-      ar: "كل مشروع يقبل عقداً نشطاً واحداً فقط. وإذا كان على المشروع عقد نشط، فأرشف العقد القديم أو اختر مشروعاً آخر من قائمة المشاريع المتاحة.",
+      ar: "كل مشروع يقبل عقداً نشطاً واحداً فقط. إذا كان على المشروع عقد نشط فأرشف العقد القديم أو اختر مشروعاً آخر، وإذا كان المشروع جديداً فأنشئه أولاً من زر مشروع جديد في شاشة المشاريع ثم أنشئ العقد عليه.",
       en: "A project accepts only one active contract. If it already has one, archive the old contract or pick another project from the available list.",
+    },
+  },
+  {
+    q: { ar: "كيف أتأكد أن بيانات النظام سليمة قبل أي عرض؟", en: "How do I confirm the data is sound before a demo?" },
+    a: {
+      ar: "افتح شاشة الصلاحيات والأمان، وفي أعلاها لوحة فحص تكامل البيانات. تقرأ من قاعدة البيانات مباشرة وتعرض كل تعارض بدرجته وعدده ونموذج منه ورابط للشاشة المعنية: صف بلا والد، مال معلّق على سجل مؤرشف، محصّل لا يطابق سجل التحصيلات، عقود بلا جدول دفعات، وأرقام ضريبية ناقصة. اضغط إعادة الفحص بعد أي معالجة، والهدف أن تبقى البنود العالية والمتوسطة صفراً.",
+      en: "Open Security & Permissions: the data integrity panel sits at the top. It reads the database directly and lists every conflict with its severity, count, a sample and a link to the screen: rows with a missing parent, money on an archived record, a collected amount that disagrees with the collection log, contracts without a payment schedule, and missing VAT numbers. Press Re-check after any fix; the high and medium lines should stay at zero.",
+    },
+  },
+  {
+    q: { ar: "لماذا يبدأ رقم الخطاب الجديد من رقم أعلى من آخر خطاب رأيته؟", en: "Why does a new letter start from a higher number than the last one I saw?" },
+    a: {
+      ar: "الترقيم لا يعتمد على العدّاد الداخلي فقط، بل يأخذ أعلى رقم موجود فعلاً في سجل الخطابات ثم يزيد واحداً. هذا يمنع تكرار رقم صادر حتى لو كانت هناك خطابات قديمة بأرقام أكبر، والأرقام القديمة لا تتغير.",
+      en: "Numbering is not taken from an internal counter alone: it reads the highest number actually present in the letter register and adds one. That prevents a duplicate outgoing number even when older letters carry larger numbers, and existing numbers never change.",
     },
   },
   {
     q: { ar: "هل الأرشفة تحذف البيانات نهائياً؟", en: "Does archiving delete data permanently?" },
     a: {
-      ar: "لا. الأرشفة تخفي السجل من القوائم والتقارير، وتبقى البيانات والعلاقات في قاعدة البيانات ويمكن الرجوع إليها منها مباشرة. ولا تظهر المشاريع المؤرشفة في قوائم اختيار المشاريع في التقارير اليومية أو إسناد المستخدمين، ويظهر عرض السعر المرتبط بمشروع مؤرشف بشارة تحذير.",
+      ar: "لا. الأرشفة تخفي السجل من القوائم والتقارير، ويبقى الصف وعلاقاته في قاعدة البيانات، ولكل شاشة زر أرشيف يعرض المؤرشف ومنه زر استرجاع يعيد السجل كما كان. ولا تظهر المشاريع المؤرشفة في قوائم اختيار المشاريع في التقارير اليومية أو إسناد المستخدمين.",
       en: "No. Archiving hides the record from lists and reports, but the row and its relations stay in the database and can be recovered directly.",
     },
   },
