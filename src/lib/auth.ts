@@ -110,11 +110,16 @@ export async function getSessionUser(): Promise<AuthenticatedUser | null> {
   const payload = await verifySessionToken(token);
   if (!payload) return null;
 
-  const [user] = await db
-    .select()
-    .from(users)
-    .where(eq(users.id, payload.userId))
-    .limit(1);
+  // The reads below are independent, so they share one round trip instead of two:
+  // on a serverless function each database call costs a full HTTPS round trip.
+  const [[user], memberships, permsByRole] = await Promise.all([
+    db.select().from(users).where(eq(users.id, payload.userId)).limit(1),
+    db
+      .select({ projectId: projectMembers.projectId })
+      .from(projectMembers)
+      .where(eq(projectMembers.userId, payload.userId)),
+    getRolePermissionsList(payload.roleCode),
+  ]);
 
   if (!user || !user.isActive) return null;
   // A token issued before the last sign-out carries an older version and is refused here,
@@ -122,11 +127,8 @@ export async function getSessionUser(): Promise<AuthenticatedUser | null> {
   if ((payload.sv ?? 0) !== (user.sessionVersion ?? 0)) return null;
 
   const roleCode = user.roleCode as RoleCode;
-  const perms = await getRolePermissionsList(roleCode);
-  const memberships = await db
-    .select({ projectId: projectMembers.projectId })
-    .from(projectMembers)
-    .where(eq(projectMembers.userId, user.id));
+  // The matrix may have changed since the token was issued; trust the row, not the token.
+  const perms = roleCode === payload.roleCode ? permsByRole : await getRolePermissionsList(roleCode);
 
   return {
     id: user.id,

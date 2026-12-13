@@ -66,6 +66,7 @@ export async function GET() {
       scopedDocs,
       scopedCorr,
       scopedNotifs,
+      scopedSchedules,
     ] = await Promise.all([
       projIds.length > 0
         ? db.select().from(contracts).where(and(inArray(contracts.projectId, projIds), eq(contracts.isArchived, false)))
@@ -91,20 +92,8 @@ export async function GET() {
         .where(or(eq(notifications.targetRole, user.roleCode), isNull(notifications.targetRole)))
         .orderBy(desc(notifications.id))
         .limit(20),
-    ]);
-
-    // Dashboard insight blocks: every figure below is computed from rows the app already
-    // stores (IPC amounts, payment schedule, guarantees, tenders, change orders, contracts).
-    // Nothing here estimates cost, cash flow or payroll, because no ledger backs those.
-    const canSeeHr = hasPermission(user, "hr", "view");
-    const [
-      scopedSchedules,
-      scopedTenders,
-      scopedChangeOrders,
-      scopedClients,
-      vatRows,
-      hrList,
-    ] = await Promise.all([
+      // Payment milestones for the projects in scope, resolved in SQL so this read does not
+      // have to wait for the contract list above.
       projIds.length > 0
         ? db
             .select()
@@ -112,10 +101,26 @@ export async function GET() {
             .where(
               inArray(
                 paymentSchedule.contractId,
-                scopedContracts.map((c) => c.id).length > 0 ? scopedContracts.map((c) => c.id) : [-1]
+                db
+                  .select({ id: contracts.id })
+                  .from(contracts)
+                  .where(and(inArray(contracts.projectId, projIds), eq(contracts.isArchived, false)))
               )
             )
         : Promise.resolve([]),
+    ]);
+
+    // Dashboard insight blocks: every figure below is computed from rows the app already
+    // stores (IPC amounts, payment schedule, guarantees, tenders, change orders, contracts).
+    // Nothing here estimates cost, cash flow or payroll, because no ledger backs those.
+    const canSeeHr = hasPermission(user, "hr", "view");
+    const [
+      scopedTenders,
+      scopedChangeOrders,
+      scopedClients,
+      vatRows,
+      hrList,
+    ] = await Promise.all([
       db.select().from(tenders).where(eq(tenders.isArchived, false)),
       db.select().from(changeOrders),
       db.select().from(clients),
