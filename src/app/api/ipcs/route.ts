@@ -63,7 +63,7 @@ export async function GET() {
             ))
             .where(and(eq(approvalsWorkflow.entityType, "ipc"), inArray(ipcs.projectId, projIds), eq(ipcs.isArchived, false)))
             .orderBy(desc(approvalsWorkflow.id), desc(approvalSteps.id)) : [],
-          db.select().from(collections).where(inArray(collections.projectId, projIds)).orderBy(desc(collections.id)),
+          db.select().from(collections).where(and(inArray(collections.projectId, projIds), eq(collections.isArchived, false))).orderBy(desc(collections.id)),
         ])
       : [[], [], []];
     const projMap = new Map(allProjects.map((p) => [p.id, p]));
@@ -316,7 +316,7 @@ export async function PATCH(request: Request) {
       const [ledger] = await tx
         .select({ total: sql<string>`coalesce(sum(${collections.amount}), 0)` })
         .from(collections)
-        .where(eq(collections.ipcId, ipcId));
+        .where(and(eq(collections.ipcId, ipcId), eq(collections.isArchived, false)));
       const ledgerTotal = Number(ledger?.total ?? 0);
       const derivedStatus =
         ledgerTotal >= Number(existing.netPayable)

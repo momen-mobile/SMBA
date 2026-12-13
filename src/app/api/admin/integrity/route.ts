@@ -67,7 +67,7 @@ export async function GET() {
     const paidMismatch = await rows(sql`
       select i.id, i.ipc_no, i.paid_amount, coalesce(sum(c.amount), 0) as ledger
       from ipcs i
-      left join collections c on c.ipc_id = i.id
+      left join collections c on c.ipc_id = i.id and c.is_archived = false
       group by i.id, i.ipc_no, i.paid_amount
       having coalesce(sum(c.amount), 0) <> i.paid_amount
       order by i.id`);
@@ -91,7 +91,7 @@ export async function GET() {
       select i.id, i.ipc_no, count(c.id) as n, coalesce(sum(c.amount), 0) as total
       from collections c
       join ipcs i on i.id = c.ipc_id
-      where i.is_archived = true
+      where i.is_archived = true and c.is_archived = false
       group by i.id, i.ipc_no
       order by i.id`);
     findings.push({

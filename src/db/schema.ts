@@ -477,6 +477,7 @@ export const collections = pgTable(
     referenceNo: varchar("reference_no", { length: 64 }),
     paymentMethod: varchar("payment_method", { length: 32 }).default("bank_transfer").notNull(),
     notes: text("notes"),
+    isArchived: boolean("is_archived").default(false).notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (t) => [index("idx_coll_ipc").on(t.ipcId)]
