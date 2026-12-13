@@ -216,12 +216,12 @@ export default function GuidePage() {
               </div>
               <h1 className="text-2xl lg:text-3xl font-extrabold text-foreground leading-tight">
                 {locale === "ar"
-                  ? "كل شاشة في النظام، إيه اللي بتعمله وإزاي تستخدمها صح"
+                  ? "كل شاشة في النظام: وظيفتها وطريقة استخدامها الصحيحة"
                   : "Every screen in the system: what it does and how to use it right"}
               </h1>
               <p className="text-sm lg:text-base text-muted-foreground leading-relaxed">
                 {locale === "ar"
-                  ? "دليل واحد يغطي الدورة الكاملة من المناقصة لحد الاستلام النهائي: الأدوار والصلاحيات، حسابات عرض السعر والمستخلص بالأرقام، مسار الاعتماد، الوثائق، والأمان. مكتوب من الكود الفعلي مش من وصف نظري."
+                  ? "دليل واحد يغطي الدورة الكاملة من المناقصة حتى الاستلام النهائي: الأدوار والصلاحيات، وحسابات عرض السعر والمستخلص بالأرقام، ومسار الاعتماد، والوثائق، والأمان. مكتوب من الكود الفعلي لا من وصف نظري."
                   : "One guide covering the full lifecycle from tender to final handover: roles and permissions, quotation and IPC maths with real numbers, the approval chain, documents and security. Written from the actual code, not from a pitch deck."}
               </p>
             </div>
@@ -352,7 +352,7 @@ export default function GuidePage() {
           <Section id="overview" title={SECTIONS[0].title} icon={Compass} locale={locale} onCopy={copyAnchor}>
             <p className="text-sm leading-relaxed text-foreground/85">
               {locale === "ar"
-                ? "النظام بيغطي دورة حياة المشروع كاملة في منصة واحدة، وكل مرحلة بترحّل بياناتها للمرحلة اللي بعدها بدل ما تتكتب تاني: المناقصة بتحوّل لعرض سعر، العرض الفائز بيتحول لعقد ومشروع بضغطة واحدة، المشروع بيستقبل تقارير يومية ومستخلصات، والمستخلص بيخصم الدفعة المقدمة والمحجوز من نسب العقد نفسها."
+                ? "يغطي النظام دورة حياة المشروع كاملة في منصة واحدة، وكل مرحلة تنقل بياناتها إلى المرحلة التالية بدلاً من إعادة كتابتها: المناقصة تتحول إلى عرض سعر، والعرض الفائز يتحول إلى عقد ومشروع بضغطة واحدة، ويستقبل المشروع تقارير يومية ومستخلصات، ويخصم المستخلص الدفعة المقدمة والمحجوز من نسب العقد نفسها."
                 : "The system covers the full project lifecycle in one place, and each stage carries its data forward instead of being retyped: a tender becomes a quotation, the winning quotation converts into a contract and a project in one click, the project receives daily reports and IPCs, and each IPC deducts advance and retention straight from the contract percentages."}
             </p>
 
@@ -522,7 +522,7 @@ export default function GuidePage() {
           <Section id="modules" title={SECTIONS[3].title} icon={LayoutGrid} locale={locale} onCopy={copyAnchor}>
             <p className="text-sm leading-relaxed text-foreground/85">
               {locale === "ar"
-                ? "كل شاشة تحت بندها في القائمة الجانبية: الغرض منها، اللي تقدر تعمله فيها، ومين له حق الوصول. اضغط على اسم الشاشة للانتقال إليها مباشرة."
+                ? "كل شاشة تحت بندها في القائمة الجانبية: الغرض منها، وما يمكنك تنفيذه فيها، ومن له حق الوصول إليها. اضغط على اسم الشاشة للانتقال إليها مباشرة."
                 : "Every screen under its sidebar group: what it is for, what you can do there, and who can reach it. Click a screen name to jump straight to it."}
             </p>
 
@@ -553,7 +553,7 @@ export default function GuidePage() {
           <Section id="commercial" title={SECTIONS[4].title} icon={Calculator} locale={locale} onCopy={copyAnchor}>
             <p className="text-sm leading-relaxed text-foreground/85">
               {locale === "ar"
-                ? "سعر البند مش رقم بتكتبه، هو ناتج تحليل تكلفة: مواد + عمالة + معدات + مقاول باطن + مصاريف، وبعدها تُضاف نسب المصاريف الإدارية والربح والاحتياطي، ثم الضريبة على إجمالي العرض."
+                ? "سعر البند ليس رقماً تكتبه، بل ناتج تحليل تكلفة: مواد + عمالة + معدات + مقاول باطن + مصاريف، ثم تُضاف نسب المصاريف الإدارية والربح والاحتياطي، ثم الضريبة على إجمالي العرض."
                 : "An item price is not a number you type; it is the result of a cost build-up: materials + labour + equipment + subcontractor + expenses, then overhead, profit and contingency percentages, then VAT on the whole quotation."}
             </p>
 
@@ -608,7 +608,7 @@ export default function GuidePage() {
                 {
                   t: { ar: "أنواع العقود الأربعة", en: "The four contract types" },
                   d: {
-                    ar: "مقطوعية، أسعار وحدات، تكلفة + نسبة، تسليم مفتاح. كل نوع بيحدد إزاي تُقرأ قيمة العقد عند حساب المستخلص.",
+                    ar: "مقطوعية، أسعار وحدات، تكلفة + نسبة، تسليم مفتاح. كل نوع يحدد كيفية قراءة قيمة العقد عند حساب المستخلص.",
                     en: "Lump sum, unit price, cost-plus and turnkey. The type frames how the contract value is read when an IPC is calculated.",
                   },
                 },
@@ -632,7 +632,7 @@ export default function GuidePage() {
           <Section id="ipc" title={SECTIONS[5].title} icon={Receipt} locale={locale} onCopy={copyAnchor}>
             <p className="text-sm leading-relaxed text-foreground/85">
               {locale === "ar"
-                ? "المستخلص هو المطالبة الدورية بقيمة الأعمال. النظام بيحسبه من نسب العقد، مش بإدخال يدوي: خصم الدفعة المقدمة بنسبتها مع سقف إجمالي، خصم المحجوز بنسبته، إضافة أوامر التغيير، ثم ضريبة 15% على الصافي."
+                ? "المستخلص هو المطالبة الدورية بقيمة الأعمال. يحسبه النظام من نسب العقد لا بإدخال يدوي: خصم الدفعة المقدمة بنسبتها مع سقف إجمالي، وخصم المحجوز بنسبته، وإضافة أوامر التغيير، ثم ضريبة 15% على الصافي. وتعرض قائمة المستخلصات لكل مستخلص الدفعة المقدمة والمحجوز وصافي ما قبل الضريبة وقيمة الضريبة وصافي المستحق."
                 : "An IPC is the periodic claim for work done. The system derives it from the contract percentages rather than manual entry: advance deducted at its rate with a total cap, retention at its rate, change orders added, then 15% VAT on the net."}
             </p>
 

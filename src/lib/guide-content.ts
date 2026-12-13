@@ -372,6 +372,7 @@ export const MODULES: GuideModule[] = [
       { ar: "قيمة مالية أو أيام تمديد أو الاثنان", en: "A monetary value, extension days, or both" },
       { ar: "ترقيم مسلسل تلقائي (CO-YYYY-001)", en: "Automatic serial numbering (CO-YYYY-001)" },
       { ar: "حالة معلق ثم معتمد أو مرفوض", en: "Pending, then approved or rejected" },
+      { ar: "مسار اعتماد من ثلاث خطوات يُنشأ تلقائياً مع أمر التغيير، ويظهر في محرك الموافقات ومركز التنبيهات حتى يُعتمد أو يُرفض، ويُغلق تلقائياً بعد البت فيه", en: "A three-step approval workflow is created automatically with the change order, appears in the approvals engine and the alert centre until it is decided, and is closed automatically once decided" },
     ],
   },
   {
@@ -490,9 +491,16 @@ export const MODULE_GROUPS: { key: GuideModule["group"]; title: Bi; hint: Bi }[]
 
 export const FAQ: GuideFaq[] = [
   {
-    q: { ar: "ليه مش شايف صفحة معينة في القائمة الجانبية؟", en: "Why is a page missing from the sidebar?" },
+    q: { ar: "ما الذي يحدث عند فتح صفحة محمية بدون تسجيل دخول؟", en: "What happens if I open a protected page while signed out?" },
     a: {
-      ar: "القائمة تُبنى من صلاحيات دورك على الخادم، فالصفحة تظهر فقط لو دورك يملك صلاحيتها. لو محتاجها، المدير العام يفعّلها من صفحة الصلاحيات والأمان.",
+      ar: "يعيد النظام توجيهك إلى صفحة تسجيل الدخول ويحفظ المسار المطلوب، ثم يعيدك إليه بعد نجاح الدخول بدلاً من نقلك إلى صفحة أخرى.",
+      en: "The app redirects you to the sign-in page, keeps the requested path, and returns you to it after a successful sign-in instead of taking you somewhere else.",
+    },
+  },
+  {
+    q: { ar: "لماذا لا تظهر صفحة معينة في القائمة الجانبية؟", en: "Why is a page missing from the sidebar?" },
+    a: {
+      ar: "القائمة تُبنى من صلاحيات دورك على الخادم، فلا تظهر الصفحة إلا إذا كان دورك يملك صلاحيتها. وإذا كنت تحتاجها، يفعّلها المدير العام من صفحة الصلاحيات والأمان.",
       en: "The sidebar is built from your role's server-side permissions, so a page appears only if your role holds its permission. If you need it, the GM enables it from the RBAC page.",
     },
   },
@@ -511,28 +519,28 @@ export const FAQ: GuideFaq[] = [
     },
   },
   {
-    q: { ar: "ليه مش قادر أضيف عقد على مشروع؟", en: "Why can't I add a contract to a project?" },
+    q: { ar: "لماذا لا أستطيع إضافة عقد على مشروع؟", en: "Why can't I add a contract to a project?" },
     a: {
-      ar: "كل مشروع يقبل عقداً نشطاً واحداً فقط. لو المشروع عليه عقد نشط، أرشف العقد القديم أو اختار مشروعاً آخر من قائمة المشاريع المتاحة.",
+      ar: "كل مشروع يقبل عقداً نشطاً واحداً فقط. وإذا كان على المشروع عقد نشط، فأرشف العقد القديم أو اختر مشروعاً آخر من قائمة المشاريع المتاحة.",
       en: "A project accepts only one active contract. If it already has one, archive the old contract or pick another project from the available list.",
     },
   },
   {
     q: { ar: "هل الأرشفة تحذف البيانات نهائياً؟", en: "Does archiving delete data permanently?" },
     a: {
-      ar: "لا. الأرشفة تخفي السجل من القوائم والتقارير لكن تبقى البيانات والعلاقات في قاعدة البيانات، ويمكن الرجوع لها من قاعدة البيانات مباشرة.",
+      ar: "لا. الأرشفة تخفي السجل من القوائم والتقارير، وتبقى البيانات والعلاقات في قاعدة البيانات ويمكن الرجوع إليها منها مباشرة. ولا تظهر المشاريع المؤرشفة في قوائم اختيار المشاريع في التقارير اليومية أو إسناد المستخدمين، ويظهر عرض السعر المرتبط بمشروع مؤرشف بشارة تحذير.",
       en: "No. Archiving hides the record from lists and reports, but the row and its relations stay in the database and can be recovered directly.",
     },
   },
   {
-    q: { ar: "إيه اللي يحصل لو ضغطت تحويل عرض السعر مرتين؟", en: "What happens if I convert a quotation twice?" },
+    q: { ar: "ماذا يحدث إذا نُفّذ تحويل عرض السعر مرتين؟", en: "What happens if I convert a quotation twice?" },
     a: {
-      ar: "التحويل مقفول بقفل على مستوى قاعدة البيانات: المحاولة الثانية ترجّع نفس المشروع والعقد الموجودين بدل إنشاء نسخة جديدة.",
+      ar: "التحويل مقفول بقفل على مستوى قاعدة البيانات: المحاولة الثانية تُعيد نفس المشروع والعقد الموجودين بدلاً من إنشاء نسخة جديدة.",
       en: "Conversion is guarded by a database-level lock: the second attempt returns the existing project and contract instead of creating a duplicate.",
     },
   },
   {
-    q: { ar: "التاريخ الهجري من فين؟", en: "Where does the Hijri date come from?" },
+    q: { ar: "من أين يأتي التاريخ الهجري؟", en: "Where does the Hijri date come from?" },
     a: {
       ar: "يُحسب تلقائياً بتقويم أم القرى ويظهر في الترويسة العليا بجانب الميلادي، ويُطبع على المستندات الرسمية.",
       en: "It is computed with the Umm al-Qura calendar and shown in the header next to the Gregorian date, and printed on official documents.",
