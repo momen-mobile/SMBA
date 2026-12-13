@@ -333,7 +333,6 @@ export default function ProjectsPage() {
           { key: "startDate", labelAr: "تاريخ البداية", labelEn: "Start date", type: "date", nullable: true },
           { key: "endDate", labelAr: "تاريخ النهاية", labelEn: "End date", type: "date", nullable: true },
           { key: "budgetCost", labelAr: "الميزانية", labelEn: "Budget cost", type: "number" },
-          { key: "notes", labelAr: "ملاحظات", labelEn: "Notes", type: "textarea", nullable: true },
         ]}
       />
 

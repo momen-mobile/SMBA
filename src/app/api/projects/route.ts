@@ -223,7 +223,6 @@ const projectUpdateSchema = z.object({
   startDate: z.string().min(8).nullable().optional(),
   endDate: z.string().min(8).nullable().optional(),
   budgetCost: z.coerce.number().min(0).optional(),
-  notes: z.string().nullable().optional(),
 });
 
 export async function PATCH(request: Request) {
