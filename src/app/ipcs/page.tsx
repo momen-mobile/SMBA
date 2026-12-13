@@ -7,7 +7,7 @@ import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { formatSAR, formatNumber, formatPercent } from "@/lib/dates";
-import { translateStatus } from "@/lib/i18n";
+import { translateRole, translateStatus } from "@/lib/i18n";
 
 interface IpcRow {
   id: number;
@@ -22,17 +22,25 @@ interface IpcRow {
   paidAmount: string;
   dueDate: string | null;
   status: string;
+  approvalWorkflow: { status: string; currentStep: number; currentRole: string | null } | null;
   project?: { code: string; nameAr: string; nameEn: string } | null;
 }
 
 export default function IpcsPage() {
-  const { locale, showToast } = useApp();
+  const { locale, showToast, user } = useApp();
+  const canViewApprovals = user?.roleCode === "GeneralManager" ||
+    user?.permissions.some((permission) => permission === "approvals:view" || permission === "approvals:approve");
   const [ipcs, setIpcs] = useState<IpcRow[]>([]);
   const [projects, setProjects] = useState<{ id: number; code: string; nameAr: string; nameEn: string }[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [loginRequired, setLoginRequired] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [query, setQuery] = useState("");
+  const [projectFilter, setProjectFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
   const [showAdd, setShowAdd] = useState(false);
-  const [form, setForm] = useState({ projectId: "", currentAmount: "500000", ipcType: "interim" });
+  const [form, setForm] = useState({ projectId: "", currentAmount: "", ipcType: "interim" });
   const [collectTarget, setCollectTarget] = useState<IpcRow | null>(null);
   const [collectForm, setCollectForm] = useState({ amount: "", method: "bank_transfer", referenceNo: "" });
   const [archiveTarget, setArchiveTarget] = useState<IpcRow | null>(null);
@@ -40,9 +48,11 @@ export default function IpcsPage() {
   async function loadData() {
     setLoading(true);
     setError(null);
+    setLoginRequired(false);
     try {
       const res = await fetch("/api/ipcs");
       if (res.status === 401 || res.status === 403) {
+        setLoginRequired(res.status === 401);
         setError(
           locale === "ar"
             ? "صلاحية المستخلصات والتحصيل متاحة للإدارة والمالية ومديري المشاريع فقط."
@@ -50,6 +60,7 @@ export default function IpcsPage() {
         );
         return;
       }
+      if (!res.ok) throw new Error();
       const json = await res.json();
       setIpcs(json.data ?? []);
       const projs = json.projects ?? [];
@@ -57,6 +68,8 @@ export default function IpcsPage() {
       if (projs.length > 0 && !form.projectId) {
         setForm((f) => ({ ...f, projectId: String(projs[0].id) }));
       }
+    } catch {
+      setError(locale === "ar" ? "تعذر تحميل المستخلصات. حاول مرة أخرى." : "Could not load IPCs. Try again.");
     } finally {
       setLoading(false);
     }
@@ -68,18 +81,27 @@ export default function IpcsPage() {
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/ipcs", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(form),
-    });
-    const json = await res.json();
-    if (res.ok) {
+    if (saving) return;
+    setSaving(true);
+    try {
+      const res = await fetch("/api/ipcs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || (locale === "ar" ? "تعذر إنشاء المستخلص" : "Could not create IPC"));
       showToast(locale === "ar" ? "تم إنشاء المستخلص بنجاح" : "IPC created successfully");
+      setForm((f) => ({ ...f, currentAmount: "" }));
+      setQuery("");
+      setProjectFilter("");
+      setStatusFilter("");
       setShowAdd(false);
-      loadData();
-    } else {
-      showToast(json.error || "تعذر إنشاء المستخلص", "error");
+      await loadData();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : (locale === "ar" ? "تعذر إنشاء المستخلص" : "Could not create IPC"), "error");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -139,11 +161,50 @@ export default function IpcsPage() {
       <div className="max-w-3xl mx-auto rounded-2xl border border-border bg-card p-8 text-center space-y-4">
         <Lock className="h-10 w-10 mx-auto text-accent" />
         <h1 className="text-lg font-bold">{error}</h1>
-        <Link href="/login" className="inline-flex px-5 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold">
-          {locale === "ar" ? "تسجيل الدخول" : "Sign In"}
-        </Link>
+        {loginRequired ? (
+          <Link href="/login" className="inline-flex px-5 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold">
+            {locale === "ar" ? "تسجيل الدخول" : "Sign In"}
+          </Link>
+        ) : <button onClick={() => void loadData()} className="inline-flex px-5 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold">
+          {locale === "ar" ? "إعادة المحاولة" : "Try again"}
+        </button>}
       </div>
     );
+  }
+
+  const statuses = [...new Set(ipcs.map((ipc) => ipc.status))];
+  const visibleIpcs = ipcs.filter((ipc) => (!query.trim() || ipc.ipcNo.toLowerCase().includes(query.trim().toLowerCase())) &&
+    (!projectFilter || String(ipc.projectId) === projectFilter) && (!statusFilter || ipc.status === statusFilter));
+
+  function renderStatus(ipc: IpcRow) {
+    const workflow = ipc.approvalWorkflow;
+    return <>
+      <span className="rounded-full bg-secondary px-2 py-0.5 text-secondary-foreground font-semibold">
+        {translateStatus(ipc.status, locale)}
+      </span>
+      {workflow && canViewApprovals && <div className="mt-2 space-y-1">
+        {workflow.status === "pending" && workflow.currentRole ? (
+          <div>{locale === "ar" ? "بانتظار" : "With"} {translateRole(workflow.currentRole, locale)} ({formatNumber(workflow.currentStep, locale)})</div>
+        ) : <div>{locale === "ar" ? "الاعتماد:" : "Approval:"} {translateStatus(workflow.status, locale)}</div>}
+        <Link href={`/approvals?ipc=${encodeURIComponent(ipc.ipcNo)}`} className="inline-block font-semibold text-primary underline underline-offset-2">
+          {locale === "ar" ? "مسار الاعتماد" : "Approval workflow"}
+        </Link>
+      </div>}
+    </>;
+  }
+
+  function renderActions(ipc: IpcRow) {
+    const archiveLabel = locale === "ar" ? "أرشفة" : "Archive";
+    return <div className="inline-flex flex-wrap items-center gap-2">
+      {(ipc.status === "approved" || ipc.status === "overdue") && Number(ipc.paidAmount) < Number(ipc.netPayable) && (
+        <button onClick={() => openCollectModal(ipc)} className="inline-flex min-h-11 items-center gap-1 px-2.5 rounded-lg bg-secondary text-secondary-foreground hover:bg-secondary/80 font-semibold">
+          <Banknote className="h-4 w-4" />{locale === "ar" ? "تحصيل" : "Collect"}
+        </button>
+      )}
+      <button onClick={() => setArchiveTarget(ipc)} title={archiveLabel} aria-label={archiveLabel} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg hover:bg-red-500/10 text-red-600">
+        <Archive className="h-4 w-4" />
+      </button>
+    </div>;
   }
 
   const totalPayable = ipcs.reduce((s, i) => s + Number(i.netPayable), 0);
@@ -198,18 +259,18 @@ export default function IpcsPage() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="rounded-2xl border border-border bg-card p-5">
           <div className="text-xs text-muted-foreground">{locale === "ar" ? "إجمالي صافي المستخلصات" : "Total Net Billed"}</div>
-          <div className="text-2xl font-extrabold mt-1">{formatSAR(totalPayable, locale)}</div>
+          <div className="text-2xl font-extrabold mt-1">{loading ? "…" : formatSAR(totalPayable, locale)}</div>
         </div>
         <div className="rounded-2xl border border-border bg-card p-5">
           <div className="text-xs text-muted-foreground">{locale === "ar" ? "المحصل فعلياً" : "Actual Collections"}</div>
-          <div className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1">{formatSAR(totalCollected, locale)}</div>
+          <div className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1">{loading ? "…" : formatSAR(totalCollected, locale)}</div>
         </div>
         <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-5 flex items-center justify-between">
           <div>
             <div className="text-xs font-semibold text-red-700 dark:text-red-300">
               {locale === "ar" ? "مستخلصات متأخرة السداد" : "Overdue IPCs"}
             </div>
-            <div className="text-2xl font-extrabold text-red-700 dark:text-red-300 mt-1">{formatNumber(overdueCount, locale)}</div>
+            <div className="text-2xl font-extrabold text-red-700 dark:text-red-300 mt-1">{loading ? "…" : formatNumber(overdueCount, locale)}</div>
           </div>
           <AlertTriangle className="h-6 w-6 text-red-600" />
         </div>
@@ -217,27 +278,65 @@ export default function IpcsPage() {
 
       {showAdd && (
         <form onSubmit={handleCreate} className="no-print rounded-2xl border border-border bg-card p-5 grid grid-cols-1 sm:grid-cols-4 gap-3">
-          <select value={form.projectId} onChange={(e) => setForm({ ...form, projectId: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm">
+          <select aria-label={locale === "ar" ? "المشروع" : "Project"} value={form.projectId} onChange={(e) => setForm({ ...form, projectId: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm">
             {projects.map((p) => (
               <option key={p.id} value={p.id}>{p.code} — {locale === "ar" ? p.nameAr : p.nameEn}</option>
             ))}
           </select>
-          <input type="number" required placeholder={locale === "ar" ? "قيمة الأعمال الحالية" : "Current Amount"} value={form.currentAmount} onChange={(e) => setForm({ ...form, currentAmount: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
-          <select value={form.ipcType} onChange={(e) => setForm({ ...form, ipcType: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm">
+          <input type="number" min="0.01" step="0.01" required aria-label={locale === "ar" ? "قيمة الأعمال الحالية" : "Current Amount"} placeholder={locale === "ar" ? "قيمة الأعمال الحالية" : "Current Amount"} value={form.currentAmount} onChange={(e) => setForm({ ...form, currentAmount: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
+          <select aria-label={locale === "ar" ? "نوع المستخلص" : "IPC type"} value={form.ipcType} onChange={(e) => setForm({ ...form, ipcType: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm">
             <option value="interim">{locale === "ar" ? "مستخلص جاري" : "Interim IPC"}</option>
             <option value="final">{locale === "ar" ? "مستخلص ختامي" : "Final IPC"}</option>
           </select>
-          <button type="submit" className="h-10 rounded-lg bg-primary text-primary-foreground text-sm font-semibold">
-            {locale === "ar" ? "إنشاء المستخلص" : "Create IPC"}
+          <button type="submit" disabled={saving || !form.projectId} className="h-10 disabled:opacity-60 rounded-lg bg-primary text-primary-foreground text-sm font-semibold">
+            {saving ? (locale === "ar" ? "جاري الإنشاء…" : "Creating…") : (locale === "ar" ? "إنشاء المستخلص" : "Create IPC")}
           </button>
         </form>
       )}
 
+      <section aria-label={locale === "ar" ? "تصفية المستخلصات" : "Filter IPCs"} className="no-print grid gap-3 sm:grid-cols-3">
+        <label className="grid gap-1 text-sm">{locale === "ar" ? "رقم المستخلص" : "IPC number"}
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} className="min-w-0 w-full rounded-lg border border-input bg-background px-3 h-11" placeholder="IPC-" />
+        </label>
+        <label className="grid gap-1 min-w-0 text-sm">{locale === "ar" ? "المشروع" : "Project"}
+          <select value={projectFilter} onChange={(e) => setProjectFilter(e.target.value)} className="min-w-0 w-full rounded-lg border border-input bg-background px-3 h-11">
+            <option value="">{locale === "ar" ? "كل المشاريع" : "All projects"}</option>
+            {projects.map((project) => <option key={project.id} value={project.id}>{project.code} · {locale === "ar" ? project.nameAr : project.nameEn}</option>)}
+          </select>
+        </label>
+        <label className="grid gap-1 text-sm">{locale === "ar" ? "حالة المستخلص" : "IPC status"}
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="min-w-0 w-full rounded-lg border border-input bg-background px-3 h-11">
+            <option value="">{locale === "ar" ? "كل الحالات" : "All statuses"}</option>
+            {statuses.map((status) => <option key={status} value={status}>{translateStatus(status, locale)}</option>)}
+          </select>
+        </label>
+      </section>
+
       <div className="rounded-2xl border border-border bg-card overflow-x-auto">
         {loading ? (
           <SmbaLoader compact messageAr="جاري تحميل المستخلصات والتحصيل..." messageEn="Loading IPCs & collections..." />
-        ) : (
-          <table className="w-full text-xs">
+        ) : visibleIpcs.length === 0 ? (
+          <p className="p-5 text-sm text-muted-foreground">{locale === "ar" ? (ipcs.length ? "لا توجد مستخلصات مطابقة للتصفية." : "لا توجد مستخلصات بعد.") : (ipcs.length ? "No IPCs match the filters." : "No IPCs yet.")}</p>
+        ) : <>
+          <ul className="divide-y divide-border md:hidden print:hidden">
+            {visibleIpcs.map((ipc) => (
+              <li key={ipc.id} className="p-4 space-y-3" data-ipc-ref={ipc.ipcNo}>
+                <div className="flex flex-wrap justify-between gap-x-3 gap-y-1">
+                  <bdi className="font-mono font-bold">{ipc.ipcNo}</bdi><bdi className="text-sm">{ipc.project?.code}</bdi>
+                </div>
+                <dl className="grid grid-cols-2 gap-3 text-sm">
+                  <div><dt className="text-muted-foreground">{locale === "ar" ? "الأعمال الحالية" : "Current"}</dt><dd>{formatSAR(ipc.currentAmount, locale)}</dd></div>
+                  <div><dt className="text-muted-foreground">{locale === "ar" ? "الضريبة" : "VAT"}</dt><dd>{formatSAR(ipc.vatAmount, locale)}</dd></div>
+                  <div><dt className="text-muted-foreground">{locale === "ar" ? "الصافي المستحق" : "Net payable"}</dt><dd className="font-bold">{formatSAR(ipc.netPayable, locale)}</dd></div>
+                  <div><dt className="text-muted-foreground">{locale === "ar" ? "المحصّل" : "Collected"}</dt><dd>{formatSAR(ipc.paidAmount, locale)}</dd></div>
+                </dl>
+                <div className="flex flex-wrap items-start justify-between gap-2 pt-2 border-t border-border">
+                  <div className="text-sm">{renderStatus(ipc)}</div>{renderActions(ipc)}
+                </div>
+              </li>
+            ))}
+          </ul>
+          <table className="hidden md:table print:table w-full text-xs">
             <thead className="bg-muted/60 border-b border-border">
               <tr>
                 <th className="p-3 text-start">{locale === "ar" ? "رقم المستخلص" : "IPC No."}</th>
@@ -251,7 +350,7 @@ export default function IpcsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {ipcs.map((ipc) => (
+              {visibleIpcs.map((ipc) => (
                 <tr key={ipc.id} className="hover:bg-muted/30">
                   <td className="p-3 font-mono font-semibold">{ipc.ipcNo}</td>
                   <td className="p-3">{ipc.project ? `${ipc.project.code}` : "-"}</td>
@@ -259,43 +358,13 @@ export default function IpcsPage() {
                   <td className="p-3 text-end font-mono">{formatSAR(ipc.vatAmount, locale)}</td>
                   <td className="p-3 text-end font-bold">{formatSAR(ipc.netPayable, locale)}</td>
                   <td className="p-3 text-end font-bold text-emerald-600">{formatSAR(ipc.paidAmount, locale)}</td>
-                  <td className="p-3 text-center">
-                    <span className={`px-2 py-0.5 rounded-full font-semibold ${
-                      ipc.status === "paid"
-                        ? "bg-emerald-500/15 text-emerald-700"
-                        : ipc.status === "overdue"
-                        ? "bg-red-500/15 text-red-700"
-                        : "bg-amber-500/15 text-amber-700"
-                    }`}>
-                      {translateStatus(ipc.status, locale)}
-                    </span>
-                  </td>
-                  <td className="p-3 text-center no-print">
-                    <div className="inline-flex items-center gap-1.5">
-                      {(ipc.status === "approved" || ipc.status === "overdue") &&
-                        Number(ipc.paidAmount) < Number(ipc.netPayable) && (
-                        <button
-                          onClick={() => openCollectModal(ipc)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-secondary text-secondary-foreground hover:bg-secondary/80 font-semibold"
-                        >
-                          <Banknote className="h-3.5 w-3.5" />
-                          <span>{locale === "ar" ? "تحصيل" : "Collect"}</span>
-                        </button>
-                      )}
-                      <button
-                        onClick={() => setArchiveTarget(ipc)}
-                        title={locale === "ar" ? "أرشفة" : "Archive"}
-                        className="p-1 rounded-lg hover:bg-red-500/10 text-red-600"
-                      >
-                        <Archive className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </td>
+                  <td className="p-3 text-center">{renderStatus(ipc)}</td>
+                  <td className="p-3 text-center no-print">{renderActions(ipc)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-        )}
+        </>}
       </div>
 
       {/* In-Page Collection Modal (T5) */}
