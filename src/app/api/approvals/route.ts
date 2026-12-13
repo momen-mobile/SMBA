@@ -47,6 +47,9 @@ export async function POST(request: Request) {
   try {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!hasPermission(user, "approvals", "approve")) {
+      return NextResponse.json({ error: "غير مصرح لك باعتماد الموافقات" }, { status: 403 });
+    }
 
     const body = await request.json();
     const workflowId = Number(body.workflowId);

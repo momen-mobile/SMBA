@@ -3,7 +3,7 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, documents, correspondence, projects } from "@/db";
 import { ensureOperationsSeeded } from "@/db/seed-operations";
-import { getSessionUser, logAudit } from "@/lib/auth";
+import { getSessionUser, hasPermission, logAudit } from "@/lib/auth";
 import { seesAllProjects } from "@/lib/rbac";
 import { formatSerial } from "@/lib/sequences";
 
@@ -26,6 +26,9 @@ export async function GET() {
     await ensureOperationsSeeded();
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!hasPermission(user, "documents", "view")) {
+      return NextResponse.json({ error: "غير مصرح لك بعرض الوثائق والمراسلات" }, { status: 403 });
+    }
 
     const allAccess = seesAllProjects(user.roleCode);
     const accessibleProjects = allAccess
@@ -72,8 +75,8 @@ export async function POST(request: Request) {
   try {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    if (user.roleCode === "ClientViewer") {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    if (!hasPermission(user, "documents", "view") || user.roleCode === "ClientViewer") {
+      return NextResponse.json({ error: "غير مصرح لك بإضافة وثيقة" }, { status: 403 });
     }
 
     const body = await request.json();
@@ -159,7 +162,7 @@ export async function PATCH(request: Request) {
   try {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    if (user.roleCode === "ClientViewer") {
+    if (!hasPermission(user, "documents", "view") || user.roleCode === "ClientViewer") {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
     const body = await request.json();
@@ -195,12 +198,22 @@ export async function DELETE(request: Request) {
   try {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    if (user.roleCode === "ClientViewer") {
+    if (!hasPermission(user, "documents", "view") || user.roleCode === "ClientViewer") {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
     const { searchParams } = new URL(request.url);
     const id = Number(searchParams.get("id"));
     if (!id) return NextResponse.json({ error: "Invalid id" }, { status: 400 });
+
+    const [existingDoc] = await db.select().from(documents).where(eq(documents.id, id)).limit(1);
+    if (!existingDoc) return NextResponse.json({ error: "الوثيقة غير موجودة" }, { status: 404 });
+    if (
+      !seesAllProjects(user.roleCode) &&
+      existingDoc.projectId &&
+      !user.assignedProjectIds.includes(existingDoc.projectId)
+    ) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
 
     const [updated] = await db
       .update(documents)

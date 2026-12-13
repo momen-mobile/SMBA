@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { and, eq, isNull } from "drizzle-orm";
 import { db, quotations, projects, contracts, boqItems, clients } from "@/db";
-import { getSessionUser, logAudit } from "@/lib/auth";
+import { getSessionUser, hasPermission, logAudit } from "@/lib/auth";
 import { formatSerial } from "@/lib/sequences";
 
 export async function POST(
@@ -12,11 +12,10 @@ export async function POST(
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     if (
-      user.roleCode !== "GeneralManager" &&
-      user.roleCode !== "ProjectsManagement" &&
-      user.roleCode !== "ProjectManager"
+      !hasPermission(user, "quotations", "view") ||
+      !["GeneralManager", "ProjectsManagement", "ProjectManager"].includes(user.roleCode)
     ) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      return NextResponse.json({ error: "غير مصرح لك بتحويل عروض الأسعار" }, { status: 403 });
     }
 
     const { id } = await context.params;

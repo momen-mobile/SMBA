@@ -118,8 +118,11 @@ export async function DELETE(request: Request) {
   try {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    if (!hasPermission(user, "hr", "view")) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    if (
+      !hasPermission(user, "hr", "view") ||
+      !["GeneralManager", "HR", "ProjectsManagement"].includes(user.roleCode)
+    ) {
+      return NextResponse.json({ error: "غير مصرح لك بأرشفة الموظفين" }, { status: 403 });
     }
     const { searchParams } = new URL(request.url);
     const id = Number(searchParams.get("id"));

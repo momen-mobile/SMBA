@@ -153,8 +153,11 @@ export async function DELETE(request: Request) {
   try {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    if (!hasPermission(user, "contracts", "view") || user.roleCode === "SiteEngineer") {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    const canArchiveContract =
+      hasPermission(user, "contracts", "view") &&
+      ["GeneralManager", "ProjectsManagement", "ProjectManager"].includes(user.roleCode);
+    if (!canArchiveContract) {
+      return NextResponse.json({ error: "غير مصرح لك بأرشفة العقود" }, { status: 403 });
     }
     const { searchParams } = new URL(request.url);
     const id = Number(searchParams.get("id"));

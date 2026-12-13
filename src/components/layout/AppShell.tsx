@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   Building2,
@@ -32,6 +32,8 @@ import {
   LogIn,
   LogOut,
   UserCheck,
+  BookOpen,
+  ArrowRight,
 } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { formatDualDate } from "@/lib/dates";
@@ -52,10 +54,49 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [dualDate, setDualDate] = useState<{ hijri: string; gregorian: string } | null>(null);
+  const router = useRouter();
+  const [navQuery, setNavQuery] = useState("");
+  const [navOpen, setNavOpen] = useState(false);
+  const navInputRef = useRef<HTMLInputElement | null>(null);
+  const [alerts, setAlerts] = useState<
+    { id: number; channel: string; titleAr: string; titleEn: string; messageAr: string; linkUrl: string | null }[]
+  >([]);
 
   useEffect(() => {
     setDualDate(formatDualDate(new Date(), locale));
   }, [locale]);
+
+  useEffect(() => {
+    if (!user) {
+      setAlerts([]);
+      return;
+    }
+    let cancelled = false;
+    fetch("/api/dashboards", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!cancelled && json?.notifications) setAlerts(json.notifications);
+      })
+      .catch(() => {
+        if (!cancelled) setAlerts([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        navInputRef.current?.focus();
+        setNavOpen(true);
+      }
+      if (e.key === "Escape") setNavOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const navGroups: { title: string; items: NavItem[] }[] = [
     {
@@ -64,6 +105,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         { href: user ? "/reports" : "/", labelKey: "dashboard", icon: LayoutDashboard },
         { href: "/company", labelKey: "companyProfile", icon: Building2 },
         { href: "/coverage", labelKey: "coverageMatrix", icon: Grid },
+        { href: "/guide", labelKey: "guide", icon: BookOpen },
       ],
     },
     {
@@ -103,6 +145,34 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       ],
     },
   ];
+
+  const canReach = (item: NavItem) => {
+    if (!item.requiredPerm) return true;
+    if (!user) return false;
+    if (user.roleCode === "GeneralManager") return true;
+    return user.permissions.includes(item.requiredPerm);
+  };
+
+  const searchableItems = navGroups.flatMap((group) =>
+    group.items
+      .filter(canReach)
+      .map((item) => ({
+        href: item.href,
+        label: String(t[item.labelKey]),
+        group: group.title,
+        icon: item.icon,
+      }))
+  );
+
+  const navTerm = navQuery.trim().toLowerCase();
+  const navMatches = navTerm
+    ? searchableItems.filter(
+        (item) =>
+          item.label.toLowerCase().includes(navTerm) ||
+          item.href.toLowerCase().includes(navTerm) ||
+          item.group.toLowerCase().includes(navTerm)
+      )
+    : searchableItems;
 
   if (pathname === "/login") {
     return <>{children}</>;
@@ -277,10 +347,69 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="relative max-w-md w-full hidden sm:block">
               <Search className="h-4 w-4 absolute top-1/2 -translate-y-1/2 start-3 text-muted-foreground" />
               <input
+                ref={navInputRef}
                 type="search"
-                placeholder={t.searchPlaceholder}
-                className="w-full h-9 ps-9 pe-3 rounded-lg bg-muted/60 border border-border text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                value={navQuery}
+                onChange={(e) => {
+                  setNavQuery(e.target.value);
+                  setNavOpen(true);
+                }}
+                onFocus={() => setNavOpen(true)}
+                onBlur={() => setTimeout(() => setNavOpen(false), 150)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && navMatches[0]) {
+                    router.push(navMatches[0].href);
+                    setNavOpen(false);
+                    setNavQuery("");
+                  }
+                }}
+                placeholder={t.searchPages}
+                aria-label={t.searchPages}
+                className="w-full h-9 ps-9 pe-16 rounded-lg bg-muted/60 border border-border text-sm focus:outline-none focus:ring-2 focus:ring-ring"
               />
+              <kbd className="hidden lg:block absolute top-1/2 -translate-y-1/2 end-2 text-[10px] font-mono px-1.5 py-0.5 rounded border border-border bg-card text-muted-foreground">
+                ⌘K
+              </kbd>
+
+              {navOpen && navTerm.length > 0 && (
+                <div className="absolute start-0 end-0 mt-2 rounded-xl bg-card border border-border shadow-lg p-1.5 z-50 max-h-80 overflow-y-auto">
+                  {navMatches.length === 0 ? (
+                    <div className="px-3 py-4 text-center text-xs text-muted-foreground space-y-2">
+                      <div>{t.noSearchResults}</div>
+                      <Link
+                        href={`/guide?q=${encodeURIComponent(navQuery.trim())}`}
+                        onClick={() => {
+                          setNavOpen(false);
+                          setNavQuery("");
+                        }}
+                        className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                      >
+                        <BookOpen className="h-3.5 w-3.5" />
+                        {locale === "ar" ? "ابحث داخل دليل الاستخدام" : "Search the user guide instead"}
+                      </Link>
+                    </div>
+                  ) : (
+                    navMatches.map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          onClick={() => {
+                            setNavOpen(false);
+                            setNavQuery("");
+                          }}
+                          className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-muted text-sm"
+                        >
+                          <Icon className="h-4 w-4 text-muted-foreground shrink-0" />
+                          <span className="flex-1 truncate">{item.label}</span>
+                          <span className="text-[10px] text-muted-foreground shrink-0">{item.group}</span>
+                        </Link>
+                      );
+                    })
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
@@ -298,18 +427,50 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 onClick={() => setNotifOpen((v) => !v)}
                 className="p-2 rounded-lg hover:bg-muted border border-transparent hover:border-border transition-colors relative"
                 aria-label={t.notifications}
+                aria-expanded={notifOpen}
               >
                 <Bell className="h-4 w-4" />
-                <span className="absolute top-1.5 end-1.5 h-2 w-2 rounded-full bg-accent" />
+                {alerts.length > 0 && (
+                  <span className="absolute -top-1 -end-1 min-w-4 h-4 px-1 rounded-full bg-accent text-accent-foreground text-[10px] font-bold flex items-center justify-center">
+                    {alerts.length > 9 ? "9+" : alerts.length}
+                  </span>
+                )}
               </button>
               {notifOpen && (
-                <div className="absolute end-0 mt-2 w-72 rounded-xl bg-card border border-border shadow-lg p-3 z-50">
-                  <div className="font-semibold text-sm pb-2 border-b border-border">
-                    {t.notifications}
+                <div className="absolute end-0 mt-2 w-80 rounded-xl bg-card border border-border shadow-lg z-50 overflow-hidden">
+                  <div className="font-semibold text-sm px-3 py-2.5 border-b border-border flex items-center justify-between">
+                    <span>{t.notifications}</span>
+                    <span className="text-[11px] font-normal text-muted-foreground">{alerts.length}</span>
                   </div>
-                  <div className="py-6 text-center text-xs text-muted-foreground">
-                    {t.noNotifications}
+                  <div className="max-h-80 overflow-y-auto">
+                    {alerts.length === 0 ? (
+                      <div className="py-6 text-center text-xs text-muted-foreground">
+                        {t.noNotifications}
+                      </div>
+                    ) : (
+                      alerts.map((n) => (
+                        <Link
+                          key={n.id}
+                          href={n.linkUrl ?? "/reports"}
+                          onClick={() => setNotifOpen(false)}
+                          className="block px-3 py-2.5 border-b border-border last:border-0 hover:bg-muted text-xs"
+                        >
+                          <div className="font-bold text-foreground mb-0.5">
+                            {locale === "ar" ? n.titleAr : n.titleEn}
+                          </div>
+                          <div className="text-muted-foreground leading-relaxed">{n.messageAr}</div>
+                        </Link>
+                      ))
+                    )}
                   </div>
+                  <Link
+                    href="/reports"
+                    onClick={() => setNotifOpen(false)}
+                    className="flex items-center justify-center gap-1 px-3 py-2 text-[11px] font-semibold text-primary hover:bg-muted"
+                  >
+                    {locale === "ar" ? "كل التنبيهات" : "All alerts"}
+                    <ArrowRight className="h-3 w-3 rtl:rotate-180" />
+                  </Link>
                 </div>
               )}
             </div>

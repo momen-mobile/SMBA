@@ -91,6 +91,9 @@ export async function POST(request: Request) {
     if (!proj) {
       return NextResponse.json({ error: "المشروع غير موجود" }, { status: 400 });
     }
+    if (!seesAllProjects(user.roleCode) && !user.assignedProjectIds.includes(proj.id)) {
+      return NextResponse.json({ error: "غير مصرح لك بهذا المشروع" }, { status: 403 });
+    }
 
     // T13: Read advance & retention percentages from contract
     const [contract] = await db
@@ -215,6 +218,9 @@ export async function PATCH(request: Request) {
 
     const [existing] = await db.select().from(ipcs).where(eq(ipcs.id, ipcId)).limit(1);
     if (!existing) return NextResponse.json({ error: "المستخلص غير موجود" }, { status: 404 });
+    if (!seesAllProjects(user.roleCode) && !user.assignedProjectIds.includes(existing.projectId)) {
+      return NextResponse.json({ error: "غير مصرح لك بهذا المشروع" }, { status: 403 });
+    }
 
     // T3: Block collection before IPC is approved
     if (existing.status !== "approved" && existing.status !== "overdue") {
@@ -280,6 +286,12 @@ export async function DELETE(request: Request) {
     const { searchParams } = new URL(request.url);
     const id = Number(searchParams.get("id"));
     if (!id) return NextResponse.json({ error: "Invalid id" }, { status: 400 });
+
+    const [existingIpc] = await db.select().from(ipcs).where(eq(ipcs.id, id)).limit(1);
+    if (!existingIpc) return NextResponse.json({ error: "المستخلص غير موجود" }, { status: 404 });
+    if (!seesAllProjects(user.roleCode) && !user.assignedProjectIds.includes(existingIpc.projectId)) {
+      return NextResponse.json({ error: "غير مصرح لك بهذا المشروع" }, { status: 403 });
+    }
 
     const [updated] = await db
       .update(ipcs)

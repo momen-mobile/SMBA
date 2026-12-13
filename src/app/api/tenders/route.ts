@@ -49,8 +49,8 @@ export async function POST(request: Request) {
     await ensureCommercialSeeded();
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    if (user.roleCode === "ClientViewer" || user.roleCode === "SiteEngineer") {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    if (!hasPermission(user, "tenders", "view") || user.roleCode === "ClientViewer") {
+      return NextResponse.json({ error: "غير مصرح لك بإنشاء مناقصة" }, { status: 403 });
     }
 
     const body = await request.json();

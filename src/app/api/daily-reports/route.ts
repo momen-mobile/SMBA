@@ -3,7 +3,7 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db, dailyReports, projects } from "@/db";
 import { ensureExecutionSeeded } from "@/db/seed-execution";
-import { getSessionUser, logAudit } from "@/lib/auth";
+import { getSessionUser, hasPermission, logAudit } from "@/lib/auth";
 import { seesAllProjects } from "@/lib/rbac";
 import { formatSerial } from "@/lib/sequences";
 
@@ -26,6 +26,9 @@ export async function GET() {
     await ensureExecutionSeeded();
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!hasPermission(user, "projects", "view")) {
+      return NextResponse.json({ error: "غير مصرح لك بعرض التقارير اليومية" }, { status: 403 });
+    }
 
     const allAccess = seesAllProjects(user.roleCode);
     const accessibleProjects = allAccess
@@ -62,8 +65,8 @@ export async function POST(request: Request) {
     await ensureExecutionSeeded();
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    if (user.roleCode === "ClientViewer") {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    if (!hasPermission(user, "daily_reports", "create")) {
+      return NextResponse.json({ error: "غير مصرح لك بإنشاء تقرير يومي" }, { status: 403 });
     }
 
     const body = await request.json();

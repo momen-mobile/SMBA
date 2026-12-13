@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Grid, CheckCircle2, Clock, Sparkles } from "lucide-react";
+import { Grid, CheckCircle2, Clock, Sparkles, BookOpen } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { formatNumber } from "@/lib/dates";
 
@@ -123,6 +123,13 @@ export default function CoveragePage() {
             ? "ربط شفاف لكل ميزة مطلوبة بشاشتها الفعلية وحالتها الحقيقية في النظام"
             : "Transparent mapping of every feature to its live screen and actual status"}
         </p>
+        <Link
+          href="/guide"
+          className="no-print inline-flex items-center gap-1.5 mt-2 px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-muted text-xs font-semibold"
+        >
+          <BookOpen className="h-3.5 w-3.5 text-primary" />
+          {locale === "ar" ? "شرح كل شاشة بالتفصيل في دليل الاستخدام" : "Every screen explained in the user guide"}
+        </Link>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

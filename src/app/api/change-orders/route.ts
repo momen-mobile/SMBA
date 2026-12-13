@@ -46,8 +46,11 @@ export async function POST(request: Request) {
   try {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    if (user.roleCode === "ClientViewer" || !hasPermission(user, "contracts", "view")) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    const canRaiseChangeOrder =
+      hasPermission(user, "contracts", "view") &&
+      ["GeneralManager", "ProjectsManagement", "ProjectManager", "Finance"].includes(user.roleCode);
+    if (!canRaiseChangeOrder) {
+      return NextResponse.json({ error: "غير مصرح لك بإنشاء أمر تغيير" }, { status: 403 });
     }
 
     const body = await request.json();

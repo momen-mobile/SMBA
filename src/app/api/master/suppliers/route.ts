@@ -3,7 +3,7 @@ import { asc } from "drizzle-orm";
 import { z } from "zod";
 import { db, suppliers } from "@/db";
 import { ensureMasterSeeded } from "@/db/seed-master";
-import { getSessionUser, logAudit } from "@/lib/auth";
+import { getSessionUser, hasPermission, logAudit } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +25,9 @@ export async function GET() {
     await ensureMasterSeeded();
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!hasPermission(user, "procurement", "view") && !hasPermission(user, "admin", "manage")) {
+      return NextResponse.json({ error: "غير مصرح لك بعرض الموردين" }, { status: 403 });
+    }
 
     const data = await db.select().from(suppliers).orderBy(asc(suppliers.id));
     return NextResponse.json({ data });
@@ -39,8 +42,8 @@ export async function POST(request: Request) {
     await ensureMasterSeeded();
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    if (user.roleCode === "ClientViewer" || user.roleCode === "SiteEngineer") {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    if (!hasPermission(user, "procurement", "view") || user.roleCode === "ClientViewer" || user.roleCode === "SiteEngineer") {
+      return NextResponse.json({ error: "غير مصرح لك بإضافة الموردين" }, { status: 403 });
     }
 
     const body = await request.json();
