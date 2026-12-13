@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { FileCheck2, Lock, Archive } from "lucide-react";
+import { FileCheck2, Lock, Archive, Pencil } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -21,6 +21,7 @@ interface ContractRow {
   advancePct: string | null;
   retentionPct: string | null;
   status: string;
+  notes: string | null;
   client?: { nameAr: string; nameEn: string } | null;
 }
 
@@ -40,6 +41,68 @@ export default function ContractsPage() {
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
   const [archiveTarget, setArchiveTarget] = useState<ContractRow | null>(null);
+  const [editTarget, setEditTarget] = useState<ContractRow | null>(null);
+  const [editForm, setEditForm] = useState({
+    titleAr: "",
+    titleEn: "",
+    value: "",
+    durationDays: "",
+    advancePct: "",
+    retentionPct: "",
+    status: "active",
+    notes: "",
+  });
+  const [editError, setEditError] = useState<string | null>(null);
+  const [editSaving, setEditSaving] = useState(false);
+
+  function openEdit(c: ContractRow) {
+    setEditTarget(c);
+    setEditError(null);
+    setEditForm({
+      titleAr: c.titleAr,
+      titleEn: c.titleEn,
+      value: String(c.value ?? ""),
+      durationDays: String(c.durationDays ?? ""),
+      advancePct: String(c.advancePct ?? ""),
+      retentionPct: String(c.retentionPct ?? ""),
+      status: c.status,
+      notes: c.notes ?? "",
+    });
+  }
+
+  async function saveEdit() {
+    if (!editTarget) return;
+    setEditSaving(true);
+    setEditError(null);
+    try {
+      const res = await fetch("/api/contracts", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: editTarget.id,
+          titleAr: editForm.titleAr,
+          titleEn: editForm.titleEn,
+          value: editForm.value,
+          durationDays: editForm.durationDays,
+          advancePct: editForm.advancePct,
+          retentionPct: editForm.retentionPct,
+          status: editForm.status,
+          notes: editForm.notes,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setEditError(json.error ?? "تعذر الحفظ");
+        return;
+      }
+      setEditTarget(null);
+      loadContracts();
+    } catch {
+      setEditError("تعذر الاتصال بالخادم");
+    } finally {
+      setEditSaving(false);
+    }
+  }
   const [form, setForm] = useState({
     contractNo: "",
     titleAr: "",
@@ -245,13 +308,23 @@ export default function ContractsPage() {
                     </td>
                     {user && user.roleCode !== "ClientViewer" && user.roleCode !== "SiteEngineer" && (
                       <td className="p-3 text-center">
-                        <button
-                          onClick={() => setArchiveTarget(c)}
-                          title={locale === "ar" ? "أرشفة العقد" : "Archive Contract"}
-                          className="p-1.5 rounded-lg hover:bg-red-500/10 text-red-600"
-                        >
-                          <Archive className="h-4 w-4" />
-                        </button>
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            onClick={() => openEdit(c)}
+                            title={locale === "ar" ? "تعديل العقد" : "Edit Contract"}
+                            className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-border px-2 text-xs font-semibold hover:bg-muted"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                            {locale === "ar" ? "تعديل" : "Edit"}
+                          </button>
+                          <button
+                            onClick={() => setArchiveTarget(c)}
+                            title={locale === "ar" ? "أرشفة العقد" : "Archive Contract"}
+                            className="p-1.5 rounded-lg hover:bg-red-500/10 text-red-600"
+                          >
+                            <Archive className="h-4 w-4" />
+                          </button>
+                        </div>
                       </td>
                     )}
                   </tr>
@@ -261,6 +334,66 @@ export default function ContractsPage() {
           </table>
         )}
       </div>
+
+      {editTarget && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-5 space-y-3">
+            <div className="text-sm font-bold">
+              {locale === "ar" ? `تعديل العقد ${editTarget.contractNo}` : `Edit ${editTarget.contractNo}`}
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block text-xs font-semibold">
+                {locale === "ar" ? "العنوان (عربي)" : "Title (Arabic)"}
+                <input value={editForm.titleAr} onChange={(e) => setEditForm({ ...editForm, titleAr: e.target.value })} className="mt-1 w-full rounded-lg border border-input bg-background p-2 text-sm" />
+              </label>
+              <label className="block text-xs font-semibold">
+                {locale === "ar" ? "العنوان (إنجليزي)" : "Title (English)"}
+                <input value={editForm.titleEn} onChange={(e) => setEditForm({ ...editForm, titleEn: e.target.value })} className="mt-1 w-full rounded-lg border border-input bg-background p-2 text-sm" />
+              </label>
+              <label className="block text-xs font-semibold">
+                {locale === "ar" ? "قيمة العقد" : "Contract value"}
+                <input type="number" value={editForm.value} onChange={(e) => setEditForm({ ...editForm, value: e.target.value })} className="mt-1 w-full rounded-lg border border-input bg-background p-2 text-sm" />
+              </label>
+              <label className="block text-xs font-semibold">
+                {locale === "ar" ? "المدة (يوم)" : "Duration (days)"}
+                <input type="number" value={editForm.durationDays} onChange={(e) => setEditForm({ ...editForm, durationDays: e.target.value })} className="mt-1 w-full rounded-lg border border-input bg-background p-2 text-sm" />
+              </label>
+              <label className="block text-xs font-semibold">
+                {locale === "ar" ? "الدفعة المقدمة %" : "Advance %"}
+                <input type="number" value={editForm.advancePct} onChange={(e) => setEditForm({ ...editForm, advancePct: e.target.value })} className="mt-1 w-full rounded-lg border border-input bg-background p-2 text-sm" />
+              </label>
+              <label className="block text-xs font-semibold">
+                {locale === "ar" ? "المحجوز %" : "Retention %"}
+                <input type="number" value={editForm.retentionPct} onChange={(e) => setEditForm({ ...editForm, retentionPct: e.target.value })} className="mt-1 w-full rounded-lg border border-input bg-background p-2 text-sm" />
+              </label>
+            </div>
+            <p className="text-[11px] text-amber-700">
+              {locale === "ar"
+                ? "تغيير القيمة أو النسب يمس مستخلصات قادمة. المستخلصات المعتمدة سابقاً لا تتغير."
+                : "Changing value or percentages affects future IPCs. Already approved IPCs do not change."}
+            </p>
+            <label className="block text-xs font-semibold">
+              {locale === "ar" ? "الحالة" : "Status"}
+              <select value={editForm.status} onChange={(e) => setEditForm({ ...editForm, status: e.target.value })} className="mt-1 w-full rounded-lg border border-input bg-background p-2 text-sm">
+                <option value="draft">draft</option>
+                <option value="active">active</option>
+                <option value="suspended">suspended</option>
+                <option value="finished">finished</option>
+                <option value="closed">closed</option>
+              </select>
+            </label>
+            {editError && <div className="rounded-lg bg-red-500/10 p-2 text-xs text-red-700">{editError}</div>}
+            <div className="flex justify-end gap-2 pt-1">
+              <button onClick={() => setEditTarget(null)} className="rounded-lg border border-border px-3 py-2 text-xs font-semibold">
+                {locale === "ar" ? "إلغاء" : "Cancel"}
+              </button>
+              <button onClick={saveEdit} disabled={editSaving} className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-60">
+                {editSaving ? (locale === "ar" ? "جارٍ الحفظ…" : "Saving…") : locale === "ar" ? "حفظ" : "Save"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <ConfirmDialog
         open={Boolean(archiveTarget)}

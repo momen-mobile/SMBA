@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Receipt, Plus, Printer, Banknote, AlertTriangle, Lock, Archive } from "lucide-react";
+import { Receipt, Plus, Printer, Banknote, AlertTriangle, Lock, Archive, FileText } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -202,6 +202,9 @@ export default function IpcsPage() {
           <Banknote className="h-4 w-4" />{locale === "ar" ? "تحصيل" : "Collect"}
         </button>
       )}
+      <a href={`/ipcs/${ipc.id}/invoice`} className="inline-flex min-h-11 items-center gap-1 px-2.5 rounded-lg border border-border hover:bg-muted font-semibold">
+        <FileText className="h-4 w-4" />{locale === "ar" ? "فاتورة ضريبية" : "Tax invoice"}
+      </a>
       <button onClick={() => setArchiveTarget(ipc)} title={archiveLabel} aria-label={archiveLabel} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg hover:bg-red-500/10 text-red-600">
         <Archive className="h-4 w-4" />
       </button>

@@ -230,3 +230,61 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "تعذر أرشفة العقد" }, { status: 500 });
   }
 }
+
+const contractUpdateSchema = z.object({
+  isArchived: z.boolean().optional(),
+  id: z.coerce.number().int().positive(),
+  titleAr: z.string().min(2).max(255).optional(),
+  titleEn: z.string().min(2).max(255).optional(),
+  value: z.coerce.number().min(0).optional(),
+  durationDays: z.coerce.number().int().min(1).optional(),
+  advancePct: z.coerce.number().min(0).max(50).optional(),
+  retentionPct: z.coerce.number().min(0).max(25).optional(),
+  status: z.enum(["draft", "active", "suspended", "finished", "closed"]).optional(),
+  notes: z.string().nullable().optional(),
+});
+
+export async function PATCH(request: Request) {
+  try {
+    const user = await getSessionUser();
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!hasPermission(user, "contracts", "view")) {
+      return NextResponse.json({ error: "غير مصرح لك بالتعديل" }, { status: 403 });
+    }
+
+    const body = await request.json();
+    const parsed = contractUpdateSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "بيانات التعديل غير صالحة", details: parsed.error.flatten() },
+        { status: 400 }
+      );
+    }
+
+    const [row] = await db.select().from(contracts).where(eq(contracts.id, parsed.data.id)).limit(1);
+    if (!row) return NextResponse.json({ error: "السجل غير موجود" }, { status: 404 });
+
+    const { id, ...changes } = parsed.data;
+    const patch = Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined));
+    if (Object.keys(patch).length === 0) {
+      return NextResponse.json({ error: "لا يوجد ما يُعدَّل" }, { status: 400 });
+    }
+
+    const [updated] = await db.update(contracts).set(patch).where(eq(contracts.id, id)).returning();
+
+    await logAudit({
+      userId: user.id,
+      userEmail: user.email,
+      action: "UPDATE",
+      entityType: "contract",
+      entityId: String(id),
+      oldValues: row,
+      newValues: patch,
+    });
+
+    return NextResponse.json({ data: updated });
+  } catch (error) {
+    console.error("PATCH /api/contracts error:", error);
+    return NextResponse.json({ error: "تعذر تحديث السجل" }, { status: 500 });
+  }
+}

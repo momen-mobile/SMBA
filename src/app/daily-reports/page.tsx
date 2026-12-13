@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ClipboardList, Printer, Eraser, CheckCircle2, Lock } from "lucide-react";
+import { ClipboardList, Printer, Eraser, CheckCircle2, Lock, Pencil } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
 
@@ -14,6 +14,7 @@ interface DailyReportRow {
   laborCount: number;
   equipmentCount: number;
   workSummaryAr: string;
+  workSummaryEn: string | null;
   notes: string | null;
   signatureDataUrl: string | null;
   status: string;
@@ -27,6 +28,40 @@ export default function DailyReportsPage() {
   const [unauth, setUnauth] = useState(false);
   const [loading, setLoading] = useState(true);
   const [savedMsg, setSavedMsg] = useState(false);
+  const [editTarget, setEditTarget] = useState<DailyReportRow | null>(null);
+  const [editForm, setEditForm] = useState({ workSummaryAr: "", workSummaryEn: "", notes: "" });
+  const [editError, setEditError] = useState<string | null>(null);
+  const [editSaving, setEditSaving] = useState(false);
+
+  function openEdit(r: DailyReportRow) {
+    setEditTarget(r);
+    setEditError(null);
+    setEditForm({ workSummaryAr: r.workSummaryAr ?? "", workSummaryEn: r.workSummaryEn ?? "", notes: r.notes ?? "" });
+  }
+
+  async function saveEdit() {
+    if (!editTarget) return;
+    setEditSaving(true);
+    setEditError(null);
+    try {
+      const res = await fetch("/api/daily-reports", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: editTarget.id, ...editForm }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setEditError(json.error ?? "تعذر الحفظ");
+        return;
+      }
+      setEditTarget(null);
+      loadReports();
+    } catch {
+      setEditError("تعذر الاتصال بالخادم");
+    } finally {
+      setEditSaving(false);
+    }
+  }
   const [form, setForm] = useState({
     projectId: "",
     reportDate: new Date().toISOString().slice(0, 10),
@@ -298,9 +333,19 @@ export default function DailyReportsPage() {
                     </div>
                   </div>
                 </div>
-                <div className="text-xs font-semibold flex gap-3">
-                  <span>{locale === "ar" ? `عمالة: ${r.laborCount}` : `Labor: ${r.laborCount}`}</span>
-                  <span>{locale === "ar" ? `معدات: ${r.equipmentCount}` : `Equip: ${r.equipmentCount}`}</span>
+                <div className="flex items-center gap-3">
+                  <div className="text-xs font-semibold flex gap-3">
+                    <span>{locale === "ar" ? `عمالة: ${r.laborCount}` : `Labor: ${r.laborCount}`}</span>
+                    <span>{locale === "ar" ? `معدات: ${r.equipmentCount}` : `Equip: ${r.equipmentCount}`}</span>
+                  </div>
+                  <button
+                    onClick={() => openEdit(r)}
+                    aria-label={locale === "ar" ? "تعديل التقرير" : "Edit report"}
+                    className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-border px-2 text-xs font-semibold hover:bg-muted"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    {locale === "ar" ? "تعديل" : "Edit"}
+                  </button>
                 </div>
               </div>
               <p className="text-sm">{r.workSummaryAr}</p>
@@ -313,6 +358,56 @@ export default function DailyReportsPage() {
           ))
         )}
       </div>
+
+      {editTarget && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-5 space-y-3">
+            <div className="text-sm font-bold">
+              {locale === "ar" ? `تعديل التقرير ${editTarget.reportNo}` : `Edit ${editTarget.reportNo}`}
+            </div>
+            <label className="block text-xs font-semibold">
+              {locale === "ar" ? "ملخص الأعمال (عربي)" : "Work summary (Arabic)"}
+              <textarea
+                value={editForm.workSummaryAr}
+                onChange={(e) => setEditForm({ ...editForm, workSummaryAr: e.target.value })}
+                rows={3}
+                className="mt-1 w-full rounded-lg border border-input bg-background p-2 text-sm"
+              />
+            </label>
+            <label className="block text-xs font-semibold">
+              {locale === "ar" ? "ملخص الأعمال (إنجليزي)" : "Work summary (English)"}
+              <textarea
+                value={editForm.workSummaryEn}
+                onChange={(e) => setEditForm({ ...editForm, workSummaryEn: e.target.value })}
+                rows={2}
+                className="mt-1 w-full rounded-lg border border-input bg-background p-2 text-sm"
+              />
+            </label>
+            <label className="block text-xs font-semibold">
+              {locale === "ar" ? "ملاحظات" : "Notes"}
+              <textarea
+                value={editForm.notes}
+                onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })}
+                rows={2}
+                className="mt-1 w-full rounded-lg border border-input bg-background p-2 text-sm"
+              />
+            </label>
+            {editError && <div className="rounded-lg bg-red-500/10 p-2 text-xs text-red-700">{editError}</div>}
+            <div className="flex justify-end gap-2 pt-1">
+              <button onClick={() => setEditTarget(null)} className="rounded-lg border border-border px-3 py-2 text-xs font-semibold">
+                {locale === "ar" ? "إلغاء" : "Cancel"}
+              </button>
+              <button
+                onClick={saveEdit}
+                disabled={editSaving}
+                className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-60"
+              >
+                {editSaving ? (locale === "ar" ? "جارٍ الحفظ…" : "Saving…") : locale === "ar" ? "حفظ" : "Save"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

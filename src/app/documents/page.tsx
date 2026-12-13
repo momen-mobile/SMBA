@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { FolderOpen, Search, ExternalLink, Plus, Mail, Lock } from "lucide-react";
+import { FolderOpen, Search, ExternalLink, Plus, Mail, Lock, Pencil } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
 import { translateDocCategory } from "@/lib/i18n";
@@ -40,6 +40,40 @@ export default function DocumentsPage() {
   const [tab, setTab] = useState<"docs" | "letters">("docs");
   const [docs, setDocs] = useState<DocRow[]>([]);
   const [letters, setLetters] = useState<CorrRow[]>([]);
+  const [editLetter, setEditLetter] = useState<CorrRow | null>(null);
+  const [letterForm, setLetterForm] = useState({ subjectAr: "", subjectEn: "", partyName: "" });
+  const [letterError, setLetterError] = useState<string | null>(null);
+  const [letterSaving, setLetterSaving] = useState(false);
+
+  function openLetterEdit(l: CorrRow) {
+    setEditLetter(l);
+    setLetterError(null);
+    setLetterForm({ subjectAr: l.subjectAr, subjectEn: l.subjectEn, partyName: l.partyName });
+  }
+
+  async function saveLetter() {
+    if (!editLetter) return;
+    setLetterSaving(true);
+    setLetterError(null);
+    try {
+      const res = await fetch("/api/documents", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ letterId: editLetter.id, ...letterForm }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setLetterError(json.error ?? "تعذر الحفظ");
+        return;
+      }
+      setEditLetter(null);
+      loadData();
+    } catch {
+      setLetterError("تعذر الاتصال بالخادم");
+    } finally {
+      setLetterSaving(false);
+    }
+  }
   const [projects, setProjects] = useState<{ id: number; code: string; nameAr: string }[]>([]);
   const [search, setSearch] = useState("");
   const [catFilter, setCatFilter] = useState("all");
@@ -277,12 +311,22 @@ export default function DocumentsPage() {
                   <td className="p-3 font-semibold">{locale === "ar" ? l.subjectAr : l.subjectEn}</td>
                   <td className="p-3">{l.partyName}</td>
                   <td className="p-3 font-mono">{l.letterDate}</td>
-                  <td className="p-3 text-center">
-                    {l.driveUrl && (
-                      <a href={l.driveUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
-                        <ExternalLink className="h-3.5 w-3.5" />
-                      </a>
-                    )}
+                  <td className="p-3">
+                    <div className="flex items-center justify-center gap-2">
+                      {l.driveUrl && (
+                        <a href={l.driveUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                      )}
+                      <button
+                        onClick={() => openLetterEdit(l)}
+                        aria-label={locale === "ar" ? "تعديل الخطاب" : "Edit letter"}
+                        className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-border px-2 text-xs font-semibold hover:bg-muted"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        {locale === "ar" ? "تعديل" : "Edit"}
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -290,6 +334,58 @@ export default function DocumentsPage() {
           </table>
         )}
       </div>
+
+      {editLetter && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-5 space-y-3">
+            <div className="text-sm font-bold">
+              {locale === "ar" ? `تعديل الخطاب ${editLetter.serialNo}` : `Edit ${editLetter.serialNo}`}
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              {locale === "ar"
+                ? "الرقم المسلسل والاتجاه والمشروع والتاريخ لا تتغير بعد الإصدار."
+                : "Serial number, direction, project and date do not change after issue."}
+            </p>
+            <label className="block text-xs font-semibold">
+              {locale === "ar" ? "الموضوع (عربي)" : "Subject (Arabic)"}
+              <input
+                value={letterForm.subjectAr}
+                onChange={(e) => setLetterForm({ ...letterForm, subjectAr: e.target.value })}
+                className="mt-1 w-full rounded-lg border border-input bg-background p-2 text-sm"
+              />
+            </label>
+            <label className="block text-xs font-semibold">
+              {locale === "ar" ? "الموضوع (إنجليزي)" : "Subject (English)"}
+              <input
+                value={letterForm.subjectEn}
+                onChange={(e) => setLetterForm({ ...letterForm, subjectEn: e.target.value })}
+                className="mt-1 w-full rounded-lg border border-input bg-background p-2 text-sm"
+              />
+            </label>
+            <label className="block text-xs font-semibold">
+              {locale === "ar" ? "الجهة" : "Party"}
+              <input
+                value={letterForm.partyName}
+                onChange={(e) => setLetterForm({ ...letterForm, partyName: e.target.value })}
+                className="mt-1 w-full rounded-lg border border-input bg-background p-2 text-sm"
+              />
+            </label>
+            {letterError && <div className="rounded-lg bg-red-500/10 p-2 text-xs text-red-700">{letterError}</div>}
+            <div className="flex justify-end gap-2 pt-1">
+              <button onClick={() => setEditLetter(null)} className="rounded-lg border border-border px-3 py-2 text-xs font-semibold">
+                {locale === "ar" ? "إلغاء" : "Cancel"}
+              </button>
+              <button
+                onClick={saveLetter}
+                disabled={letterSaving}
+                className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-60"
+              >
+                {letterSaving ? (locale === "ar" ? "جارٍ الحفظ…" : "Saving…") : locale === "ar" ? "حفظ" : "Save"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

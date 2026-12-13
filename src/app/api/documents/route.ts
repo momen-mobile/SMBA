@@ -193,6 +193,57 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "غير مصرح لك بتعديل الوثيقة" }, { status: 403 });
     }
     const body = await request.json();
+
+    // Editing a serial letter's content: subject and party only. The serial number,
+    // direction, project and date are immutable once issued.
+    if (body.letterId) {
+      const letterId = Number(body.letterId);
+      if (!Number.isInteger(letterId) || letterId <= 0) {
+        return NextResponse.json({ error: "رقم الخطاب غير صالح" }, { status: 400 });
+      }
+      const patchSchema = z
+        .object({
+          subjectAr: z.string().min(3).max(255).optional(),
+          subjectEn: z.string().min(3).max(255).optional(),
+          partyName: z.string().min(2).max(255).optional(),
+        })
+        .refine((v) => Object.keys(v).length > 0, { message: "لا يوجد ما يُعدَّل" });
+      const parsedPatch = patchSchema.safeParse(body);
+      if (!parsedPatch.success) {
+        return NextResponse.json(
+          { error: "بيانات التعديل غير صالحة", details: parsedPatch.error.flatten() },
+          { status: 400 }
+        );
+      }
+      const [letter] = await db
+        .select()
+        .from(correspondence)
+        .where(eq(correspondence.id, letterId))
+        .limit(1);
+      if (!letter) return NextResponse.json({ error: "الخطاب غير موجود" }, { status: 404 });
+      if (
+        !seesAllProjects(user.roleCode) &&
+        (!letter.projectId || !user.assignedProjectIds.includes(letter.projectId))
+      ) {
+        return NextResponse.json({ error: "غير مصرح لك بهذا المشروع" }, { status: 403 });
+      }
+      const [updated] = await db
+        .update(correspondence)
+        .set(parsedPatch.data)
+        .where(eq(correspondence.id, letterId))
+        .returning();
+      await logAudit({
+        userId: user.id,
+        userEmail: user.email,
+        action: "UPDATE",
+        entityType: "correspondence",
+        entityId: letter.serialNo,
+        oldValues: { subjectAr: letter.subjectAr, subjectEn: letter.subjectEn, partyName: letter.partyName },
+        newValues: parsedPatch.data,
+      });
+      return NextResponse.json({ data: updated });
+    }
+
     const docId = Number(body.docId);
     if (!docId) return NextResponse.json({ error: "Invalid docId" }, { status: 400 });
 

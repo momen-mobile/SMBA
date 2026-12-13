@@ -148,3 +148,60 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "تعذر أرشفة الموظف" }, { status: 500 });
   }
 }
+
+const employeeUpdateSchema = z.object({
+  isArchived: z.boolean().optional(),
+  id: z.coerce.number().int().positive(),
+  fullNameAr: z.string().min(2).optional(),
+  fullNameEn: z.string().min(2).optional(),
+  jobTitleAr: z.string().min(2).optional(),
+  jobTitleEn: z.string().min(2).optional(),
+  department: z.string().optional(),
+  assignedProjectId: z.coerce.number().int().nullable().optional(),
+  iqamaExpiry: z.string().nullable().optional(),
+});
+
+export async function PATCH(request: Request) {
+  try {
+    const user = await getSessionUser();
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!hasPermission(user, "hr", "view")) {
+      return NextResponse.json({ error: "غير مصرح لك بالتعديل" }, { status: 403 });
+    }
+
+    const body = await request.json();
+    const parsed = employeeUpdateSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "بيانات التعديل غير صالحة", details: parsed.error.flatten() },
+        { status: 400 }
+      );
+    }
+
+    const [row] = await db.select().from(employees).where(eq(employees.id, parsed.data.id)).limit(1);
+    if (!row) return NextResponse.json({ error: "السجل غير موجود" }, { status: 404 });
+
+    const { id, ...changes } = parsed.data;
+    const patch = Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined));
+    if (Object.keys(patch).length === 0) {
+      return NextResponse.json({ error: "لا يوجد ما يُعدَّل" }, { status: 400 });
+    }
+
+    const [updated] = await db.update(employees).set(patch).where(eq(employees.id, id)).returning();
+
+    await logAudit({
+      userId: user.id,
+      userEmail: user.email,
+      action: "UPDATE",
+      entityType: "employee",
+      entityId: String(id),
+      oldValues: row,
+      newValues: patch,
+    });
+
+    return NextResponse.json({ data: updated });
+  } catch (error) {
+    console.error("PATCH /api/hr error:", error);
+    return NextResponse.json({ error: "تعذر تحديث السجل" }, { status: 500 });
+  }
+}
