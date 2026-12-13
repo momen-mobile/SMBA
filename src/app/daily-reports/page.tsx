@@ -67,7 +67,7 @@ export default function DailyReportsPage() {
   const [form, setForm] = useState({
     projectId: "",
     reportDate: new Date().toISOString().slice(0, 10),
-    weather: "صحو – 31°م",
+    weather: "صحو – ٣١°م",
     laborCount: "20",
     equipmentCount: "4",
     workSummaryAr: "",
@@ -295,7 +295,7 @@ export default function DailyReportsPage() {
               {locale === "ar" ? "حالة الطقس *" : "Weather *"}
               <input
                 required
-                placeholder={locale === "ar" ? "صحو – 31°م" : "Clear – 31°C"}
+                placeholder={locale === "ar" ? "صحو – ٣١°م" : "Clear – 31°C"}
                 value={form.weather}
                 onChange={(e) => setForm({ ...form, weather: e.target.value })}
                 className="mt-1 w-full h-11 px-3 rounded-xl border border-input bg-background text-sm"

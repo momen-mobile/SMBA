@@ -14,7 +14,7 @@ export async function POST(request: Request) {
   const current = String(body.currentPassword ?? "");
   const next = String(body.newPassword ?? "");
   if (next.length < 10) {
-    return NextResponse.json({ error: "كلمة المرور الجديدة يجب أن تكون 10 أحرف على الأقل" }, { status: 400 });
+    return NextResponse.json({ error: "كلمة المرور الجديدة يجب أن تكون ١٠ أحرف على الأقل" }, { status: 400 });
   }
   if (next === current) {
     return NextResponse.json({ error: "كلمة المرور الجديدة يجب أن تختلف عن الحالية" }, { status: 400 });

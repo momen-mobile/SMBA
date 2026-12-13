@@ -654,7 +654,7 @@ export default function ReportsDashboardPage() {
               {ins.concentration.top.some((c) => c.share >= 30) && (
                 <div className="text-[10px] text-amber-700">
                   {ar
-                    ? "عميل واحد يستحوذ على 30% أو أكثر من قيمة العقود."
+                    ? "عميل واحد يستحوذ على ٣٠٪ أو أكثر من قيمة العقود."
                     : "One client carries 30% or more of contract value."}
                 </div>
               )}

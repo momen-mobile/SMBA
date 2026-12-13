@@ -499,7 +499,7 @@ export default function ProcurementPage() {
           { key: "phone", labelAr: "الهاتف", labelEn: "Phone", nullable: true },
           { key: "email", labelAr: "البريد", labelEn: "Email", nullable: true },
           { key: "city", labelAr: "المدينة", labelEn: "City", nullable: true },
-          { key: "rating", labelAr: "التقييم (1-5)", labelEn: "Rating (1-5)", type: "number" },
+          { key: "rating", labelAr: "التقييم (١-٥)", labelEn: "Rating (1-5)", type: "number" },
         ]}
       />
 
@@ -521,7 +521,7 @@ export default function ProcurementPage() {
           { key: "phone", labelAr: "الهاتف", labelEn: "Phone", nullable: true },
           { key: "email", labelAr: "البريد", labelEn: "Email", nullable: true },
           { key: "city", labelAr: "المدينة", labelEn: "City", nullable: true },
-          { key: "rating", labelAr: "التقييم (1-5)", labelEn: "Rating (1-5)", type: "number" },
+          { key: "rating", labelAr: "التقييم (١-٥)", labelEn: "Rating (1-5)", type: "number" },
         ]}
       />
 

@@ -27,7 +27,7 @@ const dailyReportSchema = z.object({
   reportDate: z
     .string({ required_error: "تاريخ التقرير مطلوب", invalid_type_error: "تاريخ التقرير مطلوب" })
     .regex(/^\d{4}-\d{2}-\d{2}$/, "تاريخ التقرير مطلوب بصيغة تاريخ صحيحة"),
-  weather: z.string().min(1, "حالة الطقس مطلوبة").default("صحو – 30°م"),
+  weather: z.string().min(1, "حالة الطقس مطلوبة").default("صحو – ٣٠°م"),
   laborCount: z.coerce.number().int().min(0).default(0),
   equipmentCount: z.coerce.number().int().min(0).default(0),
   workSummaryAr: z.string().min(3, "ملخص الأعمال المنفذة مطلوب"),

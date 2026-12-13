@@ -83,7 +83,7 @@ const supplierUpdateSchema = z.object({
     .nullable()
     .optional()
     .refine((v) => !v || /^3\d{13}3$/.test(v.trim()), {
-      message: "الرقم الضريبي يجب أن يكون 15 رقماً ويبدأ وينتهي بـ 3",
+      message: "الرقم الضريبي يجب أن يكون ١٥ رقماً ويبدأ وينتهي بـ ٣",
     }),
 });
 

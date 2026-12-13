@@ -24,7 +24,7 @@ const companyUpdateSchema = z.object({
     .nullable()
     .optional()
     .refine((v) => !v || /^[12]\d{9}$/.test(v.trim()), {
-      message: "رقم السجل التجاري يجب أن يكون 10 أرقام ويبدأ بـ 1 أو 2",
+      message: "رقم السجل التجاري يجب أن يكون ١٠ أرقام ويبدأ بـ ١ أو ٢",
     }),
   vatNumber: z
     .string()
@@ -32,7 +32,7 @@ const companyUpdateSchema = z.object({
     .nullable()
     .optional()
     .refine((v) => !v || /^3\d{13}3$/.test(v.trim()), {
-      message: "الرقم الضريبي يجب أن يكون 15 رقماً ويبدأ وينتهي بـ 3",
+      message: "الرقم الضريبي يجب أن يكون ١٥ رقماً ويبدأ وينتهي بـ ٣",
     }),
   foundedYear: z.coerce.number().int().min(1900).max(2100).nullable().optional(),
   employeesRange: z.string().max(50).nullable().optional(),

@@ -241,7 +241,7 @@ export default function ClientsPage() {
           />
           <input
             dir="ltr"
-            placeholder={locale === "ar" ? "الرقم الضريبي (15 رقماً)" : "VAT number (15 digits)"}
+            placeholder={locale === "ar" ? "الرقم الضريبي (١٥ رقماً)" : "VAT number (15 digits)"}
             value={form.vatNumber}
             onChange={(e) => setForm({ ...form, vatNumber: e.target.value })}
             className="h-10 px-3 rounded-lg border border-input bg-background text-sm"
@@ -409,7 +409,7 @@ export default function ClientsPage() {
               { value: "semi_gov", label: locale === "ar" ? "شبه حكومي" : "Semi-Gov" },
             ],
           },
-          { key: "vatNumber", labelAr: "الرقم الضريبي", labelEn: "VAT number", nullable: true, hintAr: "15 رقماً يبدأ وينتهي بـ 3", hintEn: "15 digits starting and ending with 3" },
+          { key: "vatNumber", labelAr: "الرقم الضريبي", labelEn: "VAT number", nullable: true, hintAr: "١٥ رقماً يبدأ وينتهي بـ ٣", hintEn: "15 digits starting and ending with 3" },
           { key: "contactName", labelAr: "مسؤول التواصل", labelEn: "Contact", nullable: true },
           { key: "phone", labelAr: "الهاتف", labelEn: "Phone", nullable: true },
           { key: "email", labelAr: "البريد", labelEn: "Email", nullable: true },
