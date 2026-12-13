@@ -237,7 +237,7 @@ export const MODULES: GuideModule[] = [
       { ar: "طباعة عرض السعر بقالب الشركة", en: "Print the quotation on the company template" },
       { ar: "تحويل العرض إلى عقد + مشروع مع نقل بنود الكميات", en: "Convert to contract + project, carrying the BOQ items across" },
     ],
-    tip: { ar: "التحويل مقفول ضد التكرار: لو ضغطت مرتين يرجّع لك نفس المشروع والعقد بدل ما يعمل نسخة ثانية.", en: "Conversion is locked against duplicates: a second click returns the same project and contract instead of creating another copy." },
+    tip: { ar: "التحويل محمي من التكرار: إذا نُقر مرتين تُعاد بيانات المشروع والعقد نفسها دون إنشاء نسخة ثانية.", en: "Conversion is locked against duplicates: a second click returns the same project and contract instead of creating another copy." },
   },
   {
     id: "mod-contracts",
@@ -286,7 +286,7 @@ export const MODULES: GuideModule[] = [
       { ar: "زر «الأرشيف» يعرض المشاريع المؤرشفة، ومنه زر استرجاع يعيد أي مشروع إلى قائمة العمل، وزر «عرض النشط» يرجعك للقائمة", en: "The Archive toggle lists archived projects, Restore returns any of them to the working list, and Show active brings you back" },
       { ar: "حالة RAG (أخضر/أصفر/أحمر) ونسبة التقدم مقابل المخطط", en: "RAG status (green/amber/red) and actual versus planned progress" },
       { ar: "إخفاء تام للأرباح والأسعار لأي دور غير مالي", en: "Prices and profit fully stripped for any non-financial role" },
-      { ar: "أرشفة المشروع مع منع الأرشفة لو عليه عقد أو مستخلص نشط", en: "Archive a project, blocked while it has an active contract or IPC" },
+      { ar: "أرشفة المشروع، وتُمنع الأرشفة إذا كان عليه عقد أو مستخلص نشط", en: "Archive a project, blocked while it has an active contract or IPC" },
     ],
   },
   {
@@ -510,7 +510,7 @@ export const FAQ: GuideFaq[] = [
   {
     q: { ar: "ليه التحصيل مرفوض رغم إن المستخلص موجود؟", en: "Why is a collection refused even though the IPC exists?" },
     a: {
-      ar: "التحصيل مسموح فقط بعد اعتماد المستخلص، وبحد أقصى صافي المستحق. لو المبلغ أكبر من المتبقي يظهر لك المتبقي بالضبط في رسالة الخطأ.",
+      ar: "لا يُسمح بالتحصيل إلا بعد اعتماد المستخلص، وبحد أقصى صافي المستحق. وإذا تجاوز المبلغُ المتبقي تظهر رسالة الخطأ بالمبلغ المتبقي بالضبط.",
       en: "Collection is allowed only after the IPC is approved, and never above the remaining net payable. If the amount is too large, the error message states the exact remaining balance.",
     },
   },
