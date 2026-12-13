@@ -97,7 +97,7 @@ export default function HrPage() {
         </h1>
         <p className="text-sm text-muted-foreground">
           {locale === "ar"
-            ? "ملفات الـ 40 موظفاً وعاملاً وتوزيعهم على المشاريع وتنبيهات انتهاء الإقامات والتأمين"
+            ? "ملفات ٤٠ موظفاً وعاملاً وتوزيعهم على المشاريع وتنبيهات انتهاء الإقامات والتأمين"
             : "40 staff & labor files, project assignments, and iqama/insurance expiry alerts"}
         </p>
       </div>

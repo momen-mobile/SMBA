@@ -183,7 +183,7 @@ export default function ProcurementPage() {
           </h1>
           <p className="text-sm text-muted-foreground">
             {locale === "ar"
-              ? "قاعدة بيانات الموردين المعتمدين ومقاولي الباطن (يُضاف لها طلبات التسعير RFQ في المرحلة 7)"
+              ? "قاعدة بيانات الموردين المعتمدين ومقاولي الباطن (يُضاف لها طلبات التسعير RFQ في المرحلة ٧)"
               : "Approved suppliers and subcontractors registry (RFQ & quote comparisons added in Phase 7)"}
           </p>
         </div>
@@ -196,7 +196,7 @@ export default function ProcurementPage() {
                 tab === "rfqs" ? "bg-primary text-primary-foreground" : "hover:bg-muted"
               }`}
             >
-              {locale === "ar" ? `طلبات التسعير (${rfqList.length})` : `RFQs (${rfqList.length})`}
+              {locale === "ar" ? `طلبات التسعير (${formatNumber(rfqList.length, locale)})` : `RFQs (${rfqList.length})`}
             </button>
             <button
               onClick={() => { setTab("suppliers"); setRfqTarget(null); setEditSub(null); }}
@@ -204,7 +204,7 @@ export default function ProcurementPage() {
                 tab === "suppliers" ? "bg-primary text-primary-foreground" : "hover:bg-muted"
               }`}
             >
-              {locale === "ar" ? `الموردون (${suppliersList.length})` : `Suppliers (${suppliersList.length})`}
+              {locale === "ar" ? `الموردون (${formatNumber(suppliersList.length, locale)})` : `Suppliers (${suppliersList.length})`}
             </button>
             <button
               onClick={() => { setTab("subcontractors"); setRfqTarget(null); setEditSupplier(null); }}
@@ -212,7 +212,7 @@ export default function ProcurementPage() {
                 tab === "subcontractors" ? "bg-primary text-primary-foreground" : "hover:bg-muted"
               }`}
             >
-              {locale === "ar" ? `مقاولو الباطن (${subsList.length})` : `Subcontractors (${subsList.length})`}
+              {locale === "ar" ? `مقاولو الباطن (${formatNumber(subsList.length, locale)})` : `Subcontractors (${subsList.length})`}
             </button>
           </div>
           {canCreate && tab === "suppliers" && (

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Upload, FileSpreadsheet, CheckCircle2, AlertTriangle, Lock } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
+import { formatNumber } from "@/lib/dates";
 
 type EntityType = "clients" | "suppliers" | "projects" | "contracts";
 
@@ -180,7 +181,7 @@ export default function ImportsPage() {
             {submitting
               ? "..."
               : locale === "ar"
-              ? `استيراد (${previewRows.length} صف)`
+              ? `استيراد (${formatNumber(previewRows.length, locale)} صف)`
               : `Import (${previewRows.length} rows)`}
           </button>
         </div>

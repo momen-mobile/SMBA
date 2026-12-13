@@ -154,7 +154,7 @@ export default function CoveragePage() {
         <div className="rounded-2xl border border-border bg-card p-4 flex items-center justify-between">
           <div>
             <div className="text-xs font-semibold text-muted-foreground">
-              {locale === "ar" ? "⏳ مخطط لها (المرحلة 2)" : "⏳ Planned (Phase 2+)"}
+              {locale === "ar" ? "⏳ مخطط لها (المرحلة ٢)" : "⏳ Planned (Phase 2+)"}
             </div>
             <div className="text-2xl font-extrabold mt-1">{formatNumber(plannedCount, locale)}</div>
           </div>
