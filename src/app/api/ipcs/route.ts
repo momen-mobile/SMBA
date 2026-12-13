@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
-import { db, ipcs, collections, projects, contracts, approvalsWorkflow } from "@/db";
+import { db, ipcs, collections, projects, contracts, approvalsWorkflow, approvalSteps } from "@/db";
 import { ensureOperationsSeeded } from "@/db/seed-operations";
-import { getSessionUser, logAudit } from "@/lib/auth";
+import { getSessionUser, hasPermission, logAudit } from "@/lib/auth";
 import { isFinancialViewer, seesAllProjects } from "@/lib/rbac";
 import { formatSerial } from "@/lib/sequences";
 import { createApprovalWorkflow } from "@/lib/approvals";
@@ -40,29 +40,45 @@ export async function GET() {
       : [];
 
     const projIds = allProjects.map((p) => p.id);
-    const ipcList =
-      projIds.length > 0
-        ? await db
-            .select()
-            .from(ipcs)
+    const canViewApprovals = hasPermission(user, "approvals", "view") || hasPermission(user, "approvals", "approve");
+    const [ipcList, workflowRows, colList] = projIds.length
+      ? await Promise.all([
+          db.select().from(ipcs)
             .where(and(inArray(ipcs.projectId, projIds), eq(ipcs.isArchived, false)))
-            .orderBy(desc(ipcs.id))
-        : [];
-    const colList = await db.select().from(collections).orderBy(desc(collections.id));
+            .orderBy(desc(ipcs.id)),
+          canViewApprovals ? db.select({
+            entityId: approvalsWorkflow.entityId,
+            status: approvalsWorkflow.status,
+            currentStep: approvalsWorkflow.currentStep,
+            currentRole: approvalSteps.roleCode,
+          }).from(approvalsWorkflow)
+            .innerJoin(ipcs, and(eq(approvalsWorkflow.entityId, ipcs.id), eq(approvalsWorkflow.projectId, ipcs.projectId)))
+            .leftJoin(approvalSteps, and(
+              eq(approvalSteps.workflowId, approvalsWorkflow.id),
+              eq(approvalSteps.stepOrder, approvalsWorkflow.currentStep),
+            ))
+            .where(and(eq(approvalsWorkflow.entityType, "ipc"), inArray(ipcs.projectId, projIds), eq(ipcs.isArchived, false)))
+            .orderBy(desc(approvalsWorkflow.id), desc(approvalSteps.id)) : [],
+          db.select().from(collections).where(inArray(collections.projectId, projIds)).orderBy(desc(collections.id)),
+        ])
+      : [[], [], []];
     const projMap = new Map(allProjects.map((p) => [p.id, p]));
-    const ipcIds = ipcList.map((ipc) => ipc.id);
-    const workflowRows = ipcIds.length
-      ? await db.select({ entityId: approvalsWorkflow.entityId })
-          .from(approvalsWorkflow)
-          .where(and(eq(approvalsWorkflow.entityType, "ipc"), inArray(approvalsWorkflow.entityId, ipcIds)))
-      : [];
-    const ipcIdsWithWorkflow = new Set(workflowRows.map((workflow) => workflow.entityId));
+    const workflowsByIpc = new Map<number, Omit<(typeof workflowRows)[number], "entityId">>();
+    for (const { entityId, ...workflow } of workflowRows) {
+      if (!workflowsByIpc.has(entityId)) workflowsByIpc.set(entityId, workflow);
+    }
+    const collectionsByIpc = new Map<number, typeof colList>();
+    for (const collection of colList) {
+      const rows = collectionsByIpc.get(collection.ipcId);
+      if (rows) rows.push(collection);
+      else collectionsByIpc.set(collection.ipcId, [collection]);
+    }
 
     const data = ipcList.map((i) => ({
       ...i,
       project: projMap.get(i.projectId) ?? null,
-      hasApprovalWorkflow: ipcIdsWithWorkflow.has(i.id),
-      collections: colList.filter((c) => c.ipcId === i.id),
+      approvalWorkflow: workflowsByIpc.get(i.id) ?? null,
+      collections: collectionsByIpc.get(i.id) ?? [],
     }));
 
     return NextResponse.json({ data, projects: allProjects });
