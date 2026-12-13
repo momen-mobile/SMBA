@@ -1,9 +1,17 @@
 import { NextResponse } from "next/server";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db, changeOrders, projects } from "@/db";
 import { ensureOperationsSeeded } from "@/db/seed-operations";
-import { getSessionUser, hasPermission, logAudit } from "@/lib/auth";
+import {
+  authorizeProjectAction,
+  canViewFinancialFields,
+  getSessionUser,
+  hasPermission,
+  logAudit,
+  sanitizeProjectRecord,
+} from "@/lib/auth";
+import { seesAllProjects } from "@/lib/rbac";
 import { formatSerial } from "@/lib/sequences";
 
 export const dynamic = "force-dynamic";
@@ -26,16 +34,40 @@ export async function GET() {
       return NextResponse.json({ error: "غير مصرح لك بعرض أوامر التغيير" }, { status: 403 });
     }
 
-    const allCos = await db.select().from(changeOrders).orderBy(desc(changeOrders.id));
-    const allProjs = await db.select().from(projects).where(eq(projects.isArchived, false));
-    const projMap = new Map(allProjs.map((p) => [p.id, p]));
+    const allAccess = seesAllProjects(user.roleCode);
+    const canSeeFin = canViewFinancialFields(user);
+    const allProjs = allAccess
+      ? await db.select().from(projects).where(eq(projects.isArchived, false))
+      : user.assignedProjectIds.length > 0
+      ? await db
+          .select()
+          .from(projects)
+          .where(and(inArray(projects.id, user.assignedProjectIds), eq(projects.isArchived, false)))
+      : [];
+
+    const projIds = allProjs.map((p) => p.id);
+    const allCos =
+      projIds.length > 0
+        ? await db
+            .select()
+            .from(changeOrders)
+            .where(inArray(changeOrders.projectId, projIds))
+            .orderBy(desc(changeOrders.id))
+        : [];
+    const projMap = new Map(allProjs.map((p) => [p.id, sanitizeProjectRecord(p, canSeeFin)]));
 
     const data = allCos.map((c) => ({
       ...c,
+      amount: canSeeFin ? c.amount : null,
+      financialsHidden: !canSeeFin,
       project: projMap.get(c.projectId) ?? null,
     }));
 
-    return NextResponse.json({ data, projects: allProjs });
+    return NextResponse.json({
+      data,
+      projects: allProjs.map((p) => sanitizeProjectRecord(p, canSeeFin)),
+      financialsVisible: canSeeFin,
+    });
   } catch (error) {
     console.error("GET /api/change-orders error:", error);
     return NextResponse.json({ error: "تعذر تحميل أوامر التغيير" }, { status: 500 });
@@ -57,6 +89,11 @@ export async function POST(request: Request) {
     const parsed = coSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: "بيانات أمر التغيير غير صالحة" }, { status: 400 });
+    }
+
+    const authz = authorizeProjectAction(user, "contracts", "view", parsed.data.projectId);
+    if (!authz.allowed) {
+      return NextResponse.json({ error: authz.error }, { status: authz.status });
     }
 
     const [proj] = await db
@@ -115,6 +152,11 @@ export async function PATCH(request: Request) {
     }
     const [existing] = await db.select().from(changeOrders).where(eq(changeOrders.id, id)).limit(1);
     if (!existing) return NextResponse.json({ error: "أمر التغيير غير موجود" }, { status: 404 });
+
+    const authz = authorizeProjectAction(user, "approvals", "approve", existing.projectId);
+    if (!authz.allowed) {
+      return NextResponse.json({ error: authz.error }, { status: authz.status });
+    }
 
     const [updated] = await db
       .update(changeOrders)

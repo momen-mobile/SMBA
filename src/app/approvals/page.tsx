@@ -16,7 +16,8 @@ interface WorkflowRow {
   entityStatus?: string | null;
   titleAr: string;
   titleEn: string;
-  amount: string;
+  amount: string | null;
+  financialsHidden?: boolean;
   currentStep: number;
   status: string;
   steps: {
@@ -65,10 +66,21 @@ function ApprovalList() {
 
   async function decide(workflowId: number, decision: "approved" | "rejected") {
     setMsg(null);
+    let comment: string | undefined;
+    if (decision === "rejected") {
+      const reason = window.prompt(
+        locale === "ar" ? "يرجى كتابة سبب الرفض:" : "Please enter a rejection reason:"
+      );
+      if (!reason || !reason.trim()) {
+        setMsg(locale === "ar" ? "يجب إدخال سبب الرفض" : "Rejection reason is required");
+        return;
+      }
+      comment = reason.trim();
+    }
     const res = await fetch("/api/approvals", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ workflowId, decision }),
+      body: JSON.stringify({ workflowId, decision, comment }),
     });
     const json = await res.json();
     if (!res.ok) {
@@ -137,7 +149,9 @@ function ApprovalList() {
                 <h2 className="font-bold text-base">{locale === "ar" ? wf.titleAr : wf.titleEn}</h2>
               </div>
               <div className="flex items-center gap-3">
-                <span className="font-bold text-sm">{formatSAR(wf.amount, locale)}</span>
+                {wf.amount !== null && !wf.financialsHidden && (
+                  <span className="font-bold text-sm">{formatSAR(wf.amount, locale)}</span>
+                )}
                 {wf.entityStatus && (
                   <span className="px-2 py-0.5 rounded-full bg-secondary text-secondary-foreground text-[11px] font-semibold">
                     {locale === "ar" ? `السجل: ${translateStatus(wf.entityStatus, locale)}` : `Record: ${wf.entityStatus}`}
@@ -180,24 +194,32 @@ function ApprovalList() {
               })}
             </div>
 
-            {wf.status === "pending" && user && (
-              <div className="flex items-center gap-2 pt-2">
-                <button
-                  onClick={() => decide(wf.id, "approved")}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:opacity-90"
-                >
-                  <Check className="h-3.5 w-3.5" />
-                  <span>{locale === "ar" ? "اعتماد" : "Approve"}</span>
-                </button>
-                <button
-                  onClick={() => decide(wf.id, "rejected")}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-semibold hover:opacity-90"
-                >
-                  <X className="h-3.5 w-3.5" />
-                  <span>{locale === "ar" ? "رفض" : "Reject"}</span>
-                </button>
-              </div>
-            )}
+            {wf.status === "pending" &&
+              user &&
+              (() => {
+                const currentStepObj = wf.steps.find((s) => s.stepOrder === wf.currentStep);
+                const canAct =
+                  user.roleCode === "GeneralManager" ||
+                  (currentStepObj && user.roleCode === currentStepObj.roleCode);
+                return canAct ? (
+                  <div className="flex items-center gap-2 pt-2">
+                    <button
+                      onClick={() => decide(wf.id, "approved")}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:opacity-90"
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                      <span>{locale === "ar" ? "اعتماد" : "Approve"}</span>
+                    </button>
+                    <button
+                      onClick={() => decide(wf.id, "rejected")}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-semibold hover:opacity-90"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      <span>{locale === "ar" ? "رفض" : "Reject"}</span>
+                    </button>
+                  </div>
+                ) : null;
+              })()}
           </div>
         ))
         )}

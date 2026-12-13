@@ -1,9 +1,16 @@
 import { NextResponse } from "next/server";
-import { asc } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db, contractGuarantees, contracts } from "@/db";
 import { ensureCommercialSeeded } from "@/db/seed-commercial";
-import { getSessionUser, hasPermission, logAudit } from "@/lib/auth";
+import {
+  canAccessProject,
+  canViewFinancialFields,
+  getSessionUser,
+  hasPermission,
+  logAudit,
+} from "@/lib/auth";
+import { seesAllProjects } from "@/lib/rbac";
 
 export const dynamic = "force-dynamic";
 
@@ -39,17 +46,35 @@ export async function GET() {
       return NextResponse.json({ error: "غير مصرح لك بعرض الضمانات والتأمينات" }, { status: 403 });
     }
 
-    const all = await db.select().from(contractGuarantees).orderBy(asc(contractGuarantees.expiryDate));
-    const allContracts = await db.select().from(contracts);
+    const allAccess = seesAllProjects(user.roleCode);
+    const canSeeFin = canViewFinancialFields(user);
+    const allContracts = allAccess
+      ? await db.select().from(contracts)
+      : user.assignedProjectIds.length > 0
+      ? await db.select().from(contracts).where(inArray(contracts.projectId, user.assignedProjectIds))
+      : [];
+    const contractIds = allContracts.map((c) => c.id);
+    const all =
+      allAccess
+        ? await db.select().from(contractGuarantees).orderBy(asc(contractGuarantees.expiryDate))
+        : contractIds.length > 0
+        ? await db
+            .select()
+            .from(contractGuarantees)
+            .where(inArray(contractGuarantees.contractId, contractIds))
+            .orderBy(asc(contractGuarantees.expiryDate))
+        : [];
     const contractMap = new Map(allContracts.map((c) => [c.id, c]));
 
     const data = all.map((g) => ({
       ...g,
+      amount: canSeeFin ? g.amount : null,
+      financialsHidden: !canSeeFin,
       contract: g.contractId ? contractMap.get(g.contractId) ?? null : null,
       ...computeAlertBucket(g.expiryDate),
     }));
 
-    return NextResponse.json({ data, contracts: allContracts });
+    return NextResponse.json({ data, contracts: allContracts, financialsVisible: canSeeFin });
   } catch (error) {
     console.error("GET /api/guarantees error:", error);
     return NextResponse.json({ error: "Failed to load guarantees" }, { status: 500 });
@@ -68,6 +93,22 @@ export async function POST(request: Request) {
     const parsed = guaranteeSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: "Validation failed", details: parsed.error.flatten() }, { status: 400 });
+    }
+
+    if (parsed.data.contractId) {
+      const [contract] = await db
+        .select({ projectId: contracts.projectId })
+        .from(contracts)
+        .where(eq(contracts.id, parsed.data.contractId))
+        .limit(1);
+      if (!contract) {
+        return NextResponse.json({ error: "العقد المحدد غير موجود" }, { status: 400 });
+      }
+      if (!canAccessProject(user, contract.projectId)) {
+        return NextResponse.json({ error: "غير مصرح لك بهذا المشروع" }, { status: 403 });
+      }
+    } else if (!seesAllProjects(user.roleCode)) {
+      return NextResponse.json({ error: "يرجى ربط الضمان بعقد ضمن مشاريعك المسندة" }, { status: 400 });
     }
 
     const [created] = await db

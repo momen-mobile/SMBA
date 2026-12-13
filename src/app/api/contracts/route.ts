@@ -1,9 +1,17 @@
 import { NextResponse } from "next/server";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db, contracts, clients, projects, paymentSchedule } from "@/db";
 import { ensureCommercialSeeded } from "@/db/seed-commercial";
-import { getSessionUser, hasPermission, logAudit } from "@/lib/auth";
+import {
+  authorizeProjectAction,
+  canViewFinancialFields,
+  getSessionUser,
+  hasPermission,
+  logAudit,
+  sanitizeProjectRecord,
+} from "@/lib/auth";
+import { seesAllProjects } from "@/lib/rbac";
 
 export const dynamic = "force-dynamic";
 
@@ -30,35 +38,61 @@ export async function GET() {
       return NextResponse.json({ error: "غير مصرح لك بعرض العقود" }, { status: 403 });
     }
 
-    const allContracts = await db
-      .select()
-      .from(contracts)
-      .where(eq(contracts.isArchived, false))
-      .orderBy(desc(contracts.id));
-    const allClients = await db.select().from(clients).where(eq(clients.isActive, true));
-    const allProjects = await db.select().from(projects).where(eq(projects.isArchived, false));
-    const allSchedules = await db.select().from(paymentSchedule);
+    const allAccess = seesAllProjects(user.roleCode);
+    const canSeeFin = canViewFinancialFields(user);
+    const allProjects = allAccess
+      ? await db.select().from(projects).where(eq(projects.isArchived, false))
+      : user.assignedProjectIds.length > 0
+      ? await db
+          .select()
+          .from(projects)
+          .where(and(inArray(projects.id, user.assignedProjectIds), eq(projects.isArchived, false)))
+      : [];
+
+    const projIds = allProjects.map((p) => p.id);
+    const allContracts =
+      projIds.length > 0
+        ? await db
+            .select()
+            .from(contracts)
+            .where(and(inArray(contracts.projectId, projIds), eq(contracts.isArchived, false)))
+            .orderBy(desc(contracts.id))
+        : [];
+    const contractIds = allContracts.map((c) => c.id);
+    const [allClients, allSchedules] = await Promise.all([
+      db.select().from(clients).where(eq(clients.isActive, true)),
+      canSeeFin && contractIds.length > 0
+        ? db.select().from(paymentSchedule).where(inArray(paymentSchedule.contractId, contractIds))
+        : Promise.resolve([]),
+    ]);
 
     const clientMap = new Map(allClients.map((c) => [c.id, c]));
-    const projectMap = new Map(allProjects.map((p) => [p.id, p]));
+    const projectMap = new Map(allProjects.map((p) => [p.id, sanitizeProjectRecord(p, canSeeFin)]));
 
     const data = allContracts.map((c) => ({
       ...c,
+      value: canSeeFin ? c.value : null,
+      advancePct: canSeeFin ? c.advancePct : null,
+      retentionPct: canSeeFin ? c.retentionPct : null,
+      financialsHidden: !canSeeFin,
       client: c.clientId ? clientMap.get(c.clientId) ?? null : null,
       project: c.projectId ? projectMap.get(c.projectId) ?? null : null,
-      paymentSchedule: allSchedules.filter((s) => s.contractId === c.id),
+      paymentSchedule: canSeeFin ? allSchedules.filter((s) => s.contractId === c.id) : [],
     }));
 
     const activeProjIds = new Set(
       allContracts.filter((c) => c.status === "active" && c.projectId).map((c) => c.projectId!)
     );
-    const availableProjects = allProjects.filter((p) => !activeProjIds.has(p.id));
+    const availableProjects = allProjects
+      .filter((p) => !activeProjIds.has(p.id))
+      .map((p) => sanitizeProjectRecord(p, canSeeFin));
 
     return NextResponse.json({
       data,
       clients: allClients,
-      projects: allProjects,
+      projects: allProjects.map((p) => sanitizeProjectRecord(p, canSeeFin)),
       availableProjects,
+      financialsVisible: canSeeFin,
     });
   } catch (error) {
     console.error("GET /api/contracts error:", error);
@@ -78,6 +112,11 @@ export async function POST(request: Request) {
     const parsed = contractSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: "بيانات العقد غير صالحة", details: parsed.error.flatten() }, { status: 400 });
+    }
+
+    const authz = authorizeProjectAction(user, "contracts", "view", parsed.data.projectId);
+    if (!authz.allowed) {
+      return NextResponse.json({ error: authz.error }, { status: authz.status });
     }
 
     // T3: Validate projectId exists and prevent duplicate active contract on same project
@@ -162,6 +201,14 @@ export async function DELETE(request: Request) {
     const { searchParams } = new URL(request.url);
     const id = Number(searchParams.get("id"));
     if (!id) return NextResponse.json({ error: "Invalid id" }, { status: 400 });
+
+    const [existingContract] = await db.select().from(contracts).where(eq(contracts.id, id)).limit(1);
+    if (!existingContract) return NextResponse.json({ error: "العقد غير موجود" }, { status: 404 });
+
+    const authz = authorizeProjectAction(user, "contracts", "view", existingContract.projectId);
+    if (!authz.allowed) {
+      return NextResponse.json({ error: authz.error }, { status: authz.status });
+    }
 
     const [updated] = await db
       .update(contracts)

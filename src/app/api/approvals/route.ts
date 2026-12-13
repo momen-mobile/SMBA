@@ -1,9 +1,16 @@
 import { NextResponse } from "next/server";
-import { asc, desc, eq } from "drizzle-orm";
+import { asc, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db, approvalsWorkflow, approvalSteps, ipcs, changeOrders } from "@/db";
 import { ensureOperationsSeeded } from "@/db/seed-operations";
-import { getSessionUser, hasPermission, logAudit } from "@/lib/auth";
+import {
+  canAccessProject,
+  canViewFinancialFields,
+  getSessionUser,
+  hasPermission,
+  logAudit,
+} from "@/lib/auth";
+import { canOverrideApprovalStep, seesAllProjects } from "@/lib/rbac";
 
 export const dynamic = "force-dynamic";
 
@@ -22,9 +29,28 @@ export async function GET() {
       return NextResponse.json({ error: "غير مصرح لك بعرض الموافقات" }, { status: 403 });
     }
 
-    const [workflows, steps, allIpcs, allCos] = await Promise.all([
-      db.select().from(approvalsWorkflow).orderBy(desc(approvalsWorkflow.id)),
-      db.select().from(approvalSteps).orderBy(asc(approvalSteps.stepOrder)),
+    const allAccess = seesAllProjects(user.roleCode);
+    const canSeeFin = canViewFinancialFields(user);
+
+    const workflows = allAccess
+      ? await db.select().from(approvalsWorkflow).orderBy(desc(approvalsWorkflow.id))
+      : user.assignedProjectIds.length > 0
+      ? await db
+          .select()
+          .from(approvalsWorkflow)
+          .where(inArray(approvalsWorkflow.projectId, user.assignedProjectIds))
+          .orderBy(desc(approvalsWorkflow.id))
+      : [];
+
+    const wfIds = workflows.map((w) => w.id);
+    const [steps, allIpcs, allCos] = await Promise.all([
+      wfIds.length > 0
+        ? db
+            .select()
+            .from(approvalSteps)
+            .where(inArray(approvalSteps.workflowId, wfIds))
+            .orderBy(asc(approvalSteps.stepOrder))
+        : Promise.resolve([]),
       db.select({ id: ipcs.id, status: ipcs.status }).from(ipcs),
       db.select({ id: changeOrders.id, status: changeOrders.status }).from(changeOrders),
     ]);
@@ -34,6 +60,8 @@ export async function GET() {
 
     const data = workflows.map((wf) => ({
       ...wf,
+      amount: canSeeFin ? wf.amount : null,
+      financialsHidden: !canSeeFin,
       entityStatus:
         wf.entityType === "ipc"
           ? ipcMap.get(wf.entityId) ?? null
@@ -78,6 +106,9 @@ export async function POST(request: Request) {
       .limit(1);
 
     if (!wf) return NextResponse.json({ error: "طلب الموافقة غير موجود" }, { status: 404 });
+    if (!canAccessProject(user, wf.projectId)) {
+      return NextResponse.json({ error: "غير مصرح لك بهذا المشروع" }, { status: 403 });
+    }
     if (wf.status !== "pending") {
       return NextResponse.json({ error: "تمت معالجة هذا الطلب بالفعل" }, { status: 400 });
     }
@@ -91,7 +122,7 @@ export async function POST(request: Request) {
     const current = steps.find((s) => s.stepOrder === wf.currentStep);
     if (!current) return NextResponse.json({ error: "لا توجد خطوة معلقة" }, { status: 400 });
 
-    if (user.roleCode !== "GeneralManager" && user.roleCode !== current.roleCode) {
+    if (!canOverrideApprovalStep(user.roleCode) && user.roleCode !== current.roleCode) {
       return NextResponse.json(
         { error: `هذه الخطوة تتطلب دور: ${current.roleCode}` },
         { status: 403 }

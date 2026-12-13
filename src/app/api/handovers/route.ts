@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, punchItems, projects } from "@/db";
-import { getSessionUser, hasPermission, logAudit } from "@/lib/auth";
+import { authorizeProjectAction, getSessionUser, logAudit } from "@/lib/auth";
 
 const punchCreateSchema = z.object({
   projectId: z.coerce.number().int(),
@@ -15,7 +15,7 @@ export async function POST(request: Request) {
   try {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    if (user.roleCode === "ClientViewer" || !hasPermission(user, "projects", "view")) {
+    if (user.roleCode === "ClientViewer") {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
@@ -23,6 +23,11 @@ export async function POST(request: Request) {
     const parsed = punchCreateSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: "بيانات الملاحظة غير صالحة" }, { status: 400 });
+    }
+
+    const authz = authorizeProjectAction(user, "projects", "view", parsed.data.projectId);
+    if (!authz.allowed) {
+      return NextResponse.json({ error: authz.error }, { status: authz.status });
     }
 
     const [proj] = await db
@@ -59,7 +64,7 @@ export async function PATCH(request: Request) {
   try {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    if (user.roleCode === "ClientViewer" || !hasPermission(user, "projects", "view")) {
+    if (user.roleCode === "ClientViewer") {
       return NextResponse.json({ error: "غير مصرح لك بتعديل بنود الملاحظات" }, { status: 403 });
     }
 
@@ -72,6 +77,11 @@ export async function PATCH(request: Request) {
 
     const [existing] = await db.select().from(punchItems).where(eq(punchItems.id, id)).limit(1);
     if (!existing) return NextResponse.json({ error: "البند غير موجود" }, { status: 404 });
+
+    const authz = authorizeProjectAction(user, "projects", "view", existing.projectId);
+    if (!authz.allowed) {
+      return NextResponse.json({ error: authz.error }, { status: authz.status });
+    }
 
     const [updated] = await db
       .update(punchItems)

@@ -165,3 +165,7 @@ export function seesAllProjects(roleCode: string): boolean {
   const def = ROLES_CATALOG.find((r) => r.code === roleCode);
   return def?.seeAllProjects ?? false;
 }
+
+export function canOverrideApprovalStep(roleCode: string): boolean {
+  return roleCode === "GeneralManager";
+}

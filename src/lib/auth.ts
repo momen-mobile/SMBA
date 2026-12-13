@@ -2,7 +2,7 @@ import { cookies, headers } from "next/headers";
 import { SignJWT, jwtVerify } from "jose";
 import { and, eq } from "drizzle-orm";
 import { db, users, rolePermissions, permissions, auditLog, projectMembers } from "@/db";
-import { DEFAULT_ROLE_MATRIX, type RoleCode } from "./rbac";
+import { DEFAULT_ROLE_MATRIX, isFinancialViewer, seesAllProjects, type RoleCode } from "./rbac";
 
 export const SESSION_COOKIE_NAME = "smba_session";
 
@@ -121,6 +121,67 @@ export function hasPermission(user: AuthenticatedUser | null, module: string, ac
   if (!user) return false;
   if (user.roleCode === "GeneralManager") return true;
   return user.permissions.includes(`${module}:${action}`);
+}
+
+/**
+ * Checks whether an authenticated user is allowed to access a specific project.
+ * Roles with `seeAllProjects` access all projects; others are restricted to `assignedProjectIds`.
+ */
+export function canAccessProject(
+  user: AuthenticatedUser | null,
+  projectId: number | null | undefined
+): boolean {
+  if (!user) return false;
+  if (seesAllProjects(user.roleCode)) return true;
+  if (projectId == null || !Number.isInteger(projectId)) return false;
+  return user.assignedProjectIds.includes(projectId);
+}
+
+/**
+ * Checks whether an authenticated user may view financial/pricing/profit fields.
+ */
+export function canViewFinancialFields(user: AuthenticatedUser | null): boolean {
+  if (!user) return false;
+  return isFinancialViewer(user.roleCode) && hasPermission(user, "projects", "view_financials");
+}
+
+/**
+ * Unified authorization check combining authentication, module/action permission, and project scope.
+ */
+export function authorizeProjectAction(
+  user: AuthenticatedUser | null,
+  module: string,
+  action: string,
+  projectId: number | null | undefined
+): { allowed: true } | { allowed: false; status: 401 | 403; error: string } {
+  if (!user) {
+    return { allowed: false, status: 401, error: "Unauthorized" };
+  }
+  if (!hasPermission(user, module, action)) {
+    return { allowed: false, status: 403, error: "غير مصرح لك بهذا الإجراء" };
+  }
+  if (!canAccessProject(user, projectId)) {
+    return { allowed: false, status: 403, error: "غير مصرح لك بهذا المشروع" };
+  }
+  return { allowed: true };
+}
+
+/**
+ * Strips sensitive financial fields from a project record for non-financial roles.
+ */
+export function sanitizeProjectRecord<T extends Record<string, unknown>>(
+  project: T,
+  financialsVisible: boolean
+): T | (Omit<T, "contractValue" | "actualCost" | "expectedProfit" | "budget"> & { financialsHidden: true }) {
+  if (financialsVisible) return project;
+  const {
+    contractValue: _cv,
+    actualCost: _ac,
+    expectedProfit: _ep,
+    budget: _b,
+    ...rest
+  } = project;
+  return { ...rest, financialsHidden: true };
 }
 
 export async function logAudit(entry: {
