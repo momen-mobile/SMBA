@@ -8,7 +8,8 @@ import { isFinancialViewer, seesAllProjects } from "@/lib/rbac";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const archived = new URL(request.url).searchParams.get("archived") === "1";
   try {
     await ensureMasterSeeded();
     const user = await getSessionUser();
@@ -21,12 +22,12 @@ export async function GET() {
 
     const allAccess = seesAllProjects(user.roleCode);
     const rows = allAccess
-      ? await db.select().from(projects).where(eq(projects.isArchived, false)).orderBy(asc(projects.id))
+      ? await db.select().from(projects).where(eq(projects.isArchived, archived)).orderBy(asc(projects.id))
       : user.assignedProjectIds.length > 0
       ? await db
           .select()
           .from(projects)
-          .where(and(inArray(projects.id, user.assignedProjectIds), eq(projects.isArchived, false)))
+          .where(and(inArray(projects.id, user.assignedProjectIds), eq(projects.isArchived, archived)))
           .orderBy(asc(projects.id))
       : [];
 

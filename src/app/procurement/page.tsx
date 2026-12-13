@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ShoppingCart, Star, Lock, Plus } from "lucide-react";
+import { ShoppingCart, Star, Lock, Plus, Pencil } from "lucide-react";
+import { RecordEditDialog, RestoreButton } from "@/components/crud/RecordEditDialog";
 import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
 import { formatSAR, formatNumber } from "@/lib/dates";
@@ -18,6 +19,7 @@ interface SupplierRow {
   phone: string | null;
   city: string | null;
   rating: number;
+  isArchived?: boolean;
 }
 
 interface SubcontractorRow {
@@ -31,6 +33,7 @@ interface SubcontractorRow {
   phone: string | null;
   city: string | null;
   rating: number;
+  isArchived?: boolean;
 }
 
 export default function ProcurementPage() {
@@ -63,6 +66,13 @@ export default function ProcurementPage() {
   const [unauth, setUnauth] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
+  const [editSupplier, setEditSupplier] = useState<SupplierRow | null>(null);
+  const [editSub, setEditSub] = useState<SubcontractorRow | null>(null);
+  const [showArchived, setShowArchived] = useState(false);
+  const [rfqTarget, setRfqTarget] = useState<{ id: number; rfqNo: string; status: string } | null>(null);
+
+  const visibleSuppliers = suppliersList.filter((r) => Boolean(r.isArchived) === showArchived);
+  const visibleSubs = subsList.filter((r) => Boolean(r.isArchived) === showArchived);
   const [newSupplier, setNewSupplier] = useState({
     code: "",
     nameAr: "",
@@ -247,7 +257,16 @@ export default function ProcurementPage() {
                     <span className="font-mono text-muted-foreground me-2">{rfq.rfqNo}</span>
                     {locale === "ar" ? rfq.titleAr : rfq.titleEn}
                   </div>
-                  <span className="px-2.5 py-0.5 rounded-full bg-secondary text-xs font-semibold">{translateStatus(rfq.status, locale)}</span>
+                  <div className="flex items-center gap-2">
+                    <span className="px-2.5 py-0.5 rounded-full bg-secondary text-xs font-semibold">{translateStatus(rfq.status, locale)}</span>
+                    <button
+                      onClick={() => setRfqTarget({ id: rfq.id, rfqNo: rfq.rfqNo, status: rfq.status })}
+                      className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-border px-2 text-xs font-semibold hover:bg-muted"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      {locale === "ar" ? "تعديل" : "Edit"}
+                    </button>
+                  </div>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   {rfq.quotes.map((q) => (
@@ -290,10 +309,11 @@ export default function ProcurementPage() {
                 <th className="p-3 text-start">{locale === "ar" ? "التصنيف" : "Category"}</th>
                 <th className="p-3 text-start">{locale === "ar" ? "المدينة" : "City"}</th>
                 <th className="p-3 text-start">{locale === "ar" ? "التقييم" : "Rating"}</th>
+                <th className="p-3 text-center">{locale === "ar" ? "إجراء" : "Action"}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {suppliersList.map((s) => (
+              {visibleSuppliers.map((s) => (
                 <tr key={s.id} className="hover:bg-muted/30">
                   <td className="p-3 font-mono text-xs">{s.code}</td>
                   <td className="p-3 font-semibold">{locale === "ar" ? s.nameAr : s.nameEn}</td>
@@ -309,6 +329,19 @@ export default function ProcurementPage() {
                       {s.rating}/5
                     </span>
                   </td>
+                  <td className="p-3 text-center">
+                    {showArchived ? (
+                      <RestoreButton endpoint="/api/master/suppliers" recordId={s.id} onDone={loadData} />
+                    ) : (
+                      <button
+                        onClick={() => setEditSupplier(s)}
+                        className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-border px-2 text-xs font-semibold hover:bg-muted"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        {locale === "ar" ? "تعديل" : "Edit"}
+                      </button>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -322,10 +355,11 @@ export default function ProcurementPage() {
                 <th className="p-3 text-start">{locale === "ar" ? "التخصص" : "Specialty"}</th>
                 <th className="p-3 text-start">{locale === "ar" ? "المدينة" : "City"}</th>
                 <th className="p-3 text-start">{locale === "ar" ? "التقييم" : "Rating"}</th>
+                <th className="p-3 text-center">{locale === "ar" ? "إجراء" : "Action"}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {subsList.map((s) => (
+              {visibleSubs.map((s) => (
                 <tr key={s.id} className="hover:bg-muted/30">
                   <td className="p-3 font-mono text-xs">{s.code}</td>
                   <td className="p-3 font-semibold">{locale === "ar" ? s.nameAr : s.nameEn}</td>
@@ -339,12 +373,126 @@ export default function ProcurementPage() {
                       {s.rating}/5
                     </span>
                   </td>
+                  <td className="p-3 text-center">
+                    {showArchived ? (
+                      <RestoreButton endpoint="/api/master/subcontractors" recordId={s.id} onDone={loadData} />
+                    ) : (
+                      <button
+                        onClick={() => setEditSub(s)}
+                        className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-border px-2 text-xs font-semibold hover:bg-muted"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        {locale === "ar" ? "تعديل" : "Edit"}
+                      </button>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
       </div>
+
+      {tab !== "rfqs" && (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => setShowArchived((v) => !v)}
+            className={`h-9 rounded-lg border px-3 text-xs font-semibold ${
+              showArchived ? "border-primary bg-primary/10 text-primary" : "border-border bg-card"
+            }`}
+          >
+            {showArchived
+              ? locale === "ar"
+                ? "عرض السجلات النشطة"
+                : "Show active"
+              : locale === "ar"
+              ? "السجلات المؤرشفة"
+              : "Archived records"}
+          </button>
+        </div>
+      )}
+
+      <RecordEditDialog
+        open={Boolean(editSupplier)}
+        titleAr={`تعديل المورد ${editSupplier?.code ?? ""}`}
+        titleEn={`Edit supplier ${editSupplier?.code ?? ""}`}
+        endpoint="/api/master/suppliers"
+        recordId={editSupplier?.id ?? 0}
+        initial={(editSupplier ?? {}) as unknown as Record<string, unknown>}
+        onClose={() => setEditSupplier(null)}
+        onSaved={loadData}
+        fields={[
+          { key: "nameAr", labelAr: "الاسم (عربي)", labelEn: "Name (Arabic)" },
+          { key: "nameEn", labelAr: "الاسم (إنجليزي)", labelEn: "Name (English)" },
+          {
+            key: "category",
+            labelAr: "التصنيف",
+            labelEn: "Category",
+            type: "select",
+            options: [
+              { value: "materials", label: "materials / مواد" },
+              { value: "mep", label: "mep / كهروميكانيكا" },
+              { value: "finishing", label: "finishing / تشطيب" },
+              { value: "services", label: "services / خدمات" },
+              { value: "equipment", label: "equipment / معدات" },
+            ],
+          },
+          { key: "contactName", labelAr: "مسؤول التواصل", labelEn: "Contact", nullable: true },
+          { key: "phone", labelAr: "الهاتف", labelEn: "Phone", nullable: true },
+          { key: "email", labelAr: "البريد", labelEn: "Email", nullable: true },
+          { key: "city", labelAr: "المدينة", labelEn: "City", nullable: true },
+          { key: "rating", labelAr: "التقييم (1-5)", labelEn: "Rating (1-5)", type: "number" },
+        ]}
+      />
+
+      <RecordEditDialog
+        open={Boolean(editSub)}
+        titleAr={`تعديل مقاول الباطن ${editSub?.code ?? ""}`}
+        titleEn={`Edit subcontractor ${editSub?.code ?? ""}`}
+        endpoint="/api/master/subcontractors"
+        recordId={editSub?.id ?? 0}
+        initial={(editSub ?? {}) as unknown as Record<string, unknown>}
+        onClose={() => setEditSub(null)}
+        onSaved={loadData}
+        fields={[
+          { key: "nameAr", labelAr: "الاسم (عربي)", labelEn: "Name (Arabic)" },
+          { key: "nameEn", labelAr: "الاسم (إنجليزي)", labelEn: "Name (English)" },
+          { key: "specialtyAr", labelAr: "التخصص (عربي)", labelEn: "Specialty (Arabic)", nullable: true },
+          { key: "specialtyEn", labelAr: "التخصص (إنجليزي)", labelEn: "Specialty (English)", nullable: true },
+          { key: "contactName", labelAr: "مسؤول التواصل", labelEn: "Contact", nullable: true },
+          { key: "phone", labelAr: "الهاتف", labelEn: "Phone", nullable: true },
+          { key: "email", labelAr: "البريد", labelEn: "Email", nullable: true },
+          { key: "city", labelAr: "المدينة", labelEn: "City", nullable: true },
+          { key: "rating", labelAr: "التقييم (1-5)", labelEn: "Rating (1-5)", type: "number" },
+        ]}
+      />
+
+      <RecordEditDialog
+        open={Boolean(rfqTarget)}
+        titleAr={`تعديل عرض السعر ${rfqTarget?.rfqNo ?? ""}`}
+        titleEn={`Edit RFQ ${rfqTarget?.rfqNo ?? ""}`}
+        endpoint="/api/procurement/rfqs"
+        recordId={rfqTarget?.id ?? 0}
+        initial={(rfqTarget ?? {}) as unknown as Record<string, unknown>}
+        onClose={() => setRfqTarget(null)}
+        onSaved={loadData}
+        fields={[
+          {
+            key: "status",
+            labelAr: "الحالة",
+            labelEn: "Status",
+            type: "select",
+            options: [
+              { value: "comparing", label: "comparing / قيد المقارنة" },
+              { value: "awarded", label: "awarded / مرسّى" },
+              { value: "closed", label: "closed / مغلق" },
+              { value: "cancelled", label: "cancelled / ملغى" },
+            ],
+          },
+          { key: "dueDate", labelAr: "تاريخ الاستحقاق", labelEn: "Due date", type: "date", nullable: true },
+        ]}
+      />
     </div>
   );
 }

@@ -19,7 +19,8 @@ const empSchema = z.object({
   iqamaExpiry: z.string().optional().nullable(),
 });
 
-export async function GET() {
+export async function GET(request: Request) {
+  const archived = new URL(request.url).searchParams.get("archived") === "1";
   try {
     await ensureOperationsSeeded();
     const user = await getSessionUser();
@@ -31,7 +32,7 @@ export async function GET() {
     const list = await db
       .select()
       .from(employees)
-      .where(eq(employees.isArchived, false))
+      .where(eq(employees.isArchived, archived))
       .orderBy(asc(employees.id));
     const projs = await db.select().from(projects).where(eq(projects.isArchived, false));
     const projMap = new Map(projs.map((p) => [p.id, p]));

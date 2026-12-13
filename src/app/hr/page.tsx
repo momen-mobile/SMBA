@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Users, AlertTriangle, Lock } from "lucide-react";
+import { Users, AlertTriangle, Lock, Pencil } from "lucide-react";
+import { RecordEditDialog, RestoreButton } from "@/components/crud/RecordEditDialog";
 import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
 
@@ -18,6 +19,7 @@ interface EmployeeRow {
   iqamaNumber: string | null;
   iqamaExpiry: string | null;
   iqamaDaysLeft: number | null;
+  assignedProjectId?: number | null;
   project?: { code: string } | null;
 }
 
@@ -26,19 +28,28 @@ export default function HrPage() {
   const [employees, setEmployees] = useState<EmployeeRow[]>([]);
   const [unauth, setUnauth] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [showArchived, setShowArchived] = useState(false);
+  const [editTarget, setEditTarget] = useState<EmployeeRow | null>(null);
+
+  async function loadEmployees() {
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/hr${showArchived ? "?archived=1" : ""}`);
+      if (res.status === 401) {
+        setUnauth(true);
+        return;
+      }
+      const json = await res.json();
+      setEmployees(json.data ?? []);
+    } finally {
+      setLoading(false);
+    }
+  }
 
   useEffect(() => {
-    fetch("/api/hr")
-      .then(async (res) => {
-        if (res.status === 401) {
-          setUnauth(true);
-          return;
-        }
-        const json = await res.json();
-        setEmployees(json.data ?? []);
-      })
-      .finally(() => setLoading(false));
-  }, []);
+    loadEmployees();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showArchived]);
 
   if (unauth) {
     return (
@@ -91,6 +102,7 @@ export default function HrPage() {
                 <th className="p-3 text-start">{locale === "ar" ? "المشروع" : "Project"}</th>
                 <th className="p-3 text-start">{locale === "ar" ? "الجنسية" : "Nationality"}</th>
                 <th className="p-3 text-start">{locale === "ar" ? "انتهاء الإقامة" : "Iqama Expiry"}</th>
+                <th className="p-3 text-center">{locale === "ar" ? "إجراء" : "Action"}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -116,12 +128,64 @@ export default function HrPage() {
                       "-"
                     )}
                   </td>
+                  <td className="p-3 text-center">
+                    {showArchived ? (
+                      <RestoreButton endpoint="/api/hr" recordId={e.id} onDone={loadEmployees} />
+                    ) : (
+                      <button
+                        onClick={() => setEditTarget(e)}
+                        title={locale === "ar" ? "تعديل الموظف" : "Edit employee"}
+                        className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-border px-2 text-xs font-semibold hover:bg-muted"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        {locale === "ar" ? "تعديل" : "Edit"}
+                      </button>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
       </div>
+
+      <div className="flex justify-end">
+        <button
+          type="button"
+          onClick={() => setShowArchived((v) => !v)}
+          className={`h-9 rounded-lg border px-3 text-xs font-semibold ${
+            showArchived ? "border-primary bg-primary/10 text-primary" : "border-border bg-card"
+          }`}
+        >
+          {showArchived
+            ? locale === "ar"
+              ? "عرض الموظفين النشطين"
+              : "Show active"
+            : locale === "ar"
+            ? "الموظفون المؤرشفون"
+            : "Archived employees"}
+        </button>
+      </div>
+
+      <RecordEditDialog
+        open={Boolean(editTarget)}
+        titleAr={`تعديل الموظف ${editTarget?.empNo ?? ""}`}
+        titleEn={`Edit employee ${editTarget?.empNo ?? ""}`}
+        endpoint="/api/hr"
+        recordId={editTarget?.id ?? 0}
+        initial={(editTarget ?? {}) as unknown as Record<string, unknown>}
+        onClose={() => setEditTarget(null)}
+        onSaved={loadEmployees}
+        fields={[
+          { key: "fullNameAr", labelAr: "الاسم (عربي)", labelEn: "Name (Arabic)" },
+          { key: "fullNameEn", labelAr: "الاسم (إنجليزي)", labelEn: "Name (English)" },
+          { key: "jobTitleAr", labelAr: "المسمى (عربي)", labelEn: "Job title (Arabic)" },
+          { key: "jobTitleEn", labelAr: "المسمى (إنجليزي)", labelEn: "Job title (English)" },
+          { key: "department", labelAr: "القسم", labelEn: "Department" },
+          { key: "assignedProjectId", labelAr: "رقم المشروع", labelEn: "Assigned project id", type: "number", nullable: true },
+          { key: "iqamaExpiry", labelAr: "انتهاء الإقامة", labelEn: "Iqama expiry", type: "date", nullable: true },
+        ]}
+      />
     </div>
   );
 }

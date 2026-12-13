@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { HardHat, Lock, EyeOff, ShieldCheck, Archive } from "lucide-react";
+import { HardHat, Lock, EyeOff, ShieldCheck, Archive, Pencil } from "lucide-react";
+import { RecordEditDialog, RestoreButton } from "@/components/crud/RecordEditDialog";
 import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -25,6 +26,11 @@ interface ProjectItem {
   contractValue?: string;
   expectedProfit?: string;
   financialsHidden?: boolean;
+  startDate?: string | null;
+  endDate?: string | null;
+  budgetCost?: string | null;
+  notes?: string | null;
+  sector?: string;
 }
 
 export default function ProjectsPage() {
@@ -38,11 +44,13 @@ export default function ProjectsPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [archiveTarget, setArchiveTarget] = useState<ProjectItem | null>(null);
+  const [editTarget, setEditTarget] = useState<ProjectItem | null>(null);
+  const [showArchived, setShowArchived] = useState(false);
 
   async function loadProjects() {
     setLoading(true);
     try {
-      const res = await fetch("/api/projects");
+      const res = await fetch(`/api/projects${showArchived ? "?archived=1" : ""}`);
       if (res.status === 401) {
         setError(
           locale === "ar"
@@ -63,7 +71,8 @@ export default function ProjectsPage() {
 
   useEffect(() => {
     loadProjects();
-  }, [locale]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locale, showArchived]);
 
   async function confirmArchiveProject() {
     if (!archiveTarget) return;
@@ -125,6 +134,22 @@ export default function ProjectsPage() {
             )}
           </div>
         )}
+
+        <button
+          type="button"
+          onClick={() => setShowArchived((v) => !v)}
+          className={`h-9 rounded-lg border px-3 text-xs font-semibold ${
+            showArchived ? "border-primary bg-primary/10 text-primary" : "border-border bg-card"
+          }`}
+        >
+          {showArchived
+            ? locale === "ar"
+              ? "عرض المشاريع النشطة"
+              : "Show active"
+            : locale === "ar"
+            ? "المشاريع المؤرشفة"
+            : "Archived projects"}
+        </button>
       </div>
 
       {loading ? (
@@ -153,20 +178,44 @@ export default function ProjectsPage() {
                   </h2>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
-                  {user?.roleCode === "GeneralManager" && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        setArchiveTarget(p);
-                      }}
-                      title={locale === "ar" ? "أرشفة المشروع" : "Archive Project"}
-                      className="p-1 rounded-lg hover:bg-red-500/10 text-red-600"
-                    >
-                      <Archive className="h-3.5 w-3.5" />
-                    </button>
-                  )}
+                  {user?.roleCode === "GeneralManager" &&
+                    (showArchived ? (
+                      <RestoreButton
+                        endpoint="/api/projects"
+                        recordId={p.id}
+                        onDone={loadProjects}
+                        labelAr="استرجاع"
+                        labelEn="Restore"
+                      />
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setEditTarget(p);
+                          }}
+                          title={locale === "ar" ? "تعديل المشروع" : "Edit Project"}
+                          className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-[11px] font-semibold hover:bg-muted"
+                        >
+                          <Pencil className="h-3 w-3" />
+                          {locale === "ar" ? "تعديل" : "Edit"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setArchiveTarget(p);
+                          }}
+                          title={locale === "ar" ? "أرشفة المشروع" : "Archive Project"}
+                          className="p-1 rounded-lg hover:bg-red-500/10 text-red-600"
+                        >
+                          <Archive className="h-3.5 w-3.5" />
+                        </button>
+                      </>
+                    ))}
                   <span
                     className={`h-3 w-3 rounded-full mt-0.5 ${
                       p.ragStatus === "green"
@@ -241,6 +290,52 @@ export default function ProjectsPage() {
           ))}
         </div>
       )}
+
+      <RecordEditDialog
+        open={Boolean(editTarget)}
+        titleAr={`تعديل المشروع ${editTarget?.code ?? ""}`}
+        titleEn={`Edit project ${editTarget?.code ?? ""}`}
+        endpoint="/api/projects"
+        recordId={editTarget?.id ?? 0}
+        initial={(editTarget ?? {}) as unknown as Record<string, unknown>}
+        onClose={() => setEditTarget(null)}
+        onSaved={loadProjects}
+        fields={[
+          { key: "nameAr", labelAr: "الاسم (عربي)", labelEn: "Name (Arabic)" },
+          { key: "nameEn", labelAr: "الاسم (إنجليزي)", labelEn: "Name (English)" },
+          { key: "clientNameAr", labelAr: "العميل (عربي)", labelEn: "Client (Arabic)", nullable: true },
+          { key: "clientNameEn", labelAr: "العميل (إنجليزي)", labelEn: "Client (English)", nullable: true },
+          {
+            key: "sector",
+            labelAr: "القطاع",
+            labelEn: "Sector",
+            type: "select",
+            options: [
+              { value: "private", label: "خاص / Private" },
+              { value: "government", label: "حكومي / Government" },
+              { value: "semi_gov", label: "شبه حكومي / Semi-Gov" },
+            ],
+          },
+          { key: "region", labelAr: "المنطقة", labelEn: "Region", nullable: true },
+          { key: "category", labelAr: "التصنيف", labelEn: "Category", nullable: true },
+          {
+            key: "status",
+            labelAr: "الحالة",
+            labelEn: "Status",
+            type: "select",
+            options: [
+              { value: "active", label: "active" },
+              { value: "on_hold", label: "on_hold" },
+              { value: "delayed", label: "delayed" },
+              { value: "completed", label: "completed" },
+            ],
+          },
+          { key: "startDate", labelAr: "تاريخ البداية", labelEn: "Start date", type: "date", nullable: true },
+          { key: "endDate", labelAr: "تاريخ النهاية", labelEn: "End date", type: "date", nullable: true },
+          { key: "budgetCost", labelAr: "الميزانية", labelEn: "Budget cost", type: "number" },
+          { key: "notes", labelAr: "ملاحظات", labelEn: "Notes", type: "textarea", nullable: true },
+        ]}
+      />
 
       <ConfirmDialog
         open={Boolean(archiveTarget)}

@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Users, Plus, Search, Lock, Archive } from "lucide-react";
+import { Users, Plus, Search, Lock, Archive, Pencil } from "lucide-react";
+import { RecordEditDialog, RestoreButton } from "@/components/crud/RecordEditDialog";
 import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -17,6 +18,8 @@ interface ClientRow {
   phone: string | null;
   email: string | null;
   city: string | null;
+  vatNumber: string | null;
+  notes: string | null;
 }
 
 export default function ClientsPage() {
@@ -30,6 +33,8 @@ export default function ClientsPage() {
   const [unauth, setUnauth] = useState(false);
   const [archiveTarget, setArchiveTarget] = useState<ClientRow | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
+  const [editTarget, setEditTarget] = useState<ClientRow | null>(null);
   const [form, setForm] = useState({
     code: "",
     nameAr: "",
@@ -44,7 +49,7 @@ export default function ClientsPage() {
   async function loadClients() {
     setLoading(true);
     try {
-      const res = await fetch("/api/master/clients");
+      const res = await fetch(`/api/master/clients${showArchived ? "?archived=1" : ""}`);
       if (res.status === 401) {
         setUnauth(true);
         return;
@@ -58,7 +63,8 @@ export default function ClientsPage() {
 
   useEffect(() => {
     loadClients();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showArchived]);
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -260,6 +266,21 @@ export default function ClientsPage() {
           <option value="semi_gov">{locale === "ar" ? "شبه حكومي" : "Semi-Gov"}</option>
           <option value="government">{locale === "ar" ? "حكومي" : "Government"}</option>
         </select>
+        <button
+          type="button"
+          onClick={() => setShowArchived((v) => !v)}
+          className={`h-10 rounded-xl border px-3 text-sm font-semibold ${
+            showArchived ? "border-primary bg-primary/10 text-primary" : "border-border bg-card"
+          }`}
+        >
+          {showArchived
+            ? locale === "ar"
+              ? "عرض النشطين"
+              : "Show active"
+            : locale === "ar"
+            ? "الأرشيف"
+            : "Archived"}
+        </button>
       </div>
 
       <div className="rounded-2xl border border-border bg-card overflow-x-auto">
@@ -305,13 +326,34 @@ export default function ClientsPage() {
                   </td>
                   {canCreate && (
                     <td className="p-3 text-center">
-                      <button
-                        onClick={() => setArchiveTarget(c)}
-                        title={locale === "ar" ? "أرشفة" : "Archive"}
-                        className="p-1.5 rounded-lg hover:bg-red-500/10 text-red-600"
-                      >
-                        <Archive className="h-4 w-4" />
-                      </button>
+                      <div className="inline-flex items-center gap-1">
+                        {showArchived ? (
+                          <RestoreButton
+                            endpoint="/api/master/clients"
+                            recordId={c.id}
+                            restorePatch={{ isActive: true }}
+                            onDone={loadClients}
+                          />
+                        ) : (
+                          <>
+                            <button
+                              onClick={() => setEditTarget(c)}
+                              title={locale === "ar" ? "تعديل العميل" : "Edit client"}
+                              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-border px-2 text-xs font-semibold hover:bg-muted"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                              {locale === "ar" ? "تعديل" : "Edit"}
+                            </button>
+                            <button
+                              onClick={() => setArchiveTarget(c)}
+                              title={locale === "ar" ? "أرشفة" : "Archive"}
+                              className="p-1.5 rounded-lg hover:bg-red-500/10 text-red-600"
+                            >
+                              <Archive className="h-4 w-4" />
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </td>
                   )}
                 </tr>
@@ -320,6 +362,38 @@ export default function ClientsPage() {
           </table>
         )}
       </div>
+
+      <RecordEditDialog
+        open={Boolean(editTarget)}
+        titleAr={`تعديل العميل ${editTarget?.code ?? ""}`}
+        titleEn={`Edit client ${editTarget?.code ?? ""}`}
+        endpoint="/api/master/clients"
+        recordId={editTarget?.id ?? 0}
+        initial={(editTarget ?? {}) as unknown as Record<string, unknown>}
+        onClose={() => setEditTarget(null)}
+        onSaved={loadClients}
+        fields={[
+          { key: "nameAr", labelAr: "الاسم (عربي)", labelEn: "Name (Arabic)" },
+          { key: "nameEn", labelAr: "الاسم (إنجليزي)", labelEn: "Name (English)" },
+          {
+            key: "sector",
+            labelAr: "القطاع",
+            labelEn: "Sector",
+            type: "select",
+            options: [
+              { value: "private", label: locale === "ar" ? "خاص" : "Private" },
+              { value: "government", label: locale === "ar" ? "حكومي" : "Government" },
+              { value: "semi_gov", label: locale === "ar" ? "شبه حكومي" : "Semi-Gov" },
+            ],
+          },
+          { key: "vatNumber", labelAr: "الرقم الضريبي", labelEn: "VAT number", nullable: true, hintAr: "15 رقماً يبدأ وينتهي بـ 3", hintEn: "15 digits starting and ending with 3" },
+          { key: "contactName", labelAr: "مسؤول التواصل", labelEn: "Contact", nullable: true },
+          { key: "phone", labelAr: "الهاتف", labelEn: "Phone", nullable: true },
+          { key: "email", labelAr: "البريد", labelEn: "Email", nullable: true },
+          { key: "city", labelAr: "المدينة", labelEn: "City", nullable: true },
+          { key: "notes", labelAr: "ملاحظات", labelEn: "Notes", type: "textarea", nullable: true },
+        ]}
+      />
 
       <ConfirmDialog
         open={Boolean(archiveTarget)}

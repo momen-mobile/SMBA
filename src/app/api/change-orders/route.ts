@@ -173,11 +173,14 @@ export async function PATCH(request: Request) {
     const id = Number(body.id);
     const status = String(body.status ?? "");
     const reason = typeof body.reasonAr === "string" ? body.reasonAr.trim() : typeof body.comment === "string" ? body.comment.trim() : "";
-    if (!id || !["pending", "approved", "rejected"].includes(status)) {
+    if (!id || !["pending", "approved", "rejected", "cancelled"].includes(status)) {
       return NextResponse.json({ error: "حالة غير صالحة" }, { status: 400 });
     }
-    if (status === "rejected" && !reason) {
-      return NextResponse.json({ error: "يجب إدخال سبب الرفض" }, { status: 400 });
+    if ((status === "rejected" || status === "cancelled") && !reason) {
+      return NextResponse.json(
+        { error: status === "cancelled" ? "يجب إدخال سبب الإلغاء" : "يجب إدخال سبب الرفض" },
+        { status: 400 }
+      );
     }
 
     const [existing] = await db.select().from(changeOrders).where(eq(changeOrders.id, id)).limit(1);
@@ -206,12 +209,14 @@ export async function PATCH(request: Request) {
         throw new Error("CONCURRENT_CHANGE_ORDER_CONFLICT");
       }
 
-      if (status === "approved" || status === "rejected") {
+      if (status === "approved" || status === "rejected" || status === "cancelled") {
         await cancelPendingWorkflowsForEntity(
           "change_order",
           id,
           status === "rejected"
             ? reason || "رفض من شاشة أوامر التغيير"
+            : status === "cancelled"
+            ? reason || "إلغاء من شاشة أوامر التغيير"
             : "اعتماد مباشر من شاشة أوامر التغيير",
           tx
         );

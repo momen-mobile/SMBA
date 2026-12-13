@@ -84,6 +84,17 @@ export default function TendersPage() {
   }
 
   async function updateStatus(id: number, status: string) {
+    if (
+      status === "cancelled" &&
+      !window.confirm(
+        locale === "ar"
+          ? "إلغاء المناقصة يوقف متابعتها ويُبقي سجلها. هل تريد المتابعة؟"
+          : "Cancelling a tender keeps its record but stops it. Continue?"
+      )
+    ) {
+      loadData();
+      return;
+    }
     await fetch("/api/tenders", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },

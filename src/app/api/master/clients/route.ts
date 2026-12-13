@@ -24,7 +24,8 @@ const clientSchema = z.object({
     }),
 });
 
-export async function GET() {
+export async function GET(request: Request) {
+  const archived = new URL(request.url).searchParams.get("archived") === "1";
   try {
     await ensureMasterSeeded();
     const user = await getSessionUser();
@@ -36,7 +37,7 @@ export async function GET() {
     const data = await db
       .select()
       .from(clients)
-      .where(eq(clients.isActive, true))
+      .where(eq(clients.isActive, !archived))
       .orderBy(asc(clients.id));
     return NextResponse.json({ data });
   } catch (error) {

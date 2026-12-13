@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { GitPullRequest, Plus, Lock } from "lucide-react";
+import { GitPullRequest, Plus, Lock, Ban } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
 import { formatSAR, formatNumber } from "@/lib/dates";
@@ -20,13 +20,43 @@ interface ChangeOrderRow {
 }
 
 export default function ChangeOrdersPage() {
-  const { locale } = useApp();
+  const { locale, showToast } = useApp();
   const [items, setItems] = useState<ChangeOrderRow[]>([]);
   const [projects, setProjects] = useState<{ id: number; code: string; nameAr: string }[]>([]);
   const [unauth, setUnauth] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
   const [form, setForm] = useState({ projectId: "", titleAr: "", titleEn: "", amount: "0", timeExtensionDays: "0" });
+  const [cancelTarget, setCancelTarget] = useState<ChangeOrderRow | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelling, setCancelling] = useState(false);
+
+  async function confirmCancel() {
+    if (!cancelTarget) return;
+    if (!cancelReason.trim()) {
+      showToast(locale === "ar" ? "سبب الإلغاء مطلوب" : "A cancellation reason is required", "error");
+      return;
+    }
+    setCancelling(true);
+    try {
+      const res = await fetch("/api/change-orders", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: cancelTarget.id, status: "cancelled", reasonAr: cancelReason.trim() }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(json?.error ?? (locale === "ar" ? "تعذر الإلغاء" : "Cancellation failed"), "error");
+        return;
+      }
+      showToast(locale === "ar" ? "تم إلغاء أمر التغيير" : "Change order cancelled");
+      setCancelTarget(null);
+      setCancelReason("");
+      loadData();
+    } finally {
+      setCancelling(false);
+    }
+  }
 
   async function loadData() {
     setLoading(true);
@@ -124,6 +154,7 @@ export default function ChangeOrdersPage() {
               <th className="p-3 text-end">{locale === "ar" ? "القيمة" : "Amount"}</th>
               <th className="p-3 text-center">{locale === "ar" ? "التمديد (يوم)" : "EOT (Days)"}</th>
               <th className="p-3 text-center">{locale === "ar" ? "الحالة" : "Status"}</th>
+              <th className="p-3 text-center">{locale === "ar" ? "إجراء" : "Action"}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -141,12 +172,75 @@ export default function ChangeOrdersPage() {
                     {translateStatus(c.status, locale)}
                   </span>
                 </td>
+                <td className="p-3 text-center">
+                  {c.status !== "approved" && c.status !== "cancelled" ? (
+                    <button
+                      onClick={() => {
+                        setCancelTarget(c);
+                        setCancelReason("");
+                      }}
+                      className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-border px-2 text-xs font-semibold text-red-700 hover:bg-red-500/10"
+                    >
+                      <Ban className="h-3.5 w-3.5" />
+                      {locale === "ar" ? "إلغاء" : "Cancel"}
+                    </button>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">—</span>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
         )}
       </div>
+
+      {cancelTarget && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-5 space-y-3">
+            <div className="text-sm font-bold">
+              {locale === "ar"
+                ? `إلغاء أمر التغيير ${cancelTarget.coNo}`
+                : `Cancel change order ${cancelTarget.coNo}`}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {locale === "ar"
+                ? "الإلغاء لا يحذف السجل: يبقى أمر التغيير في السجل مع سبب الإلغاء، وتُلغى أي موافقات معلّقة عليه."
+                : "Cancelling keeps the record and its history, stores the reason, and clears any pending approvals."}
+            </p>
+            <label className="block text-xs font-semibold">
+              {locale === "ar" ? "سبب الإلغاء" : "Cancellation reason"}
+              <textarea
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                rows={3}
+                className="mt-1 w-full rounded-lg border border-input bg-background p-2 text-sm"
+              />
+            </label>
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                onClick={() => setCancelTarget(null)}
+                className="rounded-lg border border-border px-3 py-2 text-xs font-semibold"
+              >
+                {locale === "ar" ? "رجوع" : "Back"}
+              </button>
+              <button
+                onClick={confirmCancel}
+                disabled={cancelling}
+                className="rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-60"
+              >
+                {cancelling
+                  ? locale === "ar"
+                    ? "جارٍ الإلغاء…"
+                    : "Cancelling…"
+                  : locale === "ar"
+                  ? "تأكيد الإلغاء"
+                  : "Confirm cancel"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

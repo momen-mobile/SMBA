@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ShieldCheck, AlertTriangle, Lock } from "lucide-react";
+import { ShieldCheck, AlertTriangle, Lock, Pencil } from "lucide-react";
+import { RecordEditDialog } from "@/components/crud/RecordEditDialog";
 import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
 import { formatSAR, formatNumber, formatGregorianDate } from "@/lib/dates";
@@ -18,6 +19,7 @@ interface GuaranteeRow {
   daysRemaining: number;
   alertBucket: "expired" | "30d" | "60d" | "90d" | "ok";
   notes: string | null;
+  status?: string;
   contract?: { contractNo: string; titleAr: string; titleEn: string } | null;
 }
 
@@ -28,6 +30,7 @@ export default function GuaranteesPage() {
   const [unauth, setUnauth] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
+  const [editTarget, setEditTarget] = useState<GuaranteeRow | null>(null);
   const [form, setForm] = useState({
     contractId: "",
     guaranteeType: "performance",
@@ -185,6 +188,7 @@ export default function GuaranteesPage() {
                 <th className="p-3 text-start">{locale === "ar" ? "المبلغ" : "Amount"}</th>
                 <th className="p-3 text-start">{locale === "ar" ? "تاريخ الانتهاء" : "Expiry"}</th>
                 <th className="p-3 text-start">{locale === "ar" ? "التنبيه" : "Alert"}</th>
+                <th className="p-3 text-center">{locale === "ar" ? "إجراء" : "Action"}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -211,12 +215,51 @@ export default function GuaranteesPage() {
                       {formatNumber(g.daysRemaining, locale)} {locale === "ar" ? "يوم" : "days"}
                     </span>
                   </td>
+                  <td className="p-3 text-center">
+                    <button
+                      onClick={() => setEditTarget(g)}
+                      title={locale === "ar" ? "تعديل الضمان" : "Edit guarantee"}
+                      className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-border px-2 text-xs font-semibold hover:bg-muted"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      {locale === "ar" ? "تعديل" : "Edit"}
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
       </div>
+
+      <RecordEditDialog
+        open={Boolean(editTarget)}
+        titleAr={`تعديل الضمان ${editTarget?.referenceNo ?? ""}`}
+        titleEn={`Edit guarantee ${editTarget?.referenceNo ?? ""}`}
+        endpoint="/api/guarantees"
+        recordId={editTarget?.id ?? 0}
+        initial={(editTarget ?? {}) as unknown as Record<string, unknown>}
+        onClose={() => setEditTarget(null)}
+        onSaved={loadGuarantees}
+        fields={[
+          { key: "issuerBank", labelAr: "البنك المُصدر", labelEn: "Issuer bank" },
+          { key: "amount", labelAr: "المبلغ", labelEn: "Amount", type: "number" },
+          { key: "expiryDate", labelAr: "تاريخ الانتهاء", labelEn: "Expiry date", type: "date" },
+          {
+            key: "status",
+            labelAr: "الحالة",
+            labelEn: "Status",
+            type: "select",
+            options: [
+              { value: "active", label: "active" },
+              { value: "expiring_soon", label: "expiring_soon" },
+              { value: "expired", label: "expired" },
+              { value: "released", label: "released" },
+            ],
+          },
+          { key: "notes", labelAr: "ملاحظات", labelEn: "Notes", type: "textarea", nullable: true },
+        ]}
+      />
     </div>
   );
 }
