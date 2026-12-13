@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
-import { db, ipcs, collections, projects, contracts } from "@/db";
+import { db, ipcs, collections, projects, contracts, approvalsWorkflow } from "@/db";
 import { ensureOperationsSeeded } from "@/db/seed-operations";
 import { getSessionUser, logAudit } from "@/lib/auth";
 import { isFinancialViewer, seesAllProjects } from "@/lib/rbac";
@@ -50,10 +50,18 @@ export async function GET() {
         : [];
     const colList = await db.select().from(collections).orderBy(desc(collections.id));
     const projMap = new Map(allProjects.map((p) => [p.id, p]));
+    const ipcIds = ipcList.map((ipc) => ipc.id);
+    const workflowRows = ipcIds.length
+      ? await db.select({ entityId: approvalsWorkflow.entityId })
+          .from(approvalsWorkflow)
+          .where(and(eq(approvalsWorkflow.entityType, "ipc"), inArray(approvalsWorkflow.entityId, ipcIds)))
+      : [];
+    const ipcIdsWithWorkflow = new Set(workflowRows.map((workflow) => workflow.entityId));
 
     const data = ipcList.map((i) => ({
       ...i,
       project: projMap.get(i.projectId) ?? null,
+      hasApprovalWorkflow: ipcIdsWithWorkflow.has(i.id),
       collections: colList.filter((c) => c.ipcId === i.id),
     }));
 

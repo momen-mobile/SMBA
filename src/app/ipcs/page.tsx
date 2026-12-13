@@ -22,11 +22,14 @@ interface IpcRow {
   paidAmount: string;
   dueDate: string | null;
   status: string;
+  hasApprovalWorkflow: boolean;
   project?: { code: string; nameAr: string; nameEn: string } | null;
 }
 
 export default function IpcsPage() {
-  const { locale, showToast } = useApp();
+  const { locale, showToast, user } = useApp();
+  const canViewApprovals = user?.roleCode === "GeneralManager" ||
+    user?.permissions.some((permission) => permission === "approvals:view" || permission === "approvals:approve");
   const [ipcs, setIpcs] = useState<IpcRow[]>([]);
   const [projects, setProjects] = useState<{ id: number; code: string; nameAr: string; nameEn: string }[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -269,6 +272,11 @@ export default function IpcsPage() {
                     }`}>
                       {translateStatus(ipc.status, locale)}
                     </span>
+                    {ipc.hasApprovalWorkflow && canViewApprovals && (
+                      <Link href={`/approvals?ipc=${encodeURIComponent(ipc.ipcNo)}`} className="mt-1 block whitespace-nowrap font-semibold text-primary underline underline-offset-2">
+                        {locale === "ar" ? "مسار الاعتماد" : "Approval workflow"}
+                      </Link>
+                    )}
                   </td>
                   <td className="p-3 text-center no-print">
                     <div className="inline-flex items-center gap-1.5">

@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { CheckSquare, Check, X, Lock } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
@@ -29,11 +30,19 @@ interface WorkflowRow {
 }
 
 export default function ApprovalsPage() {
+  return <Suspense><ApprovalList /></Suspense>;
+}
+
+function ApprovalList() {
   const { locale, user } = useApp();
   const [workflows, setWorkflows] = useState<WorkflowRow[]>([]);
   const [unauth, setUnauth] = useState(false);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState<string | null>(null);
+  const ipcRef = useSearchParams().get("ipc");
+  const visibleWorkflows = ipcRef
+    ? workflows.filter((wf) => wf.entityType === "ipc" && wf.entityRef === ipcRef)
+    : workflows;
 
   async function loadData() {
     setLoading(true);
@@ -94,6 +103,18 @@ export default function ApprovalsPage() {
         </p>
       </div>
 
+      {ipcRef && (
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <bdi className="font-mono">{ipcRef}</bdi>
+          <Link href="/ipcs" className="text-primary underline">
+            {locale === "ar" ? "العودة إلى المستخلصات" : "Back to IPCs"}
+          </Link>
+          <Link href="/approvals" className="text-primary underline">
+            {locale === "ar" ? "كل مسارات الاعتماد" : "All approval workflows"}
+          </Link>
+        </div>
+      )}
+
       {msg && (
         <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 text-xs font-semibold">
           {msg}
@@ -103,8 +124,12 @@ export default function ApprovalsPage() {
       <div className="space-y-4">
         {loading ? (
           <SmbaLoader compact messageAr="جاري تحميل مسارات الموافقات..." messageEn="Loading approval workflows..." />
+        ) : visibleWorkflows.length === 0 ? (
+          <p className="rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground">
+            {locale === "ar" ? "لا توجد مسارات اعتماد لعرضها." : "No approval workflows to show."}
+          </p>
         ) : (
-          workflows.map((wf) => (
+          visibleWorkflows.map((wf) => (
           <div key={wf.id} className="rounded-2xl border border-border bg-card p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
