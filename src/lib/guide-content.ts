@@ -233,7 +233,7 @@ export const MODULES: GuideModule[] = [
     capabilities: [
       { ar: "أقسام وبنود بترتيب هرمي داخل الجدول", en: "Sections and items in a hierarchical BOQ" },
       { ar: "تحليل تكلفة البند: مواد، عمالة، معدات، مقاول باطن، مصاريف", en: "Item cost breakdown: materials, labour, equipment, subcontractor, expenses" },
-      { ar: "المصاريف الإدارية والربح والاحتياطي ثم ضريبة 15%", en: "Overhead, profit, contingency, then 15% VAT" },
+      { ar: "المصاريف الإدارية والربح والاحتياطي ثم ضريبة القيمة المضافة ١٥٪", en: "Overhead, profit, contingency, then 15% VAT" },
       { ar: "طباعة عرض السعر بقالب الشركة", en: "Print the quotation on the company template" },
       { ar: "تحويل العرض إلى عقد + مشروع مع نقل بنود الكميات", en: "Convert to contract + project, carrying the BOQ items across" },
     ],
@@ -333,7 +333,7 @@ export const MODULES: GuideModule[] = [
       { ar: "المحصّل يُحسب من سجل التحصيلات: كل تحصيل صف بتاريخه ومرجعه وطريقة دفعه، والمحصّل على المستخلص مجموعها", en: "Collected amounts are derived from the collection log: every collection is a row with date, reference and method, and the IPC collected figure is their sum" },
       { ar: "شارة تحذير على أي مستخلص يكون محصّله مختلفاً عن مجموع تحصيلاته، فلا يمر تعارض مالي بصمت", en: "A warning badge on any IPC whose collected amount differs from its collection log, so a money conflict never passes silently" },
       { ar: "خصم الدفعة المقدمة والمحجوز آلياً من نسب العقد", en: "Advance and retention deducted automatically from the contract percentages" },
-      { ar: "ضريبة 15% وصافي المستحق لكل مستخلص", en: "15% VAT and net payable per IPC" },
+      { ar: "ضريبة القيمة المضافة ١٥٪ وصافي المستحق لكل مستخلص", en: "15% VAT and net payable per IPC" },
       { ar: "مسار اعتماد ثلاثي يُنشأ تلقائياً مع كل مستخلص", en: "A three-step approval workflow created with every IPC" },
       { ar: "تحصيل جزئي متعدد مع منع تجاوز صافي المستحق", en: "Multiple partial collections with an over-collection guard" },
       { ar: "منع التحصيل قبل الاعتماد ومنع تغيير الحالة يدوياً", en: "No collection before approval, and no manual status overrides" },
@@ -575,7 +575,7 @@ export const GLOSSARY: GuideTerm[] = [
   { term: { ar: "الدفعة المقدمة", en: "Advance" }, def: { ar: "مبلغ يُدفع مقدماً ويُسترد بخصم نسبة من كل مستخلص.", en: "Money paid up front and recovered by deducting a percentage from each IPC." } },
   { term: { ar: "المحجوز", en: "Retention" }, def: { ar: "نسبة تُحجز من كل مستخلص كضمان وتُصرف بعد الاستلام.", en: "A percentage held back from each IPC as security and released after handover." } },
   { term: { ar: "Punch List", en: "Punch list" }, def: { ar: "قائمة الملاحظات الناقصة قبل الاستلام الابتدائي.", en: "The list of outstanding defects before initial handover." } },
-  { term: { ar: "الإقامة", en: "Iqama" }, def: { ar: "تصريح إقامة العامل، وانتهاؤه يوقف العمل قانوناً لذا يُنبّه قبل 30 يوماً.", en: "A worker's residence permit; its expiry legally stops work, hence the 30-day alert." } },
+  { term: { ar: "الإقامة", en: "Iqama" }, def: { ar: "تصريح إقامة العامل، وانتهاؤه يوقف العمل قانوناً لذا يُنبّه قبل ٣٠ يوماً.", en: "A worker's residence permit; its expiry legally stops work, hence the 30-day alert." } },
 ];
 
 export const SHORTCUTS: { keys: string; action: Bi }[] = [

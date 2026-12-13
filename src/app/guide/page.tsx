@@ -611,7 +611,7 @@ export default function GuidePage() {
           <Section id="ipc" title={SECTIONS[5].title} icon={Receipt} locale={locale} onCopy={copyAnchor}>
             <p className="text-sm leading-relaxed text-foreground/85">
               {locale === "ar"
-                ? "المستخلص هو المطالبة الدورية بقيمة الأعمال. يحسبه النظام من نسب العقد لا بإدخال يدوي: خصم الدفعة المقدمة بنسبتها مع سقف إجمالي، وخصم المحجوز بنسبته، وإضافة أوامر التغيير، ثم ضريبة 15% على الصافي. وتعرض قائمة المستخلصات لكل مستخلص الدفعة المقدمة والمحجوز وصافي ما قبل الضريبة وقيمة الضريبة وصافي المستحق."
+                ? "المستخلص هو المطالبة الدورية بقيمة الأعمال. يحسبه النظام من نسب العقد لا بإدخال يدوي: خصم الدفعة المقدمة بنسبتها مع سقف إجمالي، وخصم المحجوز بنسبته، وإضافة أوامر التغيير، ثم ضريبة القيمة المضافة ١٥٪ على الصافي. وتعرض قائمة المستخلصات لكل مستخلص الدفعة المقدمة والمحجوز وصافي ما قبل الضريبة وقيمة الضريبة وصافي المستحق."
                 : "An IPC is the periodic claim for work done. The system derives it from the contract percentages rather than manual entry: advance deducted at its rate with a total cap, retention at its rate, change orders added, then 15% VAT on the net."}
             </p>
 
@@ -626,7 +626,7 @@ export default function GuidePage() {
                   { l: { ar: "خصم الدفعة المقدمة", en: "Advance deduction" }, v: `- ${formatSAR(advanceDeduction, locale)}` },
                   { l: { ar: "خصم المحجوز", en: "Retention deduction" }, v: `- ${formatSAR(retentionDeduction, locale)}` },
                   { l: { ar: "الصافي قبل الضريبة", en: "Net before VAT" }, v: formatSAR(netBeforeVat, locale) },
-                  { l: { ar: "الضريبة 15%", en: "VAT 15%" }, v: formatSAR(ipcVat, locale) },
+                  { l: { ar: "الضريبة ١٥٪", en: "VAT 15%" }, v: formatSAR(ipcVat, locale) },
                 ].map((c, i) => (
                   <div key={i} className="rounded-lg border border-border bg-muted/30 px-2.5 py-2">
                     <div className="text-muted-foreground">{tr(c.l, locale)}</div>
