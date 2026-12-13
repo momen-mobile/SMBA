@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, users, loginAttempts } from "@/db";
 import { getUserByEmail } from "@/db/seed-auth";
@@ -96,6 +96,19 @@ export async function POST(request: Request) {
         entityId: user?.id ?? null,
         newValues: { success: false, failedCount: nextCount, locked: shouldLock },
       });
+
+      // The edge network rotates client addresses, so a per-address counter alone would
+      // never bite. The account gets a growing delay that never blocks: an attacker is
+      // slowed down, and a stranger can never lock the owner out.
+      const [accountTotals] = await db
+        .select({ total: sql<number>`coalesce(sum(${loginAttempts.failedCount}), 0)` })
+        .from(loginAttempts)
+        .where(eq(loginAttempts.email, email));
+      const accountFailures = Number(accountTotals?.total ?? 0);
+      if (accountFailures > 6) {
+        const penalty = Math.min(1500, 150 * (accountFailures - 6));
+        await new Promise((resolve) => setTimeout(resolve, penalty));
+      }
 
       if (shouldLock) {
         return NextResponse.json(
