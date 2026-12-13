@@ -297,7 +297,7 @@ export default function ReportsDashboardPage() {
       labelAr: "المشاريع النشطة",
       labelEn: "Active projects",
       value: formatNumber(data.kpis.activeProjects, locale),
-      sub: `${ar ? "أخضر" : "Green"} ${data.ragSummary.green} · ${ar ? "أصفر" : "Amber"} ${data.ragSummary.amber} · ${ar ? "أحمر" : "Red"} ${data.ragSummary.red}`,
+      sub: `${ar ? "أخضر" : "Green"} ${formatNumber(data.ragSummary.green, locale)} · ${ar ? "أصفر" : "Amber"} ${formatNumber(data.ragSummary.amber, locale)} · ${ar ? "أحمر" : "Red"} ${formatNumber(data.ragSummary.red, locale)}`,
       href: "/projects",
     },
   ];
@@ -586,7 +586,7 @@ export default function ReportsDashboardPage() {
               {ins.tenders.winRate !== null && (
                 <div className="text-[11px] text-muted-foreground">
                   {ar ? "نسبة الفوز" : "Win rate"}:{" "}
-                  <span className="font-bold text-foreground">{ins.tenders.winRate.toFixed(0)}%</span>
+                  <span className="font-bold text-foreground">{formatPercent(ins.tenders.winRate, locale)}</span>
                 </div>
               )}
               <div className="space-y-1">
