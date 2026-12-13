@@ -146,3 +146,75 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Failed to create daily report" }, { status: 500 });
   }
 }
+
+const dailyReportUpdateSchema = z.object({
+  id: z.coerce.number().int().positive(),
+  workSummaryAr: z.string().min(3).optional(),
+  workSummaryEn: z.string().nullable().optional(),
+  notes: z.string().nullable().optional(),
+  weather: z.string().min(1).optional(),
+  laborCount: z.coerce.number().int().min(0).optional(),
+  equipmentCount: z.coerce.number().int().min(0).optional(),
+});
+
+export async function PATCH(request: Request) {
+  try {
+    const user = await getSessionUser();
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!hasPermission(user, "daily_reports", "edit") && !hasPermission(user, "daily_reports", "create")) {
+      return NextResponse.json({ error: "غير مصرح لك بتعديل التقرير اليومي" }, { status: 403 });
+    }
+
+    const body = await request.json();
+    const parsed = dailyReportUpdateSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: "Validation failed", details: parsed.error.flatten() }, { status: 400 });
+    }
+
+    const [report] = await db
+      .select()
+      .from(dailyReports)
+      .where(eq(dailyReports.id, parsed.data.id))
+      .limit(1);
+    if (!report) {
+      return NextResponse.json({ error: "التقرير غير موجود" }, { status: 404 });
+    }
+    if (!seesAllProjects(user.roleCode) && !user.assignedProjectIds.includes(report.projectId)) {
+      return NextResponse.json({ error: "غير مصرح لك بهذا المشروع" }, { status: 403 });
+    }
+
+    const { id, ...changes } = parsed.data;
+    const patch = Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined));
+    if (Object.keys(patch).length === 0) {
+      return NextResponse.json({ error: "لا يوجد ما يُعدَّل" }, { status: 400 });
+    }
+
+    const [updated] = await db
+      .update(dailyReports)
+      .set(patch)
+      .where(eq(dailyReports.id, id))
+      .returning();
+
+    await logAudit({
+      userId: user.id,
+      userEmail: user.email,
+      action: "UPDATE",
+      entityType: "daily_report",
+      entityId: report.reportNo,
+      oldValues: {
+        workSummaryAr: report.workSummaryAr,
+        workSummaryEn: report.workSummaryEn,
+        notes: report.notes,
+        weather: report.weather,
+        laborCount: report.laborCount,
+        equipmentCount: report.equipmentCount,
+      },
+      newValues: patch,
+    });
+
+    return NextResponse.json({ data: updated });
+  } catch (error) {
+    console.error("PATCH /api/daily-reports error:", error);
+    return NextResponse.json({ error: "تعذر تحديث التقرير اليومي" }, { status: 500 });
+  }
+}
