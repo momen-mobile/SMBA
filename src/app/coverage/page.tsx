@@ -45,7 +45,7 @@ const FEATURES_LIST: Omit<FeatureRow, "id">[] = [
   { module: "Contracts & Bonds", titleAr: "سجل العقود (مقطوعية/وحدات/تكلفة+نسبة/تسليم مفتاح)", titleEn: "Contracts Registry & Types", route: "/contracts", status: "working" },
   { module: "Contracts & Bonds", titleAr: "نسب الدفعة المقدمة والمحجوز وغرامات التأخير", titleEn: "Advance, Retention & Delay Cap", route: "/contracts", status: "working" },
   { module: "Contracts & Bonds", titleAr: "الضمانات البنكية وبوالص التأمين", titleEn: "Bank Guarantees & Insurance", route: "/guarantees", status: "working" },
-  { module: "Contracts & Bonds", titleAr: "تنبيهات انتهاء الضمانات (30 / 60 / 90 يوماً)", titleEn: "30/60/90-Day Guarantee Expiry Alerts", route: "/guarantees", status: "working" },
+  { module: "Contracts & Bonds", titleAr: "تنبيهات انتهاء الضمانات (٣٠ / ٦٠ / ٩٠ يوماً)", titleEn: "30/60/90-Day Guarantee Expiry Alerts", route: "/guarantees", status: "working" },
   // Projects & Execution
   { module: "Projects & WBS", titleAr: "ملف المشروع الموحد مع حالة RAG", titleEn: "Unified Project File & RAG Status", route: "/projects", status: "working" },
   { module: "Projects & WBS", titleAr: "هيكل تجزئة العمل والجدول الزمني (WBS / Gantt)", titleEn: "WBS & Gantt Timeline", route: "/projects/1", status: "working" },

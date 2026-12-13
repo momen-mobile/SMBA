@@ -267,7 +267,7 @@ export const MODULES: GuideModule[] = [
     capabilities: [
       { ar: "تعديل الضمان: البنك المصدر والمبلغ وتاريخ الانتهاء والحالة والملاحظات، مع سجل تدقيق لكل تغيير", en: "Edit a guarantee: issuer bank, amount, expiry date, status and notes, with an audit entry for every change" },
       { ar: "خمسة أنواع: ابتدائي، حسن تنفيذ، دفعة مقدمة، صيانة، بوليصة تأمين", en: "Five types: bid bond, performance, advance payment, maintenance, insurance" },
-      { ar: "حساب الأيام المتبقية وتصنيفها إلى 30/60/90", en: "Days remaining computed and bucketed into 30/60/90" },
+      { ar: "حساب الأيام المتبقية وتصنيفها إلى ٣٠/٦٠/٩٠", en: "Days remaining computed and bucketed into 30/60/90" },
       { ar: "ربط الضمان بالعقد ورقم المرجع والبنك المُصدر", en: "Link to the contract with reference number and issuing bank" },
     ],
   },
