@@ -245,7 +245,7 @@ export default function DocumentsPage() {
                     {d.driveUrl && (
                       <a href={d.driveUrl} target="_blank" rel="noreferrer" onClick={() => trackOpen(d.id)} className="inline-flex items-center gap-1 text-primary hover:underline font-semibold">
                         <ExternalLink className="h-3.5 w-3.5" />
-                        <span>Drive</span>
+                        <span>{locale === "ar" ? "درايف" : "Drive"}</span>
                       </a>
                     )}
                   </td>
@@ -262,7 +262,7 @@ export default function DocumentsPage() {
                 <th className="p-3 text-start">{locale === "ar" ? "الموضوع" : "Subject"}</th>
                 <th className="p-3 text-start">{locale === "ar" ? "الجهة" : "Party"}</th>
                 <th className="p-3 text-start">{locale === "ar" ? "التاريخ" : "Date"}</th>
-                <th className="p-3 text-center">Drive</th>
+                <th className="p-3 text-center">{locale === "ar" ? "درايف" : "Drive"}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">

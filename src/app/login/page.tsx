@@ -45,7 +45,12 @@ export default function LoginPage() {
         return;
       }
       await refreshUser();
-      router.push("/reports");
+      const nextParam = new URLSearchParams(window.location.search).get("next");
+      const safeNext =
+        nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//")
+          ? nextParam
+          : "/reports";
+      router.push(safeNext);
     } catch {
       setError(locale === "ar" ? "تعذر الاتصال بالخادم" : "Network error");
     } finally {

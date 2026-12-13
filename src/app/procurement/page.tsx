@@ -35,6 +35,13 @@ interface SubcontractorRow {
 
 export default function ProcurementPage() {
   const { locale, user } = useApp();
+  const CATEGORY_AR: Record<string, string> = {
+    materials: "مواد",
+    mep: "كهروميكانيكا",
+    finishing: "تشطيبات",
+    services: "خدمات",
+    equipment: "معدات",
+  };
   const [tab, setTab] = useState<"suppliers" | "subcontractors" | "rfqs">("rfqs");
   const [suppliersList, setSuppliersList] = useState<SupplierRow[]>([]);
   const [subsList, setSubsList] = useState<SubcontractorRow[]>([]);
@@ -292,7 +299,7 @@ export default function ProcurementPage() {
                   <td className="p-3 font-semibold">{locale === "ar" ? s.nameAr : s.nameEn}</td>
                   <td className="p-3">
                     <span className="px-2 py-0.5 rounded bg-secondary text-secondary-foreground text-xs">
-                      {s.category}
+                      {locale === "ar" ? (CATEGORY_AR[s.category] ?? s.category) : s.category}
                     </span>
                   </td>
                   <td className="p-3">{s.city ?? "-"}</td>

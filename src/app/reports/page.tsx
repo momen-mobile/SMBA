@@ -240,7 +240,7 @@ export default function ReportsDashboardPage() {
               >
                 <div className="flex items-center justify-between">
                   <span className="font-bold">{locale === "ar" ? n.titleAr : n.titleEn}</span>
-                  <span className="px-1.5 py-0.5 rounded bg-secondary text-[10px] font-mono">{n.channel}</span>
+                  <span className="px-1.5 py-0.5 rounded bg-secondary text-[10px] font-mono">{locale === "ar" ? (n.channel === "in_app" ? "داخل النظام" : n.channel === "email" ? "بريد إلكتروني" : n.channel === "sms" ? "رسالة نصية" : n.channel === "whatsapp" ? "واتساب" : n.channel) : n.channel}</span>
                 </div>
                 <div className="text-muted-foreground">{n.messageAr}</div>
               </Link>
