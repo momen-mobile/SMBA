@@ -39,6 +39,29 @@ export default function LoginPage() {
 
   const BackArrow = locale === "ar" ? ArrowRight : ArrowLeft;
 
+  async function quickLogin(targetEmail: string) {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/auth/demo-login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: targetEmail }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error || "تعذر الدخول التجريبي");
+        return;
+      }
+      await refreshUser();
+      router.push("/reports");
+    } catch {
+      setError(locale === "ar" ? "تعذر الاتصال بالخادم" : "Network error");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   async function performLogin(targetEmail: string, targetPassword: string) {
     setLoading(true);
     setError(null);
@@ -215,7 +238,7 @@ export default function LoginPage() {
                     disabled={loading}
                     onClick={() => {
                       setEmail(acc.email);
-                      performLogin(acc.email, "Demo@1234");
+                      quickLogin(acc.email);
                     }}
                     className="text-start p-2.5 rounded-xl border border-border bg-card hover:bg-muted transition-colors"
                   >

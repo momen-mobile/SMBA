@@ -1,6 +1,10 @@
 import { db, company } from "@/db";
 
 export async function ensureCompanySeeded() {
+  // Seeding is an operator action, never something a request can trigger.
+  // SMBA_ALLOW_SEED must be "true" (set only in demo/dev environments).
+  if (process.env.SMBA_ALLOW_SEED !== "true") return;
+
   const existing = await db.select().from(company).limit(1);
   if (existing.length > 0) {
     return existing[0];

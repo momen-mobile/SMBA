@@ -31,7 +31,6 @@ const contractSchema = z.object({
 
 export async function GET() {
   try {
-    await ensureCommercialSeeded();
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     if (!hasPermission(user, "contracts", "view")) {

@@ -28,7 +28,6 @@ const decisionSchema = z.object({
 
 export async function GET() {
   try {
-    await ensureOperationsSeeded();
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     if (!hasPermission(user, "approvals", "view") && !hasPermission(user, "approvals", "approve")) {

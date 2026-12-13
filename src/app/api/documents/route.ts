@@ -23,7 +23,6 @@ const createDocSchema = z.object({
 
 export async function GET(request: Request) {
   try {
-    await ensureOperationsSeeded();
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     if (!hasPermission(user, "documents", "view")) {

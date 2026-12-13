@@ -26,6 +26,10 @@ let opsDataPresent = false;
  * same work ahead of time, which is where it belongs.
  */
 export async function ensureOperationsSeeded() {
+  // Seeding is an operator action, never something a request can trigger.
+  // SMBA_ALLOW_SEED must be "true" (set only in demo/dev environments).
+  if (process.env.SMBA_ALLOW_SEED !== "true") return;
+
   if (opsDataPresent) return;
   const [probe] = await db.select({ id: ipcs.id }).from(ipcs).limit(1);
   if (probe) {

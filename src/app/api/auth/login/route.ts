@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, users, loginAttempts } from "@/db";
 import { getUserByEmail } from "@/db/seed-auth";
@@ -17,8 +17,17 @@ const loginSchema = z.object({
   password: z.string().min(1),
 });
 
-const MAX_FAILED_ATTEMPTS = 5;
-const LOCK_MINUTES = 15;
+// The counter is per account AND per client address, and the penalty is a growing
+// delay rather than a hard lock, so a stranger cannot lock the owner out.
+const FREE_ATTEMPTS = 4;
+const BASE_DELAY_SECONDS = 20;
+const MAX_DELAY_SECONDS = 300;
+
+function clientAddress(request: Request): string {
+  const fwd = request.headers.get("x-forwarded-for");
+  if (fwd) return fwd.split(",")[0].trim();
+  return request.headers.get("x-real-ip") ?? "unknown";
+}
 
 export async function POST(request: Request) {
   try {
@@ -32,21 +41,19 @@ export async function POST(request: Request) {
     }
 
     const email = parsed.data.email.trim().toLowerCase();
+    const ip = clientAddress(request);
 
-    // T18: Check brute-force lockout
     const [attempt] = await db
       .select()
       .from(loginAttempts)
-      .where(eq(loginAttempts.email, email))
+      .where(and(eq(loginAttempts.email, email), eq(loginAttempts.ip, ip)))
       .limit(1);
 
     if (attempt?.lockedUntil && new Date(attempt.lockedUntil) > new Date()) {
+      const wait = Math.max(1, Math.ceil((new Date(attempt.lockedUntil).getTime() - Date.now()) / 1000));
       return NextResponse.json(
-        {
-          error:
-            "تم تجاوز الحد الأقصى لمحاولات الدخول الفاشلة. يرجى المحاولة بعد 15 دقيقة.",
-        },
-        { status: 429 }
+        { error: `محاولات كثيرة من هذا الجهاز. أعد المحاولة بعد ${wait} ثانية.`, retryAfter: wait },
+        { status: 429, headers: { "Retry-After": String(wait) } }
       );
     }
 
@@ -58,10 +65,10 @@ export async function POST(request: Request) {
 
     if (!user || !user.isActive || !valid) {
       const nextCount = (attempt?.failedCount ?? 0) + 1;
-      const shouldLock = nextCount >= MAX_FAILED_ATTEMPTS;
-      const lockedUntil = shouldLock
-        ? new Date(Date.now() + LOCK_MINUTES * 60 * 1000)
-        : null;
+      const over = nextCount - FREE_ATTEMPTS;
+      const delaySeconds = over > 0 ? Math.min(MAX_DELAY_SECONDS, BASE_DELAY_SECONDS * 2 ** (over - 1)) : 0;
+      const shouldLock = delaySeconds > 0;
+      const lockedUntil = shouldLock ? new Date(Date.now() + delaySeconds * 1000) : null;
 
       if (attempt) {
         await db
@@ -75,6 +82,7 @@ export async function POST(request: Request) {
       } else {
         await db.insert(loginAttempts).values({
           email,
+          ip,
           failedCount: nextCount,
           lockedUntil,
         });
@@ -92,8 +100,7 @@ export async function POST(request: Request) {
       if (shouldLock) {
         return NextResponse.json(
           {
-            error:
-              "محاولات كثيرة فاشلة. تم قفل الحساب مؤقتاً، جرّب بعد 15 دقيقة.",
+            error: `محاولات كثيرة فاشلة. أعد المحاولة بعد ${delaySeconds} ثانية.`,
           },
           { status: 429 }
         );
@@ -117,6 +124,7 @@ export async function POST(request: Request) {
       userId: user.id,
       email: user.email,
       roleCode: user.roleCode as RoleCode,
+      sv: user.sessionVersion ?? 0,
     });
 
     await db
@@ -144,6 +152,7 @@ export async function POST(request: Request) {
         roleCode: user.roleCode,
         department: user.department,
         permissions: perms,
+        mustChangePassword: user.mustChangePassword ?? false,
       },
     });
 

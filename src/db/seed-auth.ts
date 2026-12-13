@@ -15,6 +15,10 @@ import { DEFAULT_ROLE_MATRIX, PERMISSION_MODULES, ROLES_CATALOG } from "@/lib/rb
 let authSeedPromise: Promise<void> | null = null;
 
 export async function ensureAuthSeeded() {
+  // Seeding is an operator action, never something a request can trigger.
+  // SMBA_ALLOW_SEED must be "true" (set only in demo/dev environments).
+  if (process.env.SMBA_ALLOW_SEED !== "true") return;
+
   if (!authSeedPromise) {
     authSeedPromise = runAuthSeed().catch((err) => {
       authSeedPromise = null;
@@ -87,11 +91,17 @@ async function runAuthSeed() {
     ]);
   }
 
-  // 4. Demo Users (password: Demo@1234)
+  // 4. Demo users (password comes from DEMO_PASSWORD in the environment)
   const existingUsers = await db.select().from(users).limit(1);
   let seededUsers: { id: number; email: string; roleCode: string }[] = [];
   if (existingUsers.length === 0) {
-    const passwordHash = await bcrypt.hash("Demo@1234", 10);
+    const demoPassword = process.env.DEMO_PASSWORD;
+    if (!demoPassword || demoPassword.length < 10) {
+      throw new Error(
+        "DEMO_PASSWORD is required to seed demo users (min 10 chars). Set it in the environment; it is never stored in source."
+      );
+    }
+    const passwordHash = await bcrypt.hash(demoPassword, 10);
     seededUsers = await db
       .insert(users)
       .values([
@@ -306,7 +316,6 @@ async function runAuthSeed() {
 }
 
 export async function getUserByEmail(email: string) {
-  await ensureAuthSeeded();
   const [u] = await db.select().from(users).where(eq(users.email, email)).limit(1);
   return u ?? null;
 }

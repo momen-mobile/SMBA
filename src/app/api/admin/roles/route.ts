@@ -15,7 +15,6 @@ const toggleSchema = z.object({
 
 export async function GET() {
   try {
-    await ensureAuthSeeded();
     const actor = await getSessionUser();
     if (!actor) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     if (!hasPermission(actor, "admin", "manage")) {
@@ -35,7 +34,6 @@ export async function GET() {
 
 export async function PATCH(request: Request) {
   try {
-    await ensureAuthSeeded();
     const actor = await getSessionUser();
     if (!actor) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     if (!hasPermission(actor, "admin", "manage")) {

@@ -27,7 +27,6 @@ const clientSchema = z.object({
 export async function GET(request: Request) {
   const archived = new URL(request.url).searchParams.get("archived") === "1";
   try {
-    await ensureMasterSeeded();
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     if (!hasPermission(user, "tenders", "view")) {
@@ -48,7 +47,6 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    await ensureMasterSeeded();
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     if (!hasPermission(user, "tenders", "view") || user.roleCode === "ClientViewer" || user.roleCode === "SiteEngineer") {

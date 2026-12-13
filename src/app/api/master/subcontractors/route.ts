@@ -22,7 +22,6 @@ const subSchema = z.object({
 
 export async function GET() {
   try {
-    await ensureMasterSeeded();
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     if (!hasPermission(user, "procurement", "view") && !hasPermission(user, "admin", "manage")) {
@@ -39,7 +38,6 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    await ensureMasterSeeded();
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     if (!hasPermission(user, "procurement", "view") || user.roleCode === "ClientViewer" || user.roleCode === "SiteEngineer") {

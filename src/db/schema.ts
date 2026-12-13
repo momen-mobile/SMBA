@@ -84,6 +84,8 @@ export const users = pgTable(
     phone: varchar("phone", { length: 50 }),
     isActive: boolean("is_active").default(true).notNull(),
     lastLoginAt: timestamp("last_login_at"),
+    sessionVersion: integer("session_version").default(0).notNull(),
+    mustChangePassword: boolean("must_change_password").default(false).notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
@@ -643,7 +645,8 @@ export const documentSequences = pgTable("document_sequences", {
 
 export const loginAttempts = pgTable("login_attempts", {
   id: serial("id").primaryKey(),
-  email: varchar("email", { length: 255 }).notNull().unique(),
+  email: varchar("email", { length: 255 }).notNull(),
+  ip: varchar("ip", { length: 64 }).default("").notNull(),
   failedCount: integer("failed_count").default(0).notNull(),
   lockedUntil: timestamp("locked_until"),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),

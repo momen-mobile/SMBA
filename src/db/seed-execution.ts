@@ -4,6 +4,10 @@ import { ensureMasterSeeded } from "./seed-master";
 let execSeedPromise: Promise<void> | null = null;
 
 export async function ensureExecutionSeeded() {
+  // Seeding is an operator action, never something a request can trigger.
+  // SMBA_ALLOW_SEED must be "true" (set only in demo/dev environments).
+  if (process.env.SMBA_ALLOW_SEED !== "true") return;
+
   if (!execSeedPromise) {
     execSeedPromise = runExecSeed().catch((err) => {
       execSeedPromise = null;

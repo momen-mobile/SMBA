@@ -1,6 +1,6 @@
 import { cookies, headers } from "next/headers";
 import { SignJWT, jwtVerify } from "jose";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db, users, rolePermissions, permissions, auditLog, projectMembers, type DbOrTx } from "@/db";
 import { DEFAULT_ROLE_MATRIX, isFinancialViewer, seesAllProjects, type RoleCode } from "./rbac";
 
@@ -20,6 +20,8 @@ export interface SessionPayload {
   userId: number;
   email: string;
   roleCode: RoleCode;
+  /** Session version: bumping it on the user row invalidates every token already issued. */
+  sv: number;
 }
 
 export interface AuthenticatedUser {
@@ -53,6 +55,7 @@ export async function verifySessionToken(token: string): Promise<SessionPayload 
         userId: payload.userId,
         email: payload.email,
         roleCode: payload.roleCode as RoleCode,
+        sv: typeof payload.sv === "number" ? payload.sv : 0,
       };
     }
     return null;
@@ -97,6 +100,9 @@ export async function getSessionUser(): Promise<AuthenticatedUser | null> {
     .limit(1);
 
   if (!user || !user.isActive) return null;
+  // A token issued before the last sign-out carries an older version and is refused here,
+  // so a copied cookie stops working the moment the owner logs out.
+  if ((payload.sv ?? 0) !== (user.sessionVersion ?? 0)) return null;
 
   const roleCode = user.roleCode as RoleCode;
   const perms = await getRolePermissionsList(roleCode);
@@ -115,6 +121,14 @@ export async function getSessionUser(): Promise<AuthenticatedUser | null> {
     permissions: perms,
     assignedProjectIds: memberships.map((m) => m.projectId),
   };
+}
+
+/** Invalidates every token already issued for this user. */
+export async function revokeSessions(userId: number): Promise<void> {
+  await db
+    .update(users)
+    .set({ sessionVersion: sql`${users.sessionVersion} + 1` })
+    .where(eq(users.id, userId));
 }
 
 export function hasPermission(user: AuthenticatedUser | null, module: string, action: string): boolean {

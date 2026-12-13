@@ -35,7 +35,6 @@ const quoteSchema = z.object({
 
 export async function GET() {
   try {
-    await ensureCommercialSeeded();
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     if (!hasPermission(user, "quotations", "view")) {
@@ -97,7 +96,6 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    await ensureCommercialSeeded();
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     if (!hasPermission(user, "quotations", "view") || user.roleCode === "ClientViewer") {

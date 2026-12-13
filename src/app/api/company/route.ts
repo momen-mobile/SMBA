@@ -72,7 +72,10 @@ export async function PATCH(request: Request) {
       );
     }
 
-    const existing = await ensureCompanySeeded();
+    const [existing] = await db.select().from(company).limit(1);
+    if (!existing) {
+      return NextResponse.json({ error: "ملف الشركة غير مهيأ بعد" }, { status: 404 });
+    }
     const [updated] = await db
       .update(company)
       .set({

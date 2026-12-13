@@ -28,7 +28,6 @@ const createUserSchema = z.object({
 
 export async function GET() {
   try {
-    await ensureAuthSeeded();
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     if (!hasPermission(user, "admin", "manage")) {
@@ -72,7 +71,6 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    await ensureAuthSeeded();
     const actor = await getSessionUser();
     if (!actor) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     if (!hasPermission(actor, "admin", "manage")) {

@@ -26,7 +26,6 @@ const createIpcSchema = z.object({
 
 export async function GET() {
   try {
-    await ensureOperationsSeeded();
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     if (!isFinancialViewer(user.roleCode)) {
@@ -102,7 +101,6 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    await ensureOperationsSeeded();
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     if (!isFinancialViewer(user.roleCode)) {

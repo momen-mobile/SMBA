@@ -14,6 +14,10 @@ import { ensureAuthSeeded } from "./seed-auth";
 let masterSeedPromise: Promise<void> | null = null;
 
 export async function ensureMasterSeeded() {
+  // Seeding is an operator action, never something a request can trigger.
+  // SMBA_ALLOW_SEED must be "true" (set only in demo/dev environments).
+  if (process.env.SMBA_ALLOW_SEED !== "true") return;
+
   if (!masterSeedPromise) {
     masterSeedPromise = runMasterSeed().catch((err) => {
       masterSeedPromise = null;

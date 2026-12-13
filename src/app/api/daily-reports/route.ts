@@ -23,7 +23,6 @@ const dailyReportSchema = z.object({
 
 export async function GET(request: Request) {
   try {
-    await ensureExecutionSeeded();
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     if (!hasPermission(user, "projects", "view")) {
@@ -85,7 +84,6 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    await ensureExecutionSeeded();
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     if (!hasPermission(user, "daily_reports", "create")) {

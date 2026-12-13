@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
-import { getSessionUser, logAudit, SESSION_COOKIE_NAME } from "@/lib/auth";
+import { getSessionUser, logAudit, revokeSessions, SESSION_COOKIE_NAME } from "@/lib/auth";
 
 export async function POST() {
   const user = await getSessionUser();
   if (user) {
+    // Bumping the session version makes every token already issued for this user useless,
+    // including the one in the browser that is being cleared right now.
+    await revokeSessions(user.id);
     await logAudit({
       userId: user.id,
       userEmail: user.email,
