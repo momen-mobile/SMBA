@@ -1,17 +1,31 @@
 import { sql } from "drizzle-orm";
-import { db, documentSequences, ipcs } from "@/db";
+import { db, documentSequences, ipcs, correspondence, documents } from "@/db";
 
 export async function getNextSequence(docType: string, year?: number): Promise<number> {
   const y = year ?? new Date().getFullYear();
 
-  // Seeded, imported, and archived IPC references all reserve their numbers.
-  const existingMax = docType === "ipc"
-    ? sql`(
+  // Seeded, imported, and archived references all reserve their numbers: a new
+  // letter must never take a number an existing letter already carries.
+  const existingMax =
+    docType === "ipc"
+      ? sql`(
       SELECT COALESCE(MAX(substring(${ipcs.ipcNo} from ${`^IPC-${y}-([0-9]{1,10})$`})::bigint), 0)
       FROM ${ipcs}
       WHERE ${ipcs.ipcNo} LIKE ${`IPC-${y}-%`}
     )`
-    : sql`0`;
+      : docType === "out" || docType === "in"
+      ? sql`(
+      SELECT COALESCE(MAX(substring(${correspondence.serialNo} from ${`^SMBA-${docType === "out" ? "OUT" : "IN"}-${y}-([0-9]{1,10})$`})::bigint), 0)
+      FROM ${correspondence}
+      WHERE ${correspondence.serialNo} LIKE ${`SMBA-${docType === "out" ? "OUT" : "IN"}-${y}-%`}
+    )`
+      : docType === "doc"
+      ? sql`(
+      SELECT COALESCE(MAX(substring(${documents.serialNo} from ${`^DOC-${y}-([0-9]{1,10})$`})::bigint), 0)
+      FROM ${documents}
+      WHERE ${documents.serialNo} LIKE ${`DOC-${y}-%`}
+    )`
+      : sql`0`;
 
   // Run lock + sequence allocation in one interactive transaction.
   const result = await db.transaction(async (tx) => {
