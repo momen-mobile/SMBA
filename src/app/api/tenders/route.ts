@@ -4,20 +4,52 @@ import { z } from "zod";
 import { db, tenders, clients } from "@/db";
 import { ensureCommercialSeeded } from "@/db/seed-commercial";
 import { getSessionUser, hasPermission, logAudit } from "@/lib/auth";
+import { arabicZodError } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
+const TENDER_FIELDS_AR: Record<string, string> = {
+  tenderNo: "رمز المناقصة",
+  titleAr: "عنوان المناقصة بالعربية",
+  titleEn: "عنوان المناقصة بالإنجليزية",
+  clientId: "العميل",
+  sector: "القطاع",
+  region: "المنطقة",
+  submissionDeadline: "موعد تقديم المناقصة",
+  estimatedValue: "القيمة التقديرية",
+  status: "حالة المناقصة",
+};
+
 const tenderSchema = z.object({
-  tenderNo: z.string().min(2).max(64),
-  titleAr: z.string().min(2).max(255),
-  titleEn: z.string().min(2).max(255),
+  // Blank is allowed: the server then proposes the next number in the year's series,
+  // the same way a project code is proposed.
+  tenderNo: z.string().max(64).optional(),
+  titleAr: z.string().min(2, "عنوان المناقصة بالعربية مطلوب").max(255),
+  titleEn: z.string().min(2, "عنوان المناقصة بالإنجليزية مطلوب").max(255),
   clientId: z.coerce.number().int().optional().nullable(),
   sector: z.string().default("private"),
   region: z.string().default("الرياض"),
-  submissionDeadline: z.string().optional(),
+  submissionDeadline: z
+    .string({ required_error: "موعد تقديم المناقصة مطلوب", invalid_type_error: "موعد تقديم المناقصة مطلوب" })
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "موعد تقديم المناقصة مطلوب بصيغة تاريخ صحيحة"),
   estimatedValue: z.coerce.number().min(0).default(0),
-  status: z.enum(["under_study", "submitted", "won", "lost", "cancelled"]).default("under_study"),
+  status: z.enum(["under_study", "submitted", "won", "lost", "cancelled"], {
+    errorMap: () => ({ message: "حالة المناقصة غير معتمدة" }),
+  }).default("under_study"),
 });
+
+/** Next free number in this year's TND series, so the user does not type it by hand. */
+async function nextTenderNo(): Promise<string> {
+  const year = new Date().getFullYear();
+  const prefix = `TND-${year}-`;
+  const rows = await db.select({ tenderNo: tenders.tenderNo }).from(tenders);
+  const max = rows
+    .filter((r) => r.tenderNo.startsWith(prefix))
+    .map((r) => Number(r.tenderNo.slice(prefix.length)))
+    .filter((n) => Number.isFinite(n))
+    .reduce((m, n) => Math.max(m, n), 0);
+  return `${prefix}${String(max + 1).padStart(2, "0")}`;
+}
 
 export async function GET(request: Request) {
   const archived = new URL(request.url).searchParams.get("archived") === "1";
@@ -59,13 +91,25 @@ export async function POST(request: Request) {
     const body = await request.json().catch(() => ({}));
     const parsed = tenderSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: "Validation failed", details: parsed.error.flatten() }, { status: 400 });
+      const arabic = arabicZodError(parsed.error, TENDER_FIELDS_AR, "بيانات المناقصة غير مكتملة");
+      return NextResponse.json({ error: arabic.error, fields: arabic.fields }, { status: 400 });
+    }
+
+    const tenderNo = (parsed.data.tenderNo ?? "").trim() || (await nextTenderNo());
+    const [duplicate] = await db
+      .select({ id: tenders.id })
+      .from(tenders)
+      .where(eq(tenders.tenderNo, tenderNo))
+      .limit(1);
+    if (duplicate) {
+      return NextResponse.json({ error: `رمز المناقصة «${tenderNo}» مستخدم بالفعل` }, { status: 409 });
     }
 
     const [created] = await db
       .insert(tenders)
       .values({
         ...parsed.data,
+        tenderNo,
         estimatedValue: String(parsed.data.estimatedValue),
       })
       .returning();
@@ -82,7 +126,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ data: created }, { status: 201 });
   } catch (error) {
     console.error("POST /api/tenders error:", error);
-    return NextResponse.json({ error: "Failed to create tender" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر حفظ المناقصة، يرجى المحاولة مرة أخرى" }, { status: 500 });
   }
 }
 

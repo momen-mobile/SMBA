@@ -42,7 +42,6 @@ import { useApp } from "@/components/providers/AppProviders";
 import { formatNumber, formatSAR } from "@/lib/dates";
 import {
   CALC_EXAMPLE,
-  DEMO_ACCOUNTS,
   FAQ,
   GLOSSARY,
   LIFECYCLE,
@@ -417,10 +416,10 @@ export default function GuidePage() {
               {[
                 {
                   n: 1,
-                  t: { ar: "ادخل بحساب الدور", en: "Sign in with a role account" },
+                  t: { ar: "ادخل بحسابك", en: "Sign in with your own account" },
                   d: {
-                    ar: "من صفحة الدخول تقدر تدخل بالإيميل وكلمة المرور، أو تضغط أي حساب من قائمة الدخول السريع في وضع العرض.",
-                    en: "Sign in with email and password, or pick any account from the quick sign-in list in demo mode.",
+                    ar: "من صفحة الدخول اكتب بريدك الإلكتروني وكلمة المرور التي استلمتها من مدير النظام. الحسابات تُنشأ من شاشة الصلاحيات، ولا تُعرض بيانات أي حساب في الدليل.",
+                    en: "On the sign-in page, enter your email and the password the administrator gave you. Accounts are created from the permissions screen, and no account details appear in this guide.",
                   },
                 },
                 {
@@ -450,35 +449,15 @@ export default function GuidePage() {
               ))}
             </div>
 
-            <div className="rounded-xl border border-border overflow-hidden">
-              <div className="px-4 py-3 bg-muted/50 border-b border-border flex items-center justify-between gap-3">
-                <div className="text-sm font-bold">
-                  {locale === "ar" ? "حسابات العرض التجريبية" : "Demo accounts"}
-                </div>
-                <div className="text-[11px] text-muted-foreground font-mono">
-                  {locale === "ar" ? "كلمة المرور موحدة" : "shared password"}
-                </div>
+            <div className="rounded-xl border border-border bg-card p-4">
+              <div className="text-sm font-bold mb-1">
+                {locale === "ar" ? "حساب الدخول" : "Your sign-in account"}
               </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs">
-                  <thead className="bg-muted/30 border-b border-border">
-                    <tr>
-                      <th className="p-2.5 text-start">{locale === "ar" ? "الدور" : "Role"}</th>
-                      <th className="p-2.5 text-start">Email</th>
-                      <th className="p-2.5 text-start">{locale === "ar" ? "أهم ما يميزه" : "What stands out"}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {DEMO_ACCOUNTS.map((a) => (
-                      <tr key={a.email} className="hover:bg-muted/30">
-                        <td className="p-2.5 font-semibold">{tr(a.role, locale)}</td>
-                        <td className="p-2.5 font-mono text-[11px]" dir="ltr">{a.email}</td>
-                        <td className="p-2.5 text-muted-foreground">{tr(a.note, locale)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                {locale === "ar"
+                  ? "كل مستخدم يدخل ببريده وكلمة المرور الخاصة به، ويكون ما يراه وما يستطيع تعديله تابعاً لدوره ومشاريعه المسندة. لا تُشارك بيانات الدخول بين الموظفين، ولا تُكتب في أي صفحة من النظام."
+                  : "Every user signs in with their own email and password, and sees and edits only what their role and assigned projects allow. Credentials are never shared between employees and are never written into any screen of the system."}
+              </p>
             </div>
           </Section>
 

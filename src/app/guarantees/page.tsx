@@ -24,7 +24,7 @@ interface GuaranteeRow {
 }
 
 export default function GuaranteesPage() {
-  const { locale, user } = useApp();
+  const { locale, user, showToast } = useApp();
   const [items, setItems] = useState<GuaranteeRow[]>([]);
   const [contracts, setContracts] = useState<{ id: number; contractNo: string }[]>([]);
   const [unauth, setUnauth] = useState(false);
@@ -39,6 +39,7 @@ export default function GuaranteesPage() {
     amount: "500000",
     expiryDate: "",
   });
+  const [formError, setFormError] = useState<string | null>(null);
 
   async function loadGuarantees() {
     setLoading(true);
@@ -62,6 +63,15 @@ export default function GuaranteesPage() {
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
+    setFormError(null);
+    if (!form.expiryDate) {
+      setFormError(
+        locale === "ar"
+          ? "تاريخ انتهاء الضمان مطلوب: أدخله قبل الحفظ"
+          : "Guarantee expiry date is required: enter it before saving"
+      );
+      return;
+    }
     const res = await fetch("/api/guarantees", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -70,10 +80,18 @@ export default function GuaranteesPage() {
         contractId: form.contractId ? Number(form.contractId) : null,
       }),
     });
+    const json = await res.json().catch(() => ({}));
     if (res.ok) {
+      showToast(
+        locale === "ar"
+          ? `تم حفظ الضمان ${json?.data?.referenceNo ?? ""} بنجاح`
+          : `Guarantee ${json?.data?.referenceNo ?? ""} saved`
+      );
       setShowAdd(false);
       setForm({ contractId: "", guaranteeType: "performance", referenceNo: "", issuerBank: "البنك الأهلي السعودي (SNB)", amount: "500000", expiryDate: "" });
       loadGuarantees();
+    } else {
+      setFormError(json.error || (locale === "ar" ? "تعذر حفظ الضمان" : "Could not save the guarantee"));
     }
   }
 
@@ -134,8 +152,22 @@ export default function GuaranteesPage() {
           <input required placeholder="LG-2026-999" value={form.referenceNo} onChange={(e) => setForm({ ...form, referenceNo: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
           <input required placeholder={locale === "ar" ? "البنك / شركة التأمين" : "Issuer Bank"} value={form.issuerBank} onChange={(e) => setForm({ ...form, issuerBank: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
           <input type="number" required placeholder={locale === "ar" ? "المبلغ" : "Amount"} value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
+          <label className="block text-xs font-semibold">
+            {locale === "ar" ? "تاريخ انتهاء الضمان *" : "Expiry date *"}
+            <input
+              type="date"
+              required
+              value={form.expiryDate}
+              onChange={(e) => setForm({ ...form, expiryDate: e.target.value })}
+              className="mt-1 w-full h-10 px-3 rounded-lg border border-input bg-background text-sm"
+            />
+          </label>
+          {formError && (
+            <div className="sm:col-span-2 lg:col-span-3 rounded-lg bg-red-500/10 border border-red-500/30 p-2 text-xs font-semibold text-red-700">
+              {formError}
+            </div>
+          )}
           <div className="flex gap-2">
-            <input type="date" required value={form.expiryDate} onChange={(e) => setForm({ ...form, expiryDate: e.target.value })} className="flex-1 h-10 px-3 rounded-lg border border-input bg-background text-sm" />
             <button type="submit" className="px-4 h-10 rounded-lg bg-primary text-primary-foreground text-sm font-semibold">
               {locale === "ar" ? "حفظ" : "Save"}
             </button>

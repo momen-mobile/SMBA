@@ -37,7 +37,7 @@ interface CorrRow {
 }
 
 export default function DocumentsPage() {
-  const { locale } = useApp();
+  const { locale, showToast } = useApp();
   const [tab, setTab] = useState<"docs" | "letters">("docs");
   const [docs, setDocs] = useState<DocRow[]>([]);
   const [letters, setLetters] = useState<CorrRow[]>([]);
@@ -81,6 +81,8 @@ export default function DocumentsPage() {
   const [unauth, setUnauth] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
     kind: "correspondence",
     projectId: "",
@@ -120,15 +122,48 @@ export default function DocumentsPage() {
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/documents", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(form),
-    });
-    if (res.ok) {
+    setFormError(null);
+    if (!form.titleAr.trim()) {
+      setFormError(locale === "ar" ? "العنوان بالعربية مطلوب" : "The Arabic title is required");
+      return;
+    }
+    if (!form.titleEn.trim()) {
+      setFormError(locale === "ar" ? "العنوان بالإنجليزية مطلوب" : "The English title is required");
+      return;
+    }
+    if (!form.projectId) {
+      setFormError(locale === "ar" ? "اختر المشروع قبل الحفظ" : "Pick a project before saving");
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await fetch("/api/documents", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setFormError(json.error || (locale === "ar" ? "تعذر حفظ الوثيقة" : "Could not save the document"));
+        return;
+      }
+      const serial = json?.serialNo ?? json?.data?.serialNo ?? "";
+      showToast(
+        locale === "ar"
+          ? form.kind === "correspondence"
+            ? `تم حفظ الخطاب برقم ${serial}`
+            : `تم حفظ الوثيقة برقم ${serial}`
+          : `Saved with number ${serial}`
+      );
       setShowAdd(false);
       setForm((f) => ({ ...f, titleAr: "", titleEn: "", partyName: "" }));
+      // Land the user on the tab where the record actually went, so the new row is visible.
+      setTab(form.kind === "correspondence" ? "letters" : "docs");
       loadData();
+    } catch {
+      setFormError(locale === "ar" ? "تعذر الاتصال بالخادم" : "Network error");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -218,9 +253,20 @@ export default function DocumentsPage() {
           <input required placeholder={locale === "ar" ? "العنوان / الموضوع (عربي)" : "Title (AR)"} value={form.titleAr} onChange={(e) => setForm({ ...form, titleAr: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
           <input required dir="ltr" placeholder={locale === "ar" ? "العنوان (إنجليزي)" : "Title (EN)"} value={form.titleEn} onChange={(e) => setForm({ ...form, titleEn: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
           <input dir="ltr" placeholder="Google Drive URL" value={form.driveUrl} onChange={(e) => setForm({ ...form, driveUrl: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm lg:col-span-2" />
-          <button type="submit" className="h-10 rounded-lg bg-primary text-primary-foreground text-sm font-semibold">
-            {locale === "ar" ? "حفظ وتوليد الرقم" : "Save & Generate Serial"}
+          <button type="submit" disabled={saving} className="h-10 rounded-lg bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-60">
+            {saving
+              ? locale === "ar"
+                ? "جارٍ الحفظ…"
+                : "Saving…"
+              : locale === "ar"
+              ? "حفظ وتوليد الرقم"
+              : "Save & Generate Serial"}
           </button>
+          {formError && (
+            <div className="sm:col-span-2 lg:col-span-4 rounded-lg bg-red-500/10 border border-red-500/30 p-2 text-xs font-semibold text-red-700">
+              {formError}
+            </div>
+          )}
         </form>
       )}
 

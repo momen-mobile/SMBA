@@ -317,6 +317,11 @@ export default function LoginPage() {
         {/* Quick role sign-in, one button per role, shown only while the admin switch is on */}
         {demoMode && (
           <div className="pt-4 border-t border-border space-y-3">
+            <div className="rounded-xl bg-amber-500/10 border border-amber-500/40 p-3 text-[11px] leading-relaxed text-amber-800 dark:text-amber-300">
+              {locale === "ar"
+                ? "تحذير: مفتاح الدخول التجريبي مفتوح الآن. أي شخص يملك رابط الموقع يستطيع الدخول كمدير عام بضغطة واحدة. أوقفه من شاشة الصلاحيات قبل مشاركة الرابط مع أي جهة خارجية."
+                : "Warning: the demo quick sign-in is open. Anyone with the site link can sign in as the general manager in one click. Turn it off from the permissions screen before sharing the link outside the demo."}
+            </div>
             <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
               <ShieldCheck className="h-4 w-4 text-accent" />
               <span>

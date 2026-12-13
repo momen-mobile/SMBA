@@ -44,49 +44,6 @@ export const LIFECYCLE: Bi[] = [
   { ar: "استلام نهائي", en: "Final Handover" },
 ];
 
-export const DEMO_ACCOUNTS: { email: string; role: Bi; note: Bi }[] = [
-  {
-    email: "gm@demo.sa",
-    role: { ar: "المدير العام", en: "General Manager" },
-    note: { ar: "كل شيء + المالية + الاعتماد النهائي + الأمان", en: "Everything, financials, final approval, security" },
-  },
-  {
-    email: "pmo@demo.sa",
-    role: { ar: "إدارة المشاريع", en: "Projects Management" },
-    note: { ar: "المحفظة كاملة، الاعتماد الأول للمستخلصات", en: "Full portfolio, first approval step" },
-  },
-  {
-    email: "pm@demo.sa",
-    role: { ar: "مدير المشروع", en: "Project Manager" },
-    note: { ar: "المشاريع المسندة فقط + الاعتماد الثاني", en: "Assigned projects only, second approval step" },
-  },
-  {
-    email: "eng@demo.sa",
-    role: { ar: "مهندس موقع", en: "Site Engineer" },
-    note: { ar: "مشاريعه فقط، بدون أي أسعار أو أرباح", en: "Own projects, no prices or profit at all" },
-  },
-  {
-    email: "proc@demo.sa",
-    role: { ar: "المشتريات", en: "Procurement" },
-    note: { ar: "الموردون ومقاولو الباطن وطلبات التسعير", en: "Suppliers, subcontractors and RFQs" },
-  },
-  {
-    email: "fin@demo.sa",
-    role: { ar: "المالية والمستخلصات", en: "Finance & IPC" },
-    note: { ar: "المستخلصات والتحصيل والضمانات", en: "IPCs, collections and guarantees" },
-  },
-  {
-    email: "hr@demo.sa",
-    role: { ar: "الموارد البشرية", en: "HR" },
-    note: { ar: "ملفات الموظفين وتنبيهات الإقامات", en: "Employee files and iqama alerts" },
-  },
-  {
-    email: "client@demo.sa",
-    role: { ar: "عميل (عرض فقط)", en: "Client (read only)" },
-    note: { ar: "مشروعه ووثائقه فقط، بدون تعديل", en: "Own project and documents, no edits" },
-  },
-];
-
 export const ROLE_GUIDE: GuideRole[] = [
   {
     code: "GeneralManager",

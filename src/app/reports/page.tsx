@@ -29,7 +29,7 @@ import {
 } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
-import { formatSAR } from "@/lib/dates";
+import { formatSAR, formatNumber } from "@/lib/dates";
 
 interface Insights {
   collection: {
@@ -94,7 +94,7 @@ interface DashboardPayload {
     totalCollected: number | null;
     totalExpectedProfit: number | null;
     expiringGuaranteesCount: number;
-    pendingApprovalsCount: number;
+    pendingApprovalsCount: number | null;
     documentsCount: number;
     employeesCount: number;
     expiringIqamasCount: number;
@@ -138,7 +138,7 @@ const IPC_STATUS_AR: Record<string, string> = {
 };
 
 export default function ReportsDashboardPage() {
-  const { locale, user } = useApp();
+  const { locale, user, showToast } = useApp();
   const roleCode = (user?.roleCode ?? "GeneralManager") as string;
   // Each role gets its own heading: nobody should read a title that describes another job.
   const ROLE_TITLES: Record<string, { ar: string; en: string }> = {
@@ -168,6 +168,11 @@ export default function ReportsDashboardPage() {
 
   function exportCsv() {
     if (!data) return;
+    const arUi = locale === "ar";
+    if (data.projectProgressChart.length === 0) {
+      showToast(arUi ? "لا توجد صفوف لتصديرها" : "There is nothing to export", "error");
+      return;
+    }
     const headers = [
       "ProjectCode",
       "ProjectNameAr",
@@ -196,9 +201,19 @@ export default function ReportsDashboardPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "smba-progress-report.csv";
+    a.download = `smba-progress-report-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.rel = "noopener";
+    // The anchor has to be in the document for the click to count as a download in
+    // every browser; without this the button looked like it did nothing at all.
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(url);
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    showToast(
+      arUi
+        ? `تم تصدير ${formatNumber(rows.length, locale)} صفاً إلى ملف CSV`
+        : `Exported ${rows.length} rows to CSV`
+    );
   }
 
   if (unauth) {
@@ -282,15 +297,20 @@ export default function ReportsDashboardPage() {
       value: String(data.kpis.expiringGuaranteesCount),
       href: "/guarantees",
       tone: "text-amber-600",
-    },
-    {
+    }
+  );
+
+  // Only an approver sees the pending-approvals figure: for anyone else it is a
+  // number they cannot act on and cannot open.
+  if (data.kpis.pendingApprovalsCount !== null) {
+    kpiCards.push({
       labelAr: "موافقات معلقة",
       labelEn: "Pending approvals",
       value: String(data.kpis.pendingApprovalsCount),
       href: "/approvals",
       tone: "text-primary",
-    }
-  );
+    });
+  }
 
   return (
     <div className="max-w-7xl mx-auto space-y-5">
@@ -540,7 +560,11 @@ export default function ReportsDashboardPage() {
                         <span className="font-mono">{t.tenderNo}</span> — {t.titleAr}
                       </span>
                       <span className="font-bold text-amber-600 shrink-0">
-                        {t.daysLeft} {ar ? "يوم" : "d"}
+                        {t.daysLeft === null
+                          ? ar
+                            ? "بلا موعد"
+                            : "no deadline"
+                          : `${formatNumber(t.daysLeft, locale)} ${ar ? "يوم" : "d"}`}
                       </span>
                     </div>
                   ))}

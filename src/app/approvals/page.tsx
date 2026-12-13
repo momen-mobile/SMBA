@@ -77,14 +77,33 @@ function ApprovalList() {
       }
       comment = reason.trim();
     }
+
+    // Separation of duties: the general manager may pass a second step of the same
+    // chain, but only after an explicit confirmation, which the server audits.
+    let confirmSameApprover = false;
+    const wf = workflows.find((w) => w.id === workflowId);
+    const approvedEarlier =
+      wf?.steps.some(
+        (st) => st.stepOrder < wf.currentStep && st.decision !== "cancelled" && st.approverEmail === user?.email
+      ) ?? false;
+    if (approvedEarlier && user?.roleCode === "GeneralManager") {
+      const ok = window.confirm(
+        locale === "ar"
+          ? "أنت اعتمدت خطوة سابقة على نفس الطلب. المتابعة تعني تمرير خطوتين بنفس المستخدم، وستُسجَّل في سجل التدقيق كتجاوز لفصل المهام. هل تريد المتابعة؟"
+          : "You approved an earlier step of this request. Continuing means two steps by the same person and is written to the audit log as a separation-of-duties override. Continue?"
+      );
+      if (!ok) return;
+      confirmSameApprover = true;
+    }
+
     const res = await fetch("/api/approvals", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ workflowId, decision, comment }),
+      body: JSON.stringify({ workflowId, decision, comment, confirmSameApprover }),
     });
     const json = await res.json();
     if (!res.ok) {
-      setMsg(json.error || "Not authorized for this step");
+      setMsg(json.error || (locale === "ar" ? "تعذر تنفيذ الاعتماد" : "Could not record the decision"));
     } else {
       loadData();
     }

@@ -12,17 +12,44 @@ import {
 } from "@/lib/approvals";
 import { canArchiveIpc, computeCollectionUpdate } from "@/lib/ipc-integrity";
 import { formatSAR } from "@/lib/dates";
+import { arabicZodError } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
-const createIpcSchema = z.object({
-  projectId: z.coerce.number().int(),
-  ipcType: z.enum(["interim", "final"]).default("interim"),
-  currentAmount: z.coerce.number().positive("قيمة الأعمال الحالية يجب أن تكون أكبر من صفر"),
-  changeOrdersAmount: z.coerce.number().min(0).default(0),
-  dueDate: z.string().optional(),
-  notes: z.string().optional(),
-});
+const IPC_FIELDS_AR: Record<string, string> = {
+  projectId: "المشروع",
+  contractId: "العقد",
+  ipcType: "نوع المستخلص",
+  currentAmount: "قيمة الأعمال الحالية",
+  changeOrdersAmount: "قيمة أوامر التغيير",
+  periodFrom: "بداية فترة المستخلص",
+  periodTo: "نهاية فترة المستخلص",
+  dueDate: "تاريخ استحقاق المستخلص",
+  notes: "وصف المستخلص",
+};
+
+const createIpcSchema = z
+  .object({
+    projectId: z.coerce.number().int({ message: "اختر المشروع" }),
+    contractId: z.coerce.number().int().optional(),
+    ipcType: z.enum(["interim", "final"], {
+      errorMap: () => ({ message: "نوع المستخلص غير معتمد" }),
+    }).default("interim"),
+    currentAmount: z.coerce.number().positive("قيمة الأعمال الحالية يجب أن تكون أكبر من صفر"),
+    changeOrdersAmount: z.coerce.number().min(0).default(0),
+    periodFrom: z
+      .string({ required_error: "بداية فترة المستخلص مطلوبة", invalid_type_error: "بداية فترة المستخلص مطلوبة" })
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "بداية فترة المستخلص مطلوبة بصيغة تاريخ صحيحة"),
+    periodTo: z
+      .string({ required_error: "نهاية فترة المستخلص مطلوبة", invalid_type_error: "نهاية فترة المستخلص مطلوبة" })
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "نهاية فترة المستخلص مطلوبة بصيغة تاريخ صحيحة"),
+    dueDate: z.string().optional(),
+    notes: z.string().min(3, "وصف المستخلص مطلوب").optional(),
+  })
+  .refine((v) => !v.periodFrom || !v.periodTo || v.periodTo >= v.periodFrom, {
+    message: "نهاية فترة المستخلص يجب أن تكون بعد بدايتها",
+    path: ["periodTo"],
+  });
 
 export async function GET() {
   try {
@@ -44,7 +71,7 @@ export async function GET() {
 
     const projIds = allProjects.map((p) => p.id);
     const canViewApprovals = hasPermission(user, "approvals", "view") || hasPermission(user, "approvals", "approve");
-    const [ipcList, workflowRows, colList] = projIds.length
+    const [ipcList, workflowRows, colList, projectContracts] = projIds.length
       ? await Promise.all([
           db.select().from(ipcs)
             .where(and(inArray(ipcs.projectId, projIds), eq(ipcs.isArchived, false)))
@@ -63,8 +90,18 @@ export async function GET() {
             .where(and(eq(approvalsWorkflow.entityType, "ipc"), inArray(ipcs.projectId, projIds), eq(ipcs.isArchived, false)))
             .orderBy(desc(approvalsWorkflow.id), desc(approvalSteps.id)) : [],
           db.select().from(collections).where(and(inArray(collections.projectId, projIds), eq(collections.isArchived, false))).orderBy(desc(collections.id)),
+          db
+            .select({
+              id: contracts.id,
+              contractNo: contracts.contractNo,
+              projectId: contracts.projectId,
+              status: contracts.status,
+            })
+            .from(contracts)
+            .where(and(inArray(contracts.projectId, projIds), eq(contracts.isArchived, false)))
+            .orderBy(desc(contracts.id)),
         ])
-      : [[], [], []];
+      : [[], [], [], []];
     const projMap = new Map(allProjects.map((p) => [p.id, p]));
     const workflowsByIpc = new Map<number, Omit<(typeof workflowRows)[number], "entityId">>();
     for (const { entityId, ...workflow } of workflowRows) {
@@ -92,7 +129,7 @@ export async function GET() {
       };
     });
 
-    return NextResponse.json({ data, projects: allProjects });
+    return NextResponse.json({ data, projects: allProjects, contracts: projectContracts });
   } catch (error) {
     console.error("GET /api/ipcs error:", error);
     return NextResponse.json({ error: "تعذر تحميل المستخلصات" }, { status: 500 });
@@ -110,10 +147,8 @@ export async function POST(request: Request) {
     const body = await request.json().catch(() => ({}));
     const parsed = createIpcSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: "بيانات المستخلص غير مكتملة", details: parsed.error.flatten() },
-        { status: 400 }
-      );
+      const arabic = arabicZodError(parsed.error, IPC_FIELDS_AR, "بيانات المستخلص غير مكتملة");
+      return NextResponse.json({ error: arabic.error, fields: arabic.fields }, { status: 400 });
     }
 
     // T14: Verify project exists
@@ -129,12 +164,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "غير مصرح لك بهذا المشروع" }, { status: 403 });
     }
 
-    // T13: Read advance & retention percentages from contract
-    const [contract] = await db
+    // T13: Read advance & retention percentages from the contract. A project may now carry
+    // more than one contract, so the caller may name one; otherwise the newest active
+    // contract of the project is used, deterministically.
+    const projectContracts = await db
       .select()
       .from(contracts)
       .where(and(eq(contracts.projectId, proj.id), eq(contracts.isArchived, false)))
-      .limit(1);
+      .orderBy(desc(contracts.id));
+    const contract = parsed.data.contractId
+      ? projectContracts.find((c) => c.id === parsed.data.contractId)
+      : projectContracts.find((c) => c.status === "active") ?? projectContracts[0];
+    if (parsed.data.contractId && !contract) {
+      return NextResponse.json({ error: "العقد المحدد غير تابع لهذا المشروع" }, { status: 400 });
+    }
     if (!contract) {
       return NextResponse.json(
         { error: "لا يوجد عقد مرتبط بهذا المشروع" },
@@ -174,6 +217,8 @@ export async function POST(request: Request) {
           projectId: proj.id,
           contractId: contract.id,
           ipcType: parsed.data.ipcType,
+          periodFrom: parsed.data.periodFrom,
+          periodTo: parsed.data.periodTo,
           previousCumulative: prevCum.toFixed(2),
           currentAmount: cur.toFixed(2),
           cumulativeAmount: (prevCum + cur).toFixed(2),
@@ -232,7 +277,7 @@ export async function PATCH(request: Request) {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     if (!isFinancialViewer(user.roleCode)) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      return NextResponse.json({ error: "غير مصرح لك بتعديل المستخلصات" }, { status: 403 });
     }
 
     const body = await request.json().catch(() => ({}));
@@ -243,6 +288,21 @@ export async function PATCH(request: Request) {
         { error: "لا يمكن تغيير حالة المستخلص يدوياً؛ تُحتسب الحالة من الموافقات والتحصيل فقط" },
         { status: 400 }
       );
+    }
+
+    // Archiving is its own path. It used to fall through to the collection branch and
+    // fail with "collection amount must be greater than zero" on a request that carried
+    // no collection at all, so the button looked broken and said nothing.
+    if (body.isArchived === true) {
+      const archiveId = Number(body.ipcId ?? new URL(request.url).searchParams.get("id"));
+      if (!Number.isInteger(archiveId) || archiveId <= 0) {
+        return NextResponse.json({ error: "رقم المستخلص غير صالح" }, { status: 400 });
+      }
+      const result = await archiveIpc(archiveId, user);
+      if ("error" in result) {
+        return NextResponse.json({ error: result.error }, { status: result.status });
+      }
+      return NextResponse.json({ data: result.data });
     }
 
     const ipcId = Number(body.ipcId);
@@ -259,7 +319,6 @@ export async function PATCH(request: Request) {
         { status: 400 }
       );
     }
-
     const txResult = await db.transaction(async (tx) => {
       const [existing] = await tx
         .select()
@@ -380,55 +439,72 @@ export async function DELETE(request: Request) {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     if (!isFinancialViewer(user.roleCode)) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      return NextResponse.json({ error: "غير مصرح لك بأرشفة المستخلصات" }, { status: 403 });
     }
     const { searchParams } = new URL(request.url);
     const id = Number(searchParams.get("id"));
-    if (!id) return NextResponse.json({ error: "Invalid id" }, { status: 400 });
+    if (!id) return NextResponse.json({ error: "رقم المستخلص غير صالح" }, { status: 400 });
 
-    const [existingIpc] = await db.select().from(ipcs).where(eq(ipcs.id, id)).limit(1);
-    if (!existingIpc) return NextResponse.json({ error: "المستخلص غير موجود" }, { status: 404 });
-    if (!seesAllProjects(user.roleCode) && !user.assignedProjectIds.includes(existingIpc.projectId)) {
-      return NextResponse.json({ error: "غير مصرح لك بهذا المشروع" }, { status: 403 });
+    const result = await archiveIpc(id, user);
+    if ("error" in result) {
+      return NextResponse.json({ error: result.error }, { status: result.status });
     }
-
-    const archiveCheck = canArchiveIpc(existingIpc);
-    if (!archiveCheck.allowed) {
-      return NextResponse.json({ error: archiveCheck.error }, { status: 400 });
-    }
-
-    const updated = await db.transaction(async (tx) => {
-      const [archived] = await tx
-        .update(ipcs)
-        .set({ isArchived: true })
-        .where(and(eq(ipcs.id, id), eq(ipcs.isArchived, false)))
-        .returning();
-
-      const cancelledWorkflows = await cancelPendingWorkflowsForEntity(
-        "ipc",
-        id,
-        `تمت أرشفة المستخلص بواسطة ${user.email}`,
-        tx
-      );
-
-      await logAudit(
-        {
-          userId: user.id,
-          userEmail: user.email,
-          action: "DELETE",
-          entityType: "ipc",
-          entityId: id,
-          oldValues: { status: existingIpc.status, isArchived: false },
-          newValues: { isArchived: true, cancelledWorkflows },
-        },
-        tx
-      );
-
-      return archived;
-    });
-
-    return NextResponse.json({ data: updated });
-  } catch {
+    return NextResponse.json({ data: result.data });
+  } catch (error) {
+    console.error("DELETE /api/ipcs error:", error);
     return NextResponse.json({ error: "تعذر أرشفة المستخلص" }, { status: 500 });
   }
+}
+
+/**
+ * Archives one IPC. Nothing is deleted: the row is hidden, its pending approval steps are
+ * cancelled, and the change is written to the audit log. An IPC that is approved or has
+ * money collected against it is never archived, and the caller gets the reason.
+ */
+async function archiveIpc(
+  id: number,
+  user: { id: number; email: string; roleCode: string; assignedProjectIds: number[] }
+): Promise<{ data: unknown } | { error: string; status: 400 | 403 | 404 | 500 }> {
+  const [existingIpc] = await db.select().from(ipcs).where(eq(ipcs.id, id)).limit(1);
+  if (!existingIpc) return { error: "المستخلص غير موجود", status: 404 as const };
+  if (!seesAllProjects(user.roleCode) && !user.assignedProjectIds.includes(existingIpc.projectId)) {
+    return { error: "غير مصرح لك بهذا المشروع", status: 403 as const };
+  }
+
+  const archiveCheck = canArchiveIpc(existingIpc);
+  if (!archiveCheck.allowed) {
+    return { error: archiveCheck.error, status: 400 as const };
+  }
+
+  const updated = await db.transaction(async (tx) => {
+    const [archived] = await tx
+      .update(ipcs)
+      .set({ isArchived: true })
+      .where(and(eq(ipcs.id, id), eq(ipcs.isArchived, false)))
+      .returning();
+
+    const cancelledWorkflows = await cancelPendingWorkflowsForEntity(
+      "ipc",
+      id,
+      `تمت أرشفة المستخلص بواسطة ${user.email}`,
+      tx
+    );
+
+    await logAudit(
+      {
+        userId: user.id,
+        userEmail: user.email,
+        action: "DELETE",
+        entityType: "ipc",
+        entityId: id,
+        oldValues: { status: existingIpc.status, isArchived: false },
+        newValues: { isArchived: true, cancelledWorkflows },
+      },
+      tx
+    );
+
+    return archived;
+  });
+
+  return { data: updated };
 }

@@ -38,9 +38,13 @@ export async function setSetting(key: string, value: string): Promise<void> {
     on conflict (key) do update set value = ${value}, updated_at = now()`);
 }
 
-/** Quick demo sign-in is on only when the stored setting says so, or, with no row, the env default. */
+/**
+ * Quick demo sign-in is closed unless an administrator explicitly turned it on from
+ * the admin screen. Nothing else opens it: a missing row, an environment variable or
+ * a fresh deployment all leave the door shut, so a stranger holding the demo link can
+ * never sign in as the general manager with one click.
+ */
 export async function isDemoLoginEnabled(): Promise<boolean> {
   const stored = await getSetting(DEMO_LOGIN_SETTING);
-  if (stored !== null) return stored === "true";
-  return process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+  return stored === "true";
 }

@@ -24,6 +24,9 @@ const decisionSchema = z.object({
   workflowId: z.coerce.number().int().positive(),
   decision: z.enum(["approved", "rejected"]).default("approved"),
   comment: z.string().max(2000).optional().nullable(),
+  // Separation of duties: the same person may only pass a second step of the same
+  // workflow when they say so explicitly, and that confirmation is audited.
+  confirmSameApprover: z.boolean().optional(),
 });
 
 export async function GET() {
@@ -151,6 +154,23 @@ export async function POST(request: Request) {
         };
       }
 
+      // Separation of duties: one person cannot walk a record through two steps of the
+      // same approval chain. The general manager may still do it, but only by confirming
+      // it on the screen, and the confirmation is written to the audit log below.
+      const decidedEarlier = steps.filter(
+        (s) => s.stepOrder < wf.currentStep && s.decision !== "cancelled" && s.approverEmail
+      );
+      const sameApproverStep = decidedEarlier.find((s) => s.approverEmail === user.email);
+      const overrideConfirmed = parsed.data.confirmSameApprover === true;
+      if (sameApproverStep && !(canOverrideApprovalStep(user.roleCode) && overrideConfirmed)) {
+        return {
+          error: canOverrideApprovalStep(user.roleCode)
+            ? `أنت اعتمدت الخطوة ${sameApproverStep.stepOrder} بنفسك. اعتماد خطوتين متتاليتين يتطلب تأكيداً صريحاً وفصل المهام مفضل.`
+            : `لا يمكنك اعتماد خطوتين متتاليتين على نفس الطلب؛ الخطوة ${sameApproverStep.stepOrder} اعتمدتها بنفسك. حوّل الطلب إلى معتمد آخر.`,
+          status: 409 as const,
+        };
+      }
+
       // Atomic conditional claim on the pending step to prevent duplicate concurrent decisions
       const [claimedStep] = await tx
         .update(approvalSteps)
@@ -218,6 +238,8 @@ export async function POST(request: Request) {
             status: nextStatus,
             syncedEntity: `${wf.entityType}#${wf.entityId}`,
             comment,
+            sameApproverOverride: Boolean(sameApproverStep && overrideConfirmed),
+            previousApprover: sameApproverStep?.approverEmail ?? null,
           },
         },
         tx

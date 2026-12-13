@@ -4,8 +4,21 @@ import { z } from "zod";
 import { db, clients } from "@/db";
 import { ensureMasterSeeded } from "@/db/seed-master";
 import { getSessionUser, hasPermission, logAudit } from "@/lib/auth";
+import { arabicZodError } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
+
+const CLIENT_FIELDS_AR: Record<string, string> = {
+  code: "رمز العميل",
+  nameAr: "اسم العميل بالعربية",
+  nameEn: "اسم العميل بالإنجليزية",
+  sector: "قطاع العميل",
+  contactName: "مسؤول التواصل",
+  phone: "هاتف العميل",
+  email: "بريد العميل الإلكتروني",
+  city: "مدينة العميل",
+  vatNumber: "الرقم الضريبي للعميل",
+};
 
 const clientSchema = z.object({
   code: z.string().min(2, "رمز العميل مطلوب").max(32),
@@ -56,10 +69,8 @@ export async function POST(request: Request) {
     const body = await request.json().catch(() => ({}));
     const parsed = clientSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: "يرجى استكمال الحقول المطلوبة بشكل صحيح", details: parsed.error.flatten() },
-        { status: 400 }
-      );
+      const arabic = arabicZodError(parsed.error, CLIENT_FIELDS_AR, "يرجى استكمال الحقول المطلوبة بشكل صحيح");
+      return NextResponse.json({ error: arabic.error, fields: arabic.fields }, { status: 400 });
     }
 
     const [created] = await db.insert(clients).values(parsed.data).returning();

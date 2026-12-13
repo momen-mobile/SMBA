@@ -46,7 +46,9 @@ export default function ContractsPage() {
   const { locale, user, showToast } = useApp();
   const [contracts, setContracts] = useState<ContractRow[]>([]);
   const [clients, setClients] = useState<{ id: number; nameAr: string; nameEn: string }[]>([]);
-  const [availableProjects, setAvailableProjects] = useState<{ id: number; code: string; nameAr: string; nameEn: string }[]>([]);
+  const [availableProjects, setAvailableProjects] = useState<
+    { id: number; code: string; nameAr: string; nameEn: string; hasActiveContract?: boolean }[]
+  >([]);
   const [unauth, setUnauth] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
@@ -255,14 +257,21 @@ export default function ContractsPage() {
             <option value="">
               {availableProjects.length === 0
                 ? locale === "ar"
-                  ? "كل المشاريع عليها عقود نشطة — أرشف عقداً أولاً"
-                  : "All projects have active contracts — archive one first"
+                  ? "لا توجد مشاريع نشطة — أنشئ مشروعاً أولاً"
+                  : "No live projects — create one first"
                 : locale === "ar"
                 ? "اختر المشروع المرتبط"
                 : "Select Project"}
             </option>
             {availableProjects.map((p) => (
-              <option key={p.id} value={p.id}>{p.code} — {locale === "ar" ? p.nameAr : p.nameEn}</option>
+              <option key={p.id} value={p.id}>
+                {p.code} — {locale === "ar" ? p.nameAr : p.nameEn}
+                {(p as { hasActiveContract?: boolean }).hasActiveContract
+                  ? locale === "ar"
+                    ? " (لديه عقد نشط — سيُسجَّل كعقد إضافي)"
+                    : " (has an active contract — saved as an additional one)"
+                  : ""}
+              </option>
             ))}
           </select>
           <input type="number" required placeholder={locale === "ar" ? "القيمة" : "Value"} value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />

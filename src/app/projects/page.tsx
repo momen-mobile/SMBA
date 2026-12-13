@@ -80,6 +80,32 @@ export default function ProjectsPage() {
   async function createProject() {
     setCreating(true);
     setCreateError(null);
+    // Required fields are checked here first, in Arabic, naming the field, so the user
+    // never gets a raw library message back from the server.
+    const missing: string[] = [];
+    if (!createForm.code.trim()) missing.push(locale === "ar" ? "رمز المشروع" : "Project code");
+    if (!createForm.nameAr.trim()) missing.push(locale === "ar" ? "اسم المشروع بالعربية" : "Project name (AR)");
+    if (!createForm.nameEn.trim()) missing.push(locale === "ar" ? "اسم المشروع بالإنجليزية" : "Project name (EN)");
+    if (!createForm.startDate) missing.push(locale === "ar" ? "تاريخ بداية المشروع" : "Start date");
+    if (!createForm.endDate) missing.push(locale === "ar" ? "تاريخ نهاية المشروع" : "End date");
+    if (missing.length > 0) {
+      setCreateError(
+        locale === "ar"
+          ? `الحقول المطلوبة ناقصة: ${missing.join("، ")}`
+          : `Missing required fields: ${missing.join(", ")}`
+      );
+      setCreating(false);
+      return;
+    }
+    if (createForm.endDate < createForm.startDate) {
+      setCreateError(
+        locale === "ar"
+          ? "تاريخ نهاية المشروع يجب أن يكون بعد تاريخ البداية"
+          : "End date must be after the start date"
+      );
+      setCreating(false);
+      return;
+    }
     try {
       const res = await fetch("/api/projects", {
         method: "POST",
@@ -92,17 +118,22 @@ export default function ProjectsPage() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const detail = json?.details?.fieldErrors
-          ? Object.values(json.details.fieldErrors).flat().filter(Boolean).join(" · ")
-          : "";
-        setCreateError([json?.error ?? "تعذر إنشاء المشروع", detail].filter(Boolean).join(" — "));
+        const fieldMessages = json?.fields ? Object.values(json.fields as Record<string, string>).join(" · ") : "";
+        setCreateError(
+          [json?.error ?? (locale === "ar" ? "تعذر إنشاء المشروع" : "Could not create the project"), fieldMessages]
+            .filter(Boolean)
+            .join(" — ")
+        );
         return;
       }
+      showToast(
+        locale === "ar" ? `تم إنشاء المشروع ${json?.data?.code ?? ""} بنجاح` : `Project ${json?.data?.code ?? ""} created`
+      );
       setShowCreate(false);
-      setCreateForm((f) => ({ ...f, code: "", nameAr: "", nameEn: "" }));
+      setCreateForm((f) => ({ ...f, code: "", nameAr: "", nameEn: "", startDate: "", endDate: "" }));
       loadProjects();
     } catch {
-      setCreateError("تعذر الاتصال بالخادم");
+      setCreateError(locale === "ar" ? "تعذر الاتصال بالخادم" : "Network error");
     } finally {
       setCreating(false);
     }
@@ -433,12 +464,12 @@ export default function ProjectsPage() {
                 </select>
               </label>
               <label className="block text-xs font-semibold">
-                {locale === "ar" ? "تاريخ البداية" : "Start date"}
-                <input type="date" value={createForm.startDate} onChange={(e) => setCreateForm({ ...createForm, startDate: e.target.value })} className="mt-1 w-full rounded-lg border border-input bg-background p-2 text-sm" />
+                {locale === "ar" ? "تاريخ البداية *" : "Start date *"}
+                <input type="date" required value={createForm.startDate} onChange={(e) => setCreateForm({ ...createForm, startDate: e.target.value })} className="mt-1 w-full rounded-lg border border-input bg-background p-2 text-sm" />
               </label>
               <label className="block text-xs font-semibold">
-                {locale === "ar" ? "تاريخ النهاية" : "End date"}
-                <input type="date" value={createForm.endDate} onChange={(e) => setCreateForm({ ...createForm, endDate: e.target.value })} className="mt-1 w-full rounded-lg border border-input bg-background p-2 text-sm" />
+                {locale === "ar" ? "تاريخ النهاية *" : "End date *"}
+                <input type="date" required value={createForm.endDate} onChange={(e) => setCreateForm({ ...createForm, endDate: e.target.value })} className="mt-1 w-full rounded-lg border border-input bg-background p-2 text-sm" />
               </label>
               <label className="block text-xs font-semibold">
                 {locale === "ar" ? "قيمة العقد" : "Contract value"}

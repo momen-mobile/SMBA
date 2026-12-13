@@ -43,10 +43,21 @@ export default function IpcsPage() {
   const [projectFilter, setProjectFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [showAdd, setShowAdd] = useState(false);
-  const [form, setForm] = useState({ projectId: "", currentAmount: "", ipcType: "interim" });
+  const [form, setForm] = useState({
+    projectId: "",
+    contractId: "",
+    currentAmount: "",
+    ipcType: "interim",
+    periodFrom: new Date().toISOString().slice(0, 8) + "01",
+    periodTo: new Date().toISOString().slice(0, 10),
+    notes: "",
+  });
+  const [contractsList, setContractsList] = useState<{ id: number; contractNo: string; projectId: number }[]>([]);
+  const [formError, setFormError] = useState<string | null>(null);
   const [collectTarget, setCollectTarget] = useState<IpcRow | null>(null);
   const [collectForm, setCollectForm] = useState({ amount: "", method: "bank_transfer", referenceNo: "" });
   const [archiveTarget, setArchiveTarget] = useState<IpcRow | null>(null);
+  const projectContracts = contractsList.filter((c) => String(c.projectId) === String(form.projectId));
 
   async function loadData() {
     setLoading(true);
@@ -68,6 +79,7 @@ export default function IpcsPage() {
       setIpcs(json.data ?? []);
       const projs = json.projects ?? [];
       setProjects(projs);
+      setContractsList(json.contracts ?? []);
       if (projs.length > 0 && !form.projectId) {
         setForm((f) => ({ ...f, projectId: String(projs[0].id) }));
       }
@@ -85,24 +97,48 @@ export default function IpcsPage() {
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
     if (saving) return;
+    setFormError(null);
+    if (!form.periodFrom || !form.periodTo) {
+      setFormError(locale === "ar" ? "فترة المستخلص (من/إلى) مطلوبة" : "The IPC period (from/to) is required");
+      return;
+    }
+    if (form.periodTo < form.periodFrom) {
+      setFormError(
+        locale === "ar" ? "نهاية الفترة يجب أن تكون بعد بدايتها" : "The period end must be after its start"
+      );
+      return;
+    }
+    if (!form.notes.trim()) {
+      setFormError(locale === "ar" ? "وصف المستخلص مطلوب" : "The IPC description is required");
+      return;
+    }
     setSaving(true);
     try {
       const res = await fetch("/api/ipcs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          ...form,
+          contractId: form.contractId ? Number(form.contractId) : undefined,
+        }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || (locale === "ar" ? "تعذر إنشاء المستخلص" : "Could not create IPC"));
-      showToast(locale === "ar" ? "تم إنشاء المستخلص بنجاح" : "IPC created successfully");
-      setForm((f) => ({ ...f, currentAmount: "" }));
+      showToast(
+        locale === "ar"
+          ? `تم إنشاء المستخلص ${json?.data?.ipcNo ?? ""} بنجاح`
+          : `IPC ${json?.data?.ipcNo ?? ""} created`
+      );
+      setForm((f) => ({ ...f, currentAmount: "", notes: "" }));
       setQuery("");
       setProjectFilter("");
       setStatusFilter("");
       setShowAdd(false);
       await loadData();
     } catch (err) {
-      showToast(err instanceof Error ? err.message : (locale === "ar" ? "تعذر إنشاء المستخلص" : "Could not create IPC"), "error");
+      const message = err instanceof Error ? err.message : locale === "ar" ? "تعذر إنشاء المستخلص" : "Could not create IPC";
+      setFormError(message);
+      showToast(message, "error");
     } finally {
       setSaving(false);
     }
@@ -152,10 +188,18 @@ export default function IpcsPage() {
   async function confirmArchiveIpc() {
     if (!archiveTarget) return;
     const res = await fetch(`/api/ipcs?id=${archiveTarget.id}`, { method: "DELETE" });
+    const json = await res.json().catch(() => ({}));
     if (res.ok) {
       showToast(locale === "ar" ? "تمت أرشفة المستخلص" : "IPC archived");
       setArchiveTarget(null);
       loadData();
+    } else {
+      // A refused archive has to say why, otherwise the row just stays there.
+      showToast(
+        json.error || (locale === "ar" ? "تعذر أرشفة المستخلص" : "Could not archive the IPC"),
+        "error"
+      );
+      setArchiveTarget(null);
     }
   }
 
@@ -283,20 +327,57 @@ export default function IpcsPage() {
       </div>
 
       {showAdd && (
-        <form onSubmit={handleCreate} className="no-print rounded-2xl border border-border bg-card p-5 grid grid-cols-1 sm:grid-cols-4 gap-3">
-          <select aria-label={locale === "ar" ? "المشروع" : "Project"} value={form.projectId} onChange={(e) => setForm({ ...form, projectId: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm">
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>{p.code} — {locale === "ar" ? p.nameAr : p.nameEn}</option>
-            ))}
-          </select>
-          <input type="number" min="0.01" step="0.01" required aria-label={locale === "ar" ? "قيمة الأعمال الحالية" : "Current Amount"} placeholder={locale === "ar" ? "قيمة الأعمال الحالية" : "Current Amount"} value={form.currentAmount} onChange={(e) => setForm({ ...form, currentAmount: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
-          <select aria-label={locale === "ar" ? "نوع المستخلص" : "IPC type"} value={form.ipcType} onChange={(e) => setForm({ ...form, ipcType: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm">
-            <option value="interim">{locale === "ar" ? "مستخلص جاري" : "Interim IPC"}</option>
-            <option value="final">{locale === "ar" ? "مستخلص ختامي" : "Final IPC"}</option>
-          </select>
-          <button type="submit" disabled={saving || !form.projectId} className="h-10 disabled:opacity-60 rounded-lg bg-primary text-primary-foreground text-sm font-semibold">
+        <form onSubmit={handleCreate} className="no-print rounded-2xl border border-border bg-card p-5 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+          <label className="grid gap-1 text-xs font-semibold">
+            {locale === "ar" ? "المشروع *" : "Project *"}
+            <select aria-label={locale === "ar" ? "المشروع" : "Project"} value={form.projectId} onChange={(e) => setForm({ ...form, projectId: e.target.value, contractId: "" })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm font-normal">
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>{p.code} — {locale === "ar" ? p.nameAr : p.nameEn}</option>
+              ))}
+            </select>
+          </label>
+          {projectContracts.length > 1 && (
+            <label className="grid gap-1 text-xs font-semibold">
+              {locale === "ar" ? "العقد (المشروع عليه أكثر من عقد) *" : "Contract (project has more than one) *"}
+              <select aria-label={locale === "ar" ? "العقد" : "Contract"} value={form.contractId} onChange={(e) => setForm({ ...form, contractId: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm font-normal">
+                <option value="">{locale === "ar" ? "الأحدث نشاطاً" : "Newest active"}</option>
+                {projectContracts.map((c) => (
+                  <option key={c.id} value={c.id}>{c.contractNo}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          <label className="grid gap-1 text-xs font-semibold">
+            {locale === "ar" ? "قيمة الأعمال الحالية *" : "Current amount *"}
+            <input type="number" min="0.01" step="0.01" required aria-label={locale === "ar" ? "قيمة الأعمال الحالية" : "Current Amount"} placeholder={locale === "ar" ? "قيمة الأعمال الحالية" : "Current Amount"} value={form.currentAmount} onChange={(e) => setForm({ ...form, currentAmount: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm font-normal" />
+          </label>
+          <label className="grid gap-1 text-xs font-semibold">
+            {locale === "ar" ? "نوع المستخلص" : "IPC type"}
+            <select aria-label={locale === "ar" ? "نوع المستخلص" : "IPC type"} value={form.ipcType} onChange={(e) => setForm({ ...form, ipcType: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm font-normal">
+              <option value="interim">{locale === "ar" ? "مستخلص جاري" : "Interim IPC"}</option>
+              <option value="final">{locale === "ar" ? "مستخلص ختامي" : "Final IPC"}</option>
+            </select>
+          </label>
+          <label className="grid gap-1 text-xs font-semibold">
+            {locale === "ar" ? "من تاريخ *" : "Period from *"}
+            <input type="date" required value={form.periodFrom} onChange={(e) => setForm({ ...form, periodFrom: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm font-normal" />
+          </label>
+          <label className="grid gap-1 text-xs font-semibold">
+            {locale === "ar" ? "إلى تاريخ *" : "Period to *"}
+            <input type="date" required value={form.periodTo} onChange={(e) => setForm({ ...form, periodTo: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm font-normal" />
+          </label>
+          <label className="grid gap-1 text-xs font-semibold sm:col-span-2">
+            {locale === "ar" ? "وصف المستخلص *" : "Description *"}
+            <input required placeholder={locale === "ar" ? "وصف الأعمال المنفذة في هذه الفترة" : "Work covered in this period"} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm font-normal" />
+          </label>
+          <button type="submit" disabled={saving || !form.projectId} className="h-10 disabled:opacity-60 rounded-lg bg-primary text-primary-foreground text-sm font-semibold self-end">
             {saving ? (locale === "ar" ? "جاري الإنشاء…" : "Creating…") : (locale === "ar" ? "إنشاء المستخلص" : "Create IPC")}
           </button>
+          {formError && (
+            <div className="sm:col-span-3 lg:col-span-4 rounded-lg bg-red-500/10 border border-red-500/30 p-2 text-xs font-semibold text-red-700">
+              {formError}
+            </div>
+          )}
         </form>
       )}
 

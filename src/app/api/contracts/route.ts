@@ -82,9 +82,13 @@ export async function GET() {
     const activeProjIds = new Set(
       allContracts.filter((c) => c.status === "active" && c.projectId).map((c) => c.projectId!)
     );
-    const availableProjects = allProjects
-      .filter((p) => !activeProjIds.has(p.id))
-      .map((p) => sanitizeProjectRecord(p, canSeeFin));
+    // A project can carry more than one contract (an original plus an additional scope),
+    // so every live project is offered. The flag lets the screen say which projects
+    // already have an active contract instead of hiding them.
+    const availableProjects = allProjects.map((p) => ({
+      ...sanitizeProjectRecord(p, canSeeFin),
+      hasActiveContract: activeProjIds.has(p.id),
+    }));
 
     return NextResponse.json({
       data,
@@ -118,7 +122,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: authz.error }, { status: authz.status });
     }
 
-    // T3: Validate projectId exists and prevent duplicate active contract on same project
+    // T3: the project must exist. A second contract on the same project is allowed: the
+    // original contract plus an additional scope is normal in contracting, and blocking
+    // it left the screen with no project to choose at all.
     if (parsed.data.projectId) {
       const [proj] = await db
         .select({ id: projects.id })
@@ -127,23 +133,6 @@ export async function POST(request: Request) {
         .limit(1);
       if (!proj) {
         return NextResponse.json({ error: "المشروع المحدد غير موجود" }, { status: 400 });
-      }
-      const existingActive = await db
-        .select({ id: contracts.id })
-        .from(contracts)
-        .where(
-          and(
-            eq(contracts.projectId, parsed.data.projectId),
-            eq(contracts.isArchived, false),
-            eq(contracts.status, "active")
-          )
-        )
-        .limit(1);
-      if (existingActive.length > 0) {
-        return NextResponse.json(
-          { error: "هذا المشروع مرتبط بالفعل بعقد نشط" },
-          { status: 409 }
-        );
       }
     }
 

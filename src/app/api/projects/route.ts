@@ -5,6 +5,7 @@ import { db, projects, ipcs, contracts } from "@/db";
 import { getSessionUser, hasPermission, logAudit } from "@/lib/auth";
 import { ensureMasterSeeded } from "@/db/seed-master";
 import { isFinancialViewer, seesAllProjects } from "@/lib/rbac";
+import { arabicZodError } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
@@ -126,22 +127,53 @@ export async function DELETE(request: Request) {
   }
 }
 
-const projectCreateSchema = z.object({
-  code: z.string().min(2).max(32),
-  nameAr: z.string().min(2).max(255),
-  nameEn: z.string().min(2).max(255),
-  clientNameAr: z.string().max(255).nullable().optional(),
-  clientNameEn: z.string().max(255).nullable().optional(),
-  sector: z.enum(["private", "government", "semi_gov"]).default("private"),
-  region: z.string().max(100).nullable().optional(),
-  category: z.string().max(100).nullable().optional(),
-  status: z.enum(["active", "on_hold", "delayed", "completed"]).default("active"),
-  startDate: z.string().min(8).nullable().optional(),
-  endDate: z.string().min(8).nullable().optional(),
-  contractValue: z.coerce.number().min(0).default(0),
-  budgetCost: z.coerce.number().min(0).default(0),
-  expectedProfit: z.coerce.number().optional(),
-});
+const requiredDate = (label: string) =>
+  z
+    .string({ required_error: `${label} مطلوب`, invalid_type_error: `${label} مطلوب` })
+    .regex(/^\d{4}-\d{2}-\d{2}$/, `${label} مطلوب بصيغة تاريخ صحيحة (يوم-شهر-سنة)`);
+
+const PROJECT_FIELDS_AR: Record<string, string> = {
+  code: "رمز المشروع",
+  nameAr: "اسم المشروع بالعربية",
+  nameEn: "اسم المشروع بالإنجليزية",
+  clientNameAr: "اسم العميل بالعربية",
+  clientNameEn: "اسم العميل بالإنجليزية",
+  sector: "قطاع المشروع",
+  region: "منطقة المشروع",
+  category: "تصنيف المشروع",
+  status: "حالة المشروع",
+  startDate: "تاريخ بداية المشروع",
+  endDate: "تاريخ نهاية المشروع",
+  contractValue: "قيمة عقد المشروع",
+  budgetCost: "ميزانية المشروع",
+  expectedProfit: "الربح المتوقع للمشروع",
+};
+
+const projectCreateSchema = z
+  .object({
+    code: z.string().min(2, "رمز المشروع مطلوب").max(32, "رمز المشروع أطول من المسموح"),
+    nameAr: z.string().min(2, "اسم المشروع بالعربية مطلوب").max(255),
+    nameEn: z.string().min(2, "اسم المشروع بالإنجليزية مطلوب").max(255),
+    clientNameAr: z.string().max(255).nullable().optional(),
+    clientNameEn: z.string().max(255).nullable().optional(),
+    sector: z.enum(["private", "government", "semi_gov"], {
+      errorMap: () => ({ message: "قطاع المشروع غير معتمد" }),
+    }).default("private"),
+    region: z.string().max(100).nullable().optional(),
+    category: z.string().max(100).nullable().optional(),
+    status: z.enum(["active", "on_hold", "delayed", "completed"], {
+      errorMap: () => ({ message: "حالة المشروع غير معتمدة" }),
+    }).default("active"),
+    startDate: requiredDate("تاريخ بداية المشروع"),
+    endDate: requiredDate("تاريخ نهاية المشروع"),
+    contractValue: z.coerce.number().min(0).default(0),
+    budgetCost: z.coerce.number().min(0).default(0),
+    expectedProfit: z.coerce.number().optional(),
+  })
+  .refine((v) => !v.startDate || !v.endDate || v.endDate >= v.startDate, {
+    message: "تاريخ نهاية المشروع يجب أن يكون بعد تاريخ البداية",
+    path: ["endDate"],
+  });
 
 export async function POST(request: Request) {
   try {
@@ -154,7 +186,8 @@ export async function POST(request: Request) {
     const body = await request.json().catch(() => ({}));
     const parsed = projectCreateSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: "بيانات المشروع غير صالحة", details: parsed.error.flatten() }, { status: 400 });
+      const arabic = arabicZodError(parsed.error, PROJECT_FIELDS_AR, "بيانات المشروع غير مكتملة");
+      return NextResponse.json({ error: arabic.error, fields: arabic.fields }, { status: 400 });
     }
 
     const [existing] = await db.select({ id: projects.id }).from(projects).where(eq(projects.code, parsed.data.code)).limit(1);
@@ -232,10 +265,12 @@ export async function PATCH(request: Request) {
     }
 
     const body = await request.json().catch(() => ({}));
-    const parsed = projectUpdateSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json({ error: "بيانات التعديل غير صالحة", details: parsed.error.flatten() }, { status: 400 });
+    const parsedUpdate = projectUpdateSchema.safeParse(body);
+    if (!parsedUpdate.success) {
+      const arabic = arabicZodError(parsedUpdate.error, PROJECT_FIELDS_AR, "بيانات التعديل غير مكتملة");
+      return NextResponse.json({ error: arabic.error, fields: arabic.fields }, { status: 400 });
     }
+    const parsed = parsedUpdate;
 
     const [row] = await db.select().from(projects).where(eq(projects.id, parsed.data.id)).limit(1);
     if (!row) return NextResponse.json({ error: "المشروع غير موجود" }, { status: 404 });

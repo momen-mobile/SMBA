@@ -14,15 +14,25 @@ import {
 import { seesAllProjects } from "@/lib/rbac";
 import { formatSerial } from "@/lib/sequences";
 import { createApprovalWorkflow, cancelPendingWorkflowsForEntity } from "@/lib/approvals";
+import { arabicZodError } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
+const CO_FIELDS_AR: Record<string, string> = {
+  projectId: "المشروع",
+  titleAr: "وصف أمر التغيير بالعربية",
+  titleEn: "وصف أمر التغيير بالإنجليزية",
+  amount: "قيمة أمر التغيير",
+  timeExtensionDays: "أيام التمديد الزمني",
+  reasonAr: "سبب أمر التغيير",
+};
+
 const coSchema = z.object({
-  projectId: z.coerce.number().int(),
-  titleAr: z.string().min(2),
-  titleEn: z.string().min(2),
-  amount: z.coerce.number(),
-  timeExtensionDays: z.coerce.number().int().min(0).default(0),
+  projectId: z.coerce.number().int({ message: "اختر المشروع" }),
+  titleAr: z.string().min(2, "وصف أمر التغيير بالعربية مطلوب"),
+  titleEn: z.string().min(2, "وصف أمر التغيير بالإنجليزية مطلوب"),
+  amount: z.coerce.number({ message: "قيمة أمر التغيير مطلوبة" }),
+  timeExtensionDays: z.coerce.number().int().min(0, "أيام التمديد لا يمكن أن تكون سالبة").default(0),
   reasonAr: z.string().optional(),
 });
 
@@ -91,7 +101,8 @@ export async function POST(request: Request) {
     }
     const parsed = coSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: "بيانات أمر التغيير غير صالحة" }, { status: 400 });
+      const arabic = arabicZodError(parsed.error, CO_FIELDS_AR, "بيانات أمر التغيير غير مكتملة");
+      return NextResponse.json({ error: arabic.error, fields: arabic.fields }, { status: 400 });
     }
 
         const authz = authorizeProjectAction(user, "change_orders", "create", parsed.data.projectId);
@@ -108,7 +119,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "المشروع غير موجود" }, { status: 400 });
     }
 
-    const coNo = await formatSerial("CO", "co", 3);
+    // Two-digit padding matches the existing series (CO-2026-01, -02, -03); three digits
+    // produced a jump that read like a gap in the numbering.
+    const coNo = await formatSerial("CO", "co", 2);
 
     // F4: a change order must enter the approval engine the same way an IPC does,
     // so it shows up in /approvals, in the pending-approvals count and in the alerts.

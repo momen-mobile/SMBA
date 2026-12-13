@@ -11,17 +11,33 @@ import {
   logAudit,
 } from "@/lib/auth";
 import { seesAllProjects } from "@/lib/rbac";
+import { arabicZodError } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
+const GUARANTEE_FIELDS_AR: Record<string, string> = {
+  contractId: "العقد المرتبط بالضمان",
+  guaranteeType: "نوع الضمان",
+  referenceNo: "رقم مرجع الضمان",
+  issuerBank: "البنك أو شركة التأمين",
+  amount: "قيمة الضمان",
+  issueDate: "تاريخ إصدار الضمان",
+  expiryDate: "تاريخ انتهاء الضمان",
+  notes: "ملاحظات الضمان",
+};
+
 const guaranteeSchema = z.object({
   contractId: z.coerce.number().int().optional().nullable(),
-  guaranteeType: z.enum(["bid_bond", "performance", "advance_payment", "maintenance", "insurance"]),
-  referenceNo: z.string().min(2).max(64),
-  issuerBank: z.string().min(2).max(150),
-  amount: z.coerce.number().min(0),
+  guaranteeType: z.enum(["bid_bond", "performance", "advance_payment", "maintenance", "insurance"], {
+    errorMap: () => ({ message: "نوع الضمان غير معتمد" }),
+  }),
+  referenceNo: z.string().min(2, "رقم مرجع الضمان مطلوب").max(64),
+  issuerBank: z.string().min(2, "البنك أو شركة التأمين مطلوب").max(150),
+  amount: z.coerce.number().min(0, "قيمة الضمان يجب ألا تكون سالبة"),
   issueDate: z.string().optional(),
-  expiryDate: z.string().min(8),
+  expiryDate: z
+    .string({ required_error: "تاريخ انتهاء الضمان مطلوب", invalid_type_error: "تاريخ انتهاء الضمان مطلوب" })
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "تاريخ انتهاء الضمان مطلوب بصيغة تاريخ صحيحة"),
   notes: z.string().optional(),
 });
 
@@ -91,7 +107,8 @@ export async function POST(request: Request) {
     const body = await request.json().catch(() => ({}));
     const parsed = guaranteeSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: "Validation failed", details: parsed.error.flatten() }, { status: 400 });
+      const arabic = arabicZodError(parsed.error, GUARANTEE_FIELDS_AR, "بيانات الضمان غير مكتملة");
+      return NextResponse.json({ error: arabic.error, fields: arabic.fields }, { status: 400 });
     }
 
     if (parsed.data.contractId) {
@@ -137,7 +154,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ data: created }, { status: 201 });
   } catch (error) {
     console.error("POST /api/guarantees error:", error);
-    return NextResponse.json({ error: "Failed to create guarantee" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر حفظ الضمان، يرجى المحاولة مرة أخرى" }, { status: 500 });
   }
 }
 
@@ -159,13 +176,12 @@ export async function PATCH(request: Request) {
     }
 
     const body = await request.json().catch(() => ({}));
-    const parsed = guaranteeUpdateSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: "بيانات التعديل غير صالحة", details: parsed.error.flatten() },
-        { status: 400 }
-      );
+    const parsedUpdate = guaranteeUpdateSchema.safeParse(body);
+    if (!parsedUpdate.success) {
+      const arabic = arabicZodError(parsedUpdate.error, GUARANTEE_FIELDS_AR, "بيانات التعديل غير مكتملة");
+      return NextResponse.json({ error: arabic.error, fields: arabic.fields }, { status: 400 });
     }
+    const parsed = parsedUpdate;
 
     const [row] = await db.select().from(contractGuarantees).where(eq(contractGuarantees.id, parsed.data.id)).limit(1);
     if (!row) return NextResponse.json({ error: "السجل غير موجود" }, { status: 404 });

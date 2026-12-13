@@ -74,6 +74,16 @@ export default function AdminPage() {
 
   async function toggleDemoLogin() {
     if (demoLogin === null) return;
+    // Turning the quick sign-in on opens a door into the general manager account, so it
+    // takes an explicit confirmation that names what it costs.
+    if (!demoLogin) {
+      const ok = window.confirm(
+        locale === "ar"
+          ? "فتح الدخول التجريبي السريع يعني أن أي شخص يملك رابط الموقع يستطيع الدخول كمدير عام بضغطة واحدة. لا تفتحه إلا في جهاز عرض خاضع لسيطرتك. هل تريد فتحه؟"
+          : "Opening quick demo sign-in lets anyone holding the site link sign in as the general manager in one click. Only open it on a demo machine you control. Open it?"
+      );
+      if (!ok) return;
+    }
     setDemoSaving(true);
     try {
       const res = await fetch("/api/admin/settings", {
@@ -84,18 +94,86 @@ export default function AdminPage() {
       if (res.ok) {
         const d = await res.json();
         setDemoLogin(Boolean(d.demoLoginEnabled));
+        showToast(
+          d.demoLoginEnabled
+            ? locale === "ar"
+              ? "تم فتح الدخول التجريبي"
+              : "Demo sign-in is now open"
+            : locale === "ar"
+            ? "تم إغلاق الدخول التجريبي"
+            : "Demo sign-in is now closed"
+        );
+      } else {
+        const json = await res.json().catch(() => ({}));
+        showToast(json.error || (locale === "ar" ? "تعذر حفظ المفتاح" : "Could not save the switch"), "error");
       }
     } finally {
       setDemoSaving(false);
     }
   }
 
-  const [newUser, setNewUser] = useState({
+  async function setUserActive(target: UserRow, isActive: boolean) {
+    if (!isActive) {
+      const ok = window.confirm(
+        locale === "ar"
+          ? `تعطيل حساب ${target.email}؟ لن يستطيع الدخول، وتبقى سجلاته كما هي.`
+          : `Disable ${target.email}? They will not be able to sign in and their records stay intact.`
+      );
+      if (!ok) return;
+    }
+    const res = await fetch(`/api/admin/users/${target.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isActive }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (res.ok) {
+      showToast(
+        isActive
+          ? locale === "ar"
+            ? "تم تفعيل الحساب"
+            : "Account enabled"
+          : locale === "ar"
+          ? "تم تعطيل الحساب"
+          : "Account disabled"
+      );
+      loadAll();
+    } else {
+      showToast(json.error || (locale === "ar" ? "تعذر تغيير حالة الحساب" : "Could not change the account"), "error");
+    }
+  }
+
+  async function deleteUser(target: UserRow) {
+    const ok = window.confirm(
+      locale === "ar"
+        ? `حذف حساب ${target.email} نهائياً؟ لا يمكن التراجع. الحساب الذي عليه سجلات لا يُحذف، وسيُطلب منك تعطيله بدلاً من ذلك.`
+        : `Delete ${target.email} permanently? This cannot be undone. An account that owns records is not deleted; you will be asked to disable it instead.`
+    );
+    if (!ok) return;
+    const res = await fetch(`/api/admin/users/${target.id}`, { method: "DELETE" });
+    const json = await res.json().catch(() => ({}));
+    if (res.ok) {
+      showToast(locale === "ar" ? "تم حذف الحساب" : "Account deleted");
+      loadAll();
+    } else {
+      showToast(json.error || (locale === "ar" ? "تعذر حذف الحساب" : "Could not delete the account"), "error");
+    }
+  }
+
+  const [newUser, setNewUser] = useState<{
+    email: string;
+    password: string;
+    fullNameAr: string;
+    fullNameEn: string;
+    roleCode: string;
+    projectIds: number[];
+  }>({
     email: "",
     password: "",
     fullNameAr: "",
     fullNameEn: "",
     roleCode: "SiteEngineer",
+    projectIds: [],
   });
 
   async function loadAll() {
@@ -194,6 +272,7 @@ export default function AdminPage() {
         fullNameAr: "",
         fullNameEn: "",
         roleCode: "SiteEngineer",
+        projectIds: [],
       });
       loadAll();
     } else {
@@ -381,6 +460,52 @@ export default function AdminPage() {
               <UserPlus className="h-4 w-4" />
               <span>{locale === "ar" ? "إضافة مستخدم" : "Add User"}</span>
             </button>
+            <div className="sm:col-span-2 lg:col-span-6 border-t border-border pt-3">
+              <div className="text-xs font-semibold mb-1.5">
+                {locale === "ar" ? "المشاريع المسندة (تُحفظ مع الإنشاء)" : "Assigned projects (saved with the user)"}
+              </div>
+              {ROLES_CATALOG.find((r) => r.code === newUser.roleCode)?.seeAllProjects ? (
+                <p className="text-[11px] text-muted-foreground">
+                  {locale === "ar"
+                    ? "هذا الدور يرى جميع المشاريع تلقائياً، فلا يحتاج إسناداً."
+                    : "This role sees every project automatically, so no assignment is needed."}
+                </p>
+              ) : (
+                <div className="flex flex-wrap gap-1.5">
+                  {projectsList.map((proj) => {
+                    const picked = newUser.projectIds.includes(proj.id);
+                    return (
+                      <button
+                        type="button"
+                        key={proj.id}
+                        onClick={() =>
+                          setNewUser((prev) => ({
+                            ...prev,
+                            projectIds: picked
+                              ? prev.projectIds.filter((id) => id !== proj.id)
+                              : [...prev.projectIds, proj.id],
+                          }))
+                        }
+                        className={`px-2 py-0.5 rounded text-[11px] font-mono border transition-colors ${
+                          picked
+                            ? "bg-primary text-primary-foreground border-primary"
+                            : "bg-muted/50 text-muted-foreground border-border"
+                        }`}
+                      >
+                        {proj.code}
+                      </button>
+                    );
+                  })}
+                  {newUser.projectIds.length === 0 && (
+                    <span className="text-[11px] text-amber-600 font-semibold">
+                      {locale === "ar"
+                        ? "لم يُحدد مشروع: المستخدم سيُنشأ بلا مشاريع، ويمكن إسنادها له لاحقاً من الجدول."
+                        : "No project picked: the user is created with none and can be assigned later from the table."}
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
           </form>
 
           <div className="rounded-2xl border border-border bg-card overflow-x-auto">
@@ -393,6 +518,8 @@ export default function AdminPage() {
                   <th className="p-3 text-start">
                     {locale === "ar" ? "المشاريع المسندة" : "Assigned Projects"}
                   </th>
+                  <th className="p-3 text-start">{locale === "ar" ? "الحالة" : "Status"}</th>
+                  <th className="p-3 text-start">{locale === "ar" ? "إجراءات" : "Actions"}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -436,6 +563,53 @@ export default function AdminPage() {
                             })}
                           </div>
                         )}
+                      </td>
+                      <td className="p-3">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                            u.isActive
+                              ? "bg-emerald-500/15 text-emerald-700"
+                              : "bg-red-500/15 text-red-700"
+                          }`}
+                        >
+                          {u.isActive
+                            ? locale === "ar"
+                              ? "مفعّل"
+                              : "Active"
+                            : locale === "ar"
+                            ? "معطّل"
+                            : "Disabled"}
+                        </span>
+                      </td>
+                      <td className="p-3">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            onClick={() => setUserActive(u, !u.isActive)}
+                            className="px-2 py-1 rounded-lg border border-border text-[11px] font-semibold hover:bg-muted"
+                          >
+                            {u.isActive
+                              ? locale === "ar"
+                                ? "تعطيل"
+                                : "Disable"
+                              : locale === "ar"
+                              ? "تفعيل"
+                              : "Enable"}
+                          </button>
+                          <button
+                            onClick={() => deleteUser(u)}
+                            disabled={u.email === user?.email}
+                            title={
+                              u.email === user?.email
+                                ? locale === "ar"
+                                  ? "لا يمكنك حذف حسابك الحالي"
+                                  : "You cannot delete your own account"
+                                : undefined
+                            }
+                            className="px-2 py-1 rounded-lg border border-red-500/40 text-red-600 text-[11px] font-semibold hover:bg-red-500/10 disabled:opacity-40 disabled:cursor-not-allowed"
+                          >
+                            {locale === "ar" ? "حذف" : "Delete"}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );

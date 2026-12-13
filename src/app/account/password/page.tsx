@@ -18,8 +18,17 @@ export default function ChangePasswordPage() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setDone(false);
+    if (!current) {
+      setError(ar ? "أدخل كلمة المرور الحالية" : "Enter your current password");
+      return;
+    }
     if (next.length < 10) {
-      setError(ar ? "كلمة المرور الجديدة 10 أحرف على الأقل" : "The new password needs at least 10 characters");
+      setError(
+        ar
+          ? `كلمة المرور الجديدة 10 أحرف على الأقل (أدخلت ${next.length})`
+          : `The new password needs at least 10 characters (you typed ${next.length})`
+      );
       return;
     }
     if (next !== confirm) {
@@ -78,7 +87,7 @@ export default function ChangePasswordPage() {
         </div>
       )}
 
-      <form onSubmit={submit} className="rounded-2xl border border-border bg-card p-5 space-y-3">
+      <form onSubmit={submit} noValidate className="rounded-2xl border border-border bg-card p-5 space-y-3">
         <div>
           <label className="block text-xs font-semibold mb-1.5">{ar ? "كلمة المرور الحالية" : "Current password"}</label>
           <input

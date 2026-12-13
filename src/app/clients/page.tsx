@@ -43,6 +43,7 @@ export default function ClientsPage() {
     contactName: "",
     phone: "",
     email: "",
+    vatNumber: "",
     city: "الرياض",
   });
 
@@ -94,6 +95,7 @@ export default function ClientsPage() {
           contactName: "",
           phone: "",
           email: "",
+          vatNumber: "",
           city: "الرياض",
         });
         loadClients();
@@ -227,6 +229,21 @@ export default function ClientsPage() {
             placeholder={locale === "ar" ? "الهاتف" : "Phone"}
             value={form.phone}
             onChange={(e) => setForm({ ...form, phone: e.target.value })}
+            className="h-10 px-3 rounded-lg border border-input bg-background text-sm"
+          />
+          <input
+            dir="ltr"
+            type="email"
+            placeholder={locale === "ar" ? "البريد الإلكتروني" : "Email"}
+            value={form.email}
+            onChange={(e) => setForm({ ...form, email: e.target.value })}
+            className="h-10 px-3 rounded-lg border border-input bg-background text-sm"
+          />
+          <input
+            dir="ltr"
+            placeholder={locale === "ar" ? "الرقم الضريبي (15 رقماً)" : "VAT number (15 digits)"}
+            value={form.vatNumber}
+            onChange={(e) => setForm({ ...form, vatNumber: e.target.value })}
             className="h-10 px-3 rounded-lg border border-input bg-background text-sm"
           />
           <input

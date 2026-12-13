@@ -270,7 +270,7 @@ export async function GET() {
     const tendersLost = scopedTenders.filter((t) => t.status === "lost").length;
     const tenderWinRate = tendersWon + tendersLost > 0 ? (tendersWon / (tendersWon + tendersLost)) * 100 : null;
     const tenderDeadlines = scopedTenders
-      .filter((t) => ["under_study", "submitted"].includes(t.status) && t.submissionDeadline)
+      .filter((t) => ["under_study", "submitted"].includes(t.status))
       .map((t) => ({
         tenderNo: t.tenderNo,
         titleAr: t.titleAr,
@@ -278,9 +278,16 @@ export async function GET() {
         submissionDeadline: t.submissionDeadline,
         daysLeft: daysBetween(t.submissionDeadline),
       }))
-      .filter((t) => t.daysLeft !== null && t.daysLeft >= 0)
-      .sort((a, b) => (a.daysLeft ?? 0) - (b.daysLeft ?? 0))
-      .slice(0, 5);
+      // A tender with no deadline set still belongs on the board: dropping it made the
+      // block show two tenders while the API returned three.
+      .filter((t) => t.daysLeft === null || t.daysLeft >= 0)
+      .sort((a, b) => {
+        if (a.daysLeft === null && b.daysLeft === null) return 0;
+        if (a.daysLeft === null) return 1;
+        if (b.daysLeft === null) return -1;
+        return a.daysLeft - b.daysLeft;
+      })
+      .slice(0, 10);
 
     // ---- Client concentration on live contract value ----
     const contractValueTotal = scopedContracts.reduce((sum, c) => sum + Number(c.value), 0);
@@ -359,6 +366,10 @@ export async function GET() {
       schedule: { behindPlan, changeOrders: changeOrderSummary },
     };
 
+    // The pending-approvals figure is only meaningful to someone who can act on it.
+    // A client or site engineer who cannot open the approvals screen never sees a count.
+    const canApprove = hasPermission(user, "approvals", "approve");
+
     return NextResponse.json({
       roleCode: user.roleCode,
       insights: canSeeFin ? insights : null,
@@ -371,7 +382,7 @@ export async function GET() {
         totalCollected: canSeeFin ? totalCollected : null,
         totalExpectedProfit: canSeeFin ? totalProfit : null,
         expiringGuaranteesCount: expiringGuarantees.length,
-        pendingApprovalsCount: pendingWorkflows.length,
+        pendingApprovalsCount: canApprove ? pendingWorkflows.length : null,
         documentsCount: scopedDocs.length + scopedCorr.length,
         employeesCount: canSeeHr ? hrList.length : null,
         expiringIqamasCount: canSeeHr ? expiringIqamas.length : null,

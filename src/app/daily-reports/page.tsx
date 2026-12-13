@@ -74,6 +74,11 @@ export default function DailyReportsPage() {
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawingRef = useRef(false);
+  // A blank canvas still exports a PNG, so the report used to be saved with a signature
+  // nobody drew. This flag is the difference between "drawn" and "untouched".
+  const signatureDrawnRef = useRef(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [savedWithoutSignature, setSavedWithoutSignature] = useState(false);
 
   async function loadReports() {
     setLoading(true);
@@ -130,6 +135,7 @@ export default function DailyReportsPage() {
     ctx.strokeStyle = "#0d1036";
     ctx.lineTo(x, y);
     ctx.stroke();
+    signatureDrawnRef.current = true;
   }
 
   function endDraw() {
@@ -141,23 +147,40 @@ export default function DailyReportsPage() {
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     ctx?.clearRect(0, 0, canvas.width, canvas.height);
+    signatureDrawnRef.current = false;
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSavedMsg(false);
-    const sig = canvasRef.current?.toDataURL("image/png") ?? undefined;
+    setSavedWithoutSignature(false);
+    setFormError(null);
+    if (!form.reportDate) {
+      setFormError(locale === "ar" ? "تاريخ التقرير مطلوب" : "The report date is required");
+      return;
+    }
+    if (!form.workSummaryAr.trim()) {
+      setFormError(locale === "ar" ? "ملخص الأعمال المنفذة مطلوب" : "The work summary is required");
+      return;
+    }
+    // Only a signature that was actually drawn is sent. An untouched canvas sends null,
+    // and the message then says the report was saved without a signature.
+    const sig = signatureDrawnRef.current ? canvasRef.current?.toDataURL("image/png") : null;
     const res = await fetch("/api/daily-reports", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...form, signatureDataUrl: sig }),
     });
-    if (res.ok) {
-      setSavedMsg(true);
-      setForm((f) => ({ ...f, workSummaryAr: "", notes: "" }));
-      clearSignature();
-      loadReports();
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setFormError(json.error || (locale === "ar" ? "تعذر حفظ التقرير اليومي" : "Could not save the daily report"));
+      return;
     }
+    setSavedMsg(true);
+    setSavedWithoutSignature(!sig);
+    setForm((f) => ({ ...f, workSummaryAr: "", notes: "" }));
+    clearSignature();
+    loadReports();
   }
 
   if (unauth) {
@@ -224,7 +247,21 @@ export default function DailyReportsPage() {
           {savedMsg && (
             <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 text-xs font-semibold flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4" />
-              <span>{locale === "ar" ? "تم حفظ التقرير اليومي بالتوقيع الإلكتروني!" : "Daily report saved with e-signature!"}</span>
+              <span>
+                {savedWithoutSignature
+                  ? locale === "ar"
+                    ? "تم حفظ التقرير اليومي بدون توقيع. أضف توقيع المهندس قبل الاعتماد النهائي."
+                    : "Daily report saved without a signature. Add the engineer's signature before final approval."
+                  : locale === "ar"
+                  ? "تم حفظ التقرير اليومي بالتوقيع الإلكتروني!"
+                  : "Daily report saved with e-signature!"}
+              </span>
+            </div>
+          )}
+
+          {formError && (
+            <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-700 text-xs font-semibold">
+              {formError}
             </div>
           )}
 
@@ -241,13 +278,26 @@ export default function DailyReportsPage() {
                 </option>
               ))}
             </select>
-            <input
-              type="date"
-              required
-              value={form.reportDate}
-              onChange={(e) => setForm({ ...form, reportDate: e.target.value })}
-              className="h-11 px-3 rounded-xl border border-input bg-background text-sm"
-            />
+            <label className="block text-xs font-semibold">
+              {locale === "ar" ? "تاريخ التقرير *" : "Report date *"}
+              <input
+                type="date"
+                required
+                value={form.reportDate}
+                onChange={(e) => setForm({ ...form, reportDate: e.target.value })}
+                className="mt-1 w-full h-11 px-3 rounded-xl border border-input bg-background text-sm"
+              />
+            </label>
+            <label className="block text-xs font-semibold">
+              {locale === "ar" ? "حالة الطقس *" : "Weather *"}
+              <input
+                required
+                placeholder={locale === "ar" ? "صحو – 31°م" : "Clear – 31°C"}
+                value={form.weather}
+                onChange={(e) => setForm({ ...form, weather: e.target.value })}
+                className="mt-1 w-full h-11 px-3 rounded-xl border border-input bg-background text-sm"
+              />
+            </label>
             <input
               type="number"
               min={0}

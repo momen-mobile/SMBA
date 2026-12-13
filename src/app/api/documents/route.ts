@@ -6,16 +6,33 @@ import { ensureOperationsSeeded } from "@/db/seed-operations";
 import { getSessionUser, hasPermission, logAudit } from "@/lib/auth";
 import { seesAllProjects } from "@/lib/rbac";
 import { formatSerial } from "@/lib/sequences";
+import { arabicZodError } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
+const DOCUMENT_FIELDS_AR: Record<string, string> = {
+  kind: "نوع السجل (وثيقة أو خطاب)",
+  projectId: "المشروع",
+  category: "تصنيف الوثيقة",
+  titleAr: "العنوان بالعربية",
+  titleEn: "العنوان بالإنجليزية",
+  direction: "اتجاه الخطاب (صادر أو وارد)",
+  partyName: "الجهة",
+  driveUrl: "رابط الملف",
+  tags: "الوسوم",
+};
+
 const createDocSchema = z.object({
-  kind: z.enum(["document", "correspondence"]).default("document"),
+  kind: z.enum(["document", "correspondence"], {
+    errorMap: () => ({ message: "نوع السجل غير معتمد" }),
+  }).default("document"),
   projectId: z.coerce.number().int().optional().nullable(),
   category: z.string().default("other"),
-  titleAr: z.string().min(2),
-  titleEn: z.string().min(2),
-  direction: z.enum(["outgoing", "incoming"]).default("outgoing"),
+  titleAr: z.string().min(2, "العنوان بالعربية مطلوب"),
+  titleEn: z.string().min(2, "العنوان بالإنجليزية مطلوب"),
+  direction: z.enum(["outgoing", "incoming"], {
+    errorMap: () => ({ message: "اتجاه الخطاب غير معتمد" }),
+  }).default("outgoing"),
   partyName: z.string().optional(),
   driveUrl: z.string().optional(),
   tags: z.string().optional(),
@@ -101,7 +118,8 @@ export async function POST(request: Request) {
     const body = await request.json().catch(() => ({}));
     const parsed = createDocSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: "بيانات الوثيقة غير صالحة" }, { status: 400 });
+      const arabic = arabicZodError(parsed.error, DOCUMENT_FIELDS_AR, "بيانات الوثيقة غير مكتملة");
+      return NextResponse.json({ error: arabic.error, fields: arabic.fields }, { status: 400 });
     }
 
     const allAccess = seesAllProjects(user.roleCode);
@@ -150,7 +168,7 @@ export async function POST(request: Request) {
         newValues: { serialNo },
       });
 
-      return NextResponse.json({ data: created }, { status: 201 });
+      return NextResponse.json({ data: created, serialNo }, { status: 201 });
     }
 
     const serialNo = await formatSerial("DOC", "doc", 4);
@@ -177,10 +195,10 @@ export async function POST(request: Request) {
       newValues: { serialNo, titleAr: created.titleAr },
     });
 
-    return NextResponse.json({ data: created }, { status: 201 });
+    return NextResponse.json({ data: created, serialNo }, { status: 201 });
   } catch (error) {
     console.error("POST /api/documents error:", error);
-    return NextResponse.json({ error: "تعذر حفظ الوثيقة" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر حفظ الوثيقة، يرجى المحاولة مرة أخرى" }, { status: 500 });
   }
 }
 

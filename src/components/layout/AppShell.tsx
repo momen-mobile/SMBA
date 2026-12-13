@@ -48,6 +48,29 @@ interface NavItem {
   requiredPerm?: string;
 }
 
+/** The browser tab title for each screen, in the language the user picked. */
+const NAV_TITLE_KEYS: Record<string, NavItem["labelKey"]> = {
+  "/reports": "dashboard",
+  "/company": "companyProfile",
+  "/coverage": "coverageMatrix",
+  "/guide": "guide",
+  "/clients": "clients",
+  "/tenders": "tenders",
+  "/quotations": "quotations",
+  "/contracts": "contracts",
+  "/guarantees": "guarantees",
+  "/projects": "projects",
+  "/daily-reports": "dailyReports",
+  "/ipcs": "ipcs",
+  "/change-orders": "changeOrders",
+  "/procurement": "procurement",
+  "/hr": "hr",
+  "/documents": "documents",
+  "/approvals": "approvals",
+  "/imports": "imports",
+  "/admin": "admin",
+};
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { locale, t, toggleLocale, theme, toggleTheme, user, authLoading, logout } = useApp();
   const pathname = usePathname();
@@ -65,6 +88,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setDualDate(formatDualDate(new Date(), locale));
   }, [locale]);
+
+  // The browser tab follows the chosen language, so an English session does not
+  // keep an Arabic title (and vice versa).
+  useEffect(() => {
+    const appName =
+      locale === "ar"
+        ? "نظام إدارة شركة صهيب الحافظ وشركاه للمقاولات"
+        : "Souhaib Alhafez Contracting Management System";
+    const pageKey = NAV_TITLE_KEYS[pathname] ?? null;
+    const pageLabel = pageKey ? String(t[pageKey]) : null;
+    document.title = pageLabel ? `${pageLabel} — ${appName}` : appName;
+  }, [locale, t, pathname]);
 
   useEffect(() => {
     if (!user) {
@@ -139,7 +174,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       items: [
         { href: "/documents", labelKey: "documents", icon: FolderOpen, requiredPerm: "documents:view" },
         { href: "/approvals", labelKey: "approvals", icon: CheckSquare, requiredPerm: "approvals:view" },
-        { href: "/reports", labelKey: "reports", icon: BarChart3 },
         { href: "/imports", labelKey: "imports", icon: Upload, requiredPerm: "admin:manage" },
         { href: "/admin", labelKey: "admin", icon: Lock, requiredPerm: "admin:manage" },
       ],

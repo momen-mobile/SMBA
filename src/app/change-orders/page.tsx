@@ -27,6 +27,7 @@ export default function ChangeOrdersPage() {
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
   const [form, setForm] = useState({ projectId: "", titleAr: "", titleEn: "", amount: "0", timeExtensionDays: "0" });
+  const [formError, setFormError] = useState<string | null>(null);
   const [cancelTarget, setCancelTarget] = useState<ChangeOrderRow | null>(null);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelling, setCancelling] = useState(false);
@@ -84,15 +85,36 @@ export default function ChangeOrdersPage() {
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
+    setFormError(null);
+    if (!form.titleAr.trim()) {
+      setFormError(locale === "ar" ? "وصف أمر التغيير بالعربية مطلوب" : "The Arabic description is required");
+      return;
+    }
+    if (!form.titleEn.trim()) {
+      setFormError(locale === "ar" ? "وصف أمر التغيير بالإنجليزية مطلوب" : "The English description is required");
+      return;
+    }
+    if (form.amount === "" || Number.isNaN(Number(form.amount))) {
+      setFormError(locale === "ar" ? "قيمة أمر التغيير مطلوبة" : "The change order amount is required");
+      return;
+    }
     const res = await fetch("/api/change-orders", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(form),
+      body: JSON.stringify({ ...form, timeExtensionDays: Number(form.timeExtensionDays || 0) }),
     });
+    const json = await res.json().catch(() => ({}));
     if (res.ok) {
+      showToast(
+        locale === "ar"
+          ? `تم إنشاء أمر التغيير ${json?.data?.coNo ?? ""} بنجاح`
+          : `Change order ${json?.data?.coNo ?? ""} created`
+      );
       setShowAdd(false);
       setForm((f) => ({ ...f, titleAr: "", titleEn: "", amount: "0", timeExtensionDays: "0" }));
       loadData();
+    } else {
+      setFormError(json.error || (locale === "ar" ? "تعذر حفظ أمر التغيير" : "Could not save the change order"));
     }
   }
 
@@ -135,9 +157,24 @@ export default function ChangeOrdersPage() {
           <input required placeholder={locale === "ar" ? "الوصف (عربي)" : "Title (AR)"} value={form.titleAr} onChange={(e) => setForm({ ...form, titleAr: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
           <input required dir="ltr" placeholder={locale === "ar" ? "الوصف (إنجليزي)" : "Title (EN)"} value={form.titleEn} onChange={(e) => setForm({ ...form, titleEn: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
           <input type="number" placeholder={locale === "ar" ? "القيمة" : "Amount"} value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
+          <label className="block text-xs font-semibold">
+            {locale === "ar" ? "أيام التمديد (EOT)" : "Extension days (EOT)"}
+            <input
+              type="number"
+              min={0}
+              value={form.timeExtensionDays}
+              onChange={(e) => setForm({ ...form, timeExtensionDays: e.target.value })}
+              className="mt-1 w-full h-10 px-3 rounded-lg border border-input bg-background text-sm"
+            />
+          </label>
           <button type="submit" className="h-10 rounded-lg bg-primary text-primary-foreground text-sm font-semibold">
             {locale === "ar" ? "حفظ" : "Save"}
           </button>
+          {formError && (
+            <div className="sm:col-span-2 lg:col-span-5 rounded-lg bg-red-500/10 border border-red-500/30 p-2 text-xs font-semibold text-red-700">
+              {formError}
+            </div>
+          )}
         </form>
       )}
 

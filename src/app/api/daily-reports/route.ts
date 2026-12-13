@@ -6,19 +6,35 @@ import { ensureExecutionSeeded } from "@/db/seed-execution";
 import { getSessionUser, hasPermission, logAudit } from "@/lib/auth";
 import { seesAllProjects } from "@/lib/rbac";
 import { formatSerial } from "@/lib/sequences";
+import { arabicZodError } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
+const DAILY_REPORT_FIELDS_AR: Record<string, string> = {
+  projectId: "المشروع",
+  reportDate: "تاريخ التقرير",
+  weather: "حالة الطقس",
+  laborCount: "عدد العمالة",
+  equipmentCount: "عدد المعدات",
+  workSummaryAr: "ملخص الأعمال المنفذة",
+  workSummaryEn: "ملخص الأعمال بالإنجليزية",
+  notes: "الملاحظات",
+  signatureDataUrl: "توقيع مهندس الموقع",
+};
+
 const dailyReportSchema = z.object({
-  projectId: z.coerce.number().int(),
-  reportDate: z.string().min(8),
-  weather: z.string().default("صحو – 30°م"),
+  projectId: z.coerce.number().int({ message: "اختر المشروع" }),
+  reportDate: z
+    .string({ required_error: "تاريخ التقرير مطلوب", invalid_type_error: "تاريخ التقرير مطلوب" })
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "تاريخ التقرير مطلوب بصيغة تاريخ صحيحة"),
+  weather: z.string().min(1, "حالة الطقس مطلوبة").default("صحو – 30°م"),
   laborCount: z.coerce.number().int().min(0).default(0),
   equipmentCount: z.coerce.number().int().min(0).default(0),
-  workSummaryAr: z.string().min(3),
+  workSummaryAr: z.string().min(3, "ملخص الأعمال المنفذة مطلوب"),
   workSummaryEn: z.string().optional(),
   notes: z.string().optional(),
-  signatureDataUrl: z.string().optional(),
+  // An empty signature is sent as null and stored as null: a blank canvas is not a signature.
+  signatureDataUrl: z.string().nullish(),
 });
 
 export async function GET(request: Request) {
@@ -93,7 +109,8 @@ export async function POST(request: Request) {
     const body = await request.json().catch(() => ({}));
     const parsed = dailyReportSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: "Validation failed", details: parsed.error.flatten() }, { status: 400 });
+      const arabic = arabicZodError(parsed.error, DAILY_REPORT_FIELDS_AR, "بيانات التقرير غير مكتملة");
+      return NextResponse.json({ error: arabic.error, fields: arabic.fields }, { status: 400 });
     }
 
     const [proj] = await db
@@ -122,7 +139,7 @@ export async function POST(request: Request) {
         workSummaryAr: parsed.data.workSummaryAr,
         workSummaryEn: parsed.data.workSummaryEn ?? null,
         notes: parsed.data.notes ?? null,
-        signatureDataUrl: parsed.data.signatureDataUrl ?? null,
+        signatureDataUrl: parsed.data.signatureDataUrl || null,
         createdByUserId: user.id,
         createdByEmail: user.email,
         status: "submitted",
@@ -141,7 +158,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ data: created }, { status: 201 });
   } catch (error) {
     console.error("POST /api/daily-reports error:", error);
-    return NextResponse.json({ error: "Failed to create daily report" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر حفظ التقرير اليومي، يرجى المحاولة مرة أخرى" }, { status: 500 });
   }
 }
 
@@ -164,10 +181,12 @@ export async function PATCH(request: Request) {
     }
 
     const body = await request.json().catch(() => ({}));
-    const parsed = dailyReportUpdateSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json({ error: "Validation failed", details: parsed.error.flatten() }, { status: 400 });
+    const parsedUpdate = dailyReportUpdateSchema.safeParse(body);
+    if (!parsedUpdate.success) {
+      const arabic = arabicZodError(parsedUpdate.error, DAILY_REPORT_FIELDS_AR, "بيانات التعديل غير مكتملة");
+      return NextResponse.json({ error: arabic.error, fields: arabic.fields }, { status: 400 });
     }
+    const parsed = parsedUpdate;
 
     const [report] = await db
       .select()

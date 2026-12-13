@@ -29,7 +29,7 @@ const STATUS_LABELS: Record<string, { ar: string; en: string; cls: string }> = {
 };
 
 export default function TendersPage() {
-  const { locale, user } = useApp();
+  const { locale, user, showToast } = useApp();
   const [tenders, setTenders] = useState<TenderRow[]>([]);
   const [clients, setClients] = useState<{ id: number; nameAr: string; nameEn: string }[]>([]);
   const [filter, setFilter] = useState("all");
@@ -50,6 +50,7 @@ export default function TendersPage() {
     submissionDeadline: "",
     estimatedValue: "0",
   });
+  const [formError, setFormError] = useState<string | null>(null);
 
   async function loadData() {
     setLoading(true);
@@ -74,18 +75,44 @@ export default function TendersPage() {
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
+    setFormError(null);
+    if (!form.submissionDeadline) {
+      setFormError(
+        locale === "ar"
+          ? "موعد تقديم المناقصة مطلوب: بدونه لا تظهر في مواعيد اللوحة"
+          : "The submission deadline is required: without it the tender never reaches the dashboard"
+      );
+      return;
+    }
+    if (!form.titleAr.trim()) {
+      setFormError(locale === "ar" ? "عنوان المناقصة بالعربية مطلوب" : "The Arabic title is required");
+      return;
+    }
+    if (!form.titleEn.trim()) {
+      setFormError(locale === "ar" ? "عنوان المناقصة بالإنجليزية مطلوب" : "The English title is required");
+      return;
+    }
     const res = await fetch("/api/tenders", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         ...form,
+        tenderNo: form.tenderNo.trim() || undefined,
         clientId: form.clientId ? Number(form.clientId) : null,
       }),
     });
+    const json = await res.json().catch(() => ({}));
     if (res.ok) {
+      showToast(
+        locale === "ar"
+          ? `تم حفظ المناقصة ${json?.data?.tenderNo ?? ""} بنجاح`
+          : `Tender ${json?.data?.tenderNo ?? ""} saved`
+      );
       setShowAdd(false);
       setForm({ tenderNo: "", titleAr: "", titleEn: "", clientId: "", region: "الرياض", submissionDeadline: "", estimatedValue: "0" });
       loadData();
+    } else {
+      setFormError(json.error || (locale === "ar" ? "تعذر حفظ المناقصة" : "Could not save the tender"));
     }
   }
 
@@ -172,7 +199,7 @@ export default function TendersPage() {
 
       {showAdd && (
         <form onSubmit={handleCreate} className="rounded-2xl border border-border bg-card p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <input required placeholder="TND-2026-07" value={form.tenderNo} onChange={(e) => setForm({ ...form, tenderNo: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
+          <input placeholder={locale === "ar" ? "رمز المناقصة (يُقترح تلقائياً إن تركته فارغاً)" : "Tender number (auto if left blank)"} value={form.tenderNo} onChange={(e) => setForm({ ...form, tenderNo: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
           <input required placeholder={locale === "ar" ? "عنوان المناقصة (عربي)" : "Title (AR)"} value={form.titleAr} onChange={(e) => setForm({ ...form, titleAr: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
           <input required dir="ltr" placeholder={locale === "ar" ? "العنوان (إنجليزي)" : "Title (EN)"} value={form.titleEn} onChange={(e) => setForm({ ...form, titleEn: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
           <select value={form.clientId} onChange={(e) => setForm({ ...form, clientId: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm">
@@ -182,11 +209,19 @@ export default function TendersPage() {
             ))}
           </select>
           <input placeholder={locale === "ar" ? "المنطقة" : "Region"} value={form.region} onChange={(e) => setForm({ ...form, region: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
-          <input type="date" value={form.submissionDeadline} onChange={(e) => setForm({ ...form, submissionDeadline: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
+          <label className="block text-xs font-semibold">
+            {locale === "ar" ? "موعد التقديم *" : "Submission deadline *"}
+            <input type="date" required value={form.submissionDeadline} onChange={(e) => setForm({ ...form, submissionDeadline: e.target.value })} className="mt-1 w-full h-10 px-3 rounded-lg border border-input bg-background text-sm" />
+          </label>
           <input type="number" placeholder={locale === "ar" ? "القيمة التقديرية" : "Estimated Value"} value={form.estimatedValue} onChange={(e) => setForm({ ...form, estimatedValue: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm" />
           <button type="submit" className="h-10 rounded-lg bg-primary text-primary-foreground text-sm font-semibold">
             {locale === "ar" ? "حفظ المناقصة" : "Save Tender"}
           </button>
+          {formError && (
+            <div className="sm:col-span-2 lg:col-span-4 rounded-lg bg-red-500/10 border border-red-500/30 p-2 text-xs font-semibold text-red-700">
+              {formError}
+            </div>
+          )}
         </form>
       )}
 
