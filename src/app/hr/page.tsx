@@ -124,7 +124,7 @@ export default function HrPage() {
           <AlertTriangle className="h-5 w-5 shrink-0" />
           <span>
             {locale === "ar"
-              ? `تنبيه: توجد ${expiringSoon.length} إقامات تنتهي خلال 30 يوماً أو أقل وتحتاج إلى تجديد.`
+              ? `تنبيه: توجد ${formatNumber(expiringSoon.length, locale)} إقامات تنتهي خلال ${formatNumber(30, locale)} يوماً أو أقل وتحتاج إلى تجديد.`
               : `Alert: ${expiringSoon.length} iqama permits expire within 30 days.`}
           </span>
         </div>

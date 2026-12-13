@@ -192,7 +192,7 @@ export default function QuotationsPage() {
           </h1>
           <p className="text-sm text-muted-foreground">
             {locale === "ar"
-              ? "تحليل البنود (مواد/عمالة/معدات/مقاول باطن)، ضريبة 15%، الطباعة، والتحويل المباشر لعقد ومشروع"
+              ? "تحليل البنود (مواد/عمالة/معدات/مقاول باطن)، وضريبة القيمة المضافة، والطباعة، والتحويل المباشر إلى عقد ومشروع"
               : "Item price analysis, 15% VAT, printable client template, and 1-click convert to Contract + Project"}
           </p>
         </div>
