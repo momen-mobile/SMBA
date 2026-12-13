@@ -580,7 +580,7 @@ export default function GuidePage() {
                 {
                   t: { ar: "الربح المتوقع عند التحويل", en: "Expected profit at conversion" },
                   d: {
-                    ar: "الربح المتوقع = إجمالي العرض قبل الضريبة − (التكلفة × (1 + المصاريف الإدارية + الاحتياطي))، أي الربح الصافي فقط بعد استبعاد المصاريف والاحتياطي.",
+                    ar: "الربح المتوقع = إجمالي العرض قبل الضريبة − (التكلفة × (١ + المصاريف الإدارية + الاحتياطي))، أي الربح الصافي فقط بعد استبعاد المصاريف والاحتياطي.",
                     en: "Expected profit = quotation total before VAT minus (cost × (1 + overhead + contingency)); that is net profit only, after excluding overhead and contingency.",
                   },
                 },
@@ -617,7 +617,7 @@ export default function GuidePage() {
 
             <div className="rounded-xl border border-border bg-card p-4 space-y-3">
               <div className="text-xs font-bold">
-                {locale === "ar" ? "مثال: عقد بمليون ريال، دفعة مقدمة 10%، محجوز 10%" : "Example: a 1,000,000 SAR contract, 10% advance, 10% retention"}
+                {locale === "ar" ? "مثال: عقد بمليون ريال، دفعة مقدمة ١٠٪، محجوز ١٠٪" : "Example: a 1,000,000 SAR contract, 10% advance, 10% retention"}
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
                 {[
@@ -725,7 +725,7 @@ export default function GuidePage() {
                 {
                   t: { ar: "الضمانات والتأمينات", en: "Guarantees and insurance" },
                   d: {
-                    ar: "كل ضمان له تاريخ انتهاء، والنظام يصنفه إلى 30 أو 60 أو 90 يوماً، ويظهر عدد القريب من الانتهاء في لوحة المؤشرات.",
+                    ar: "كل ضمان له تاريخ انتهاء، والنظام يصنفه إلى ٣٠ أو ٦٠ أو ٩٠ يوماً، ويظهر عدد القريب من الانتهاء في لوحة المؤشرات.",
                     en: "Each guarantee has an expiry date, bucketed into 30, 60 or 90 days, with the count of near-expiry bonds shown on the dashboard.",
                   },
                 },
@@ -752,14 +752,14 @@ export default function GuidePage() {
                 {
                   t: { ar: "جلسة موقعة بكوكي غير قابل للقراءة", en: "A signed session in an unreadable cookie" },
                   d: {
-                    ar: "الجلسة JWT موقعة بمفتاح سري في كوكي HttpOnly لمدة 7 أيام، فلا يمكن قراءتها أو تعديلها من المتصفح.",
+                    ar: "الجلسة JWT موقعة بمفتاح سري في كوكي HttpOnly لمدة ٧ أيام، فلا يمكن قراءتها أو تعديلها من المتصفح.",
                     en: "The session is a JWT signed with a server secret, stored in an HttpOnly cookie for 7 days, so it cannot be read or altered from the browser.",
                   },
                 },
                 {
                   t: { ar: "قفل بعد المحاولات الفاشلة", en: "Lockout after failed attempts" },
                   d: {
-                    ar: "بعد 5 محاولات دخول فاشلة يُقفل الحساب 15 دقيقة ويُسجل كل محاولة في سجل التدقيق مع عنوان IP.",
+                    ar: "بعد ٥ محاولات دخول فاشلة يُقفل الحساب ١٥ دقيقة ويُسجل كل محاولة في سجل التدقيق مع عنوان IP.",
                     en: "After 5 failed sign-ins the account locks for 15 minutes, and every attempt is written to the audit log with its IP address.",
                   },
                 },
