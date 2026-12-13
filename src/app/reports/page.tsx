@@ -138,7 +138,20 @@ const IPC_STATUS_AR: Record<string, string> = {
 };
 
 export default function ReportsDashboardPage() {
-  const { locale } = useApp();
+  const { locale, user } = useApp();
+  const roleCode = (user?.roleCode ?? "GeneralManager") as string;
+  // Each role gets its own heading: nobody should read a title that describes another job.
+  const ROLE_TITLES: Record<string, { ar: string; en: string }> = {
+    GeneralManager: { ar: "لوحة الإدارة", en: "Management dashboard" },
+    ProjectsManagement: { ar: "لوحة إدارة المشاريع", en: "Projects management dashboard" },
+    ProjectManager: { ar: "لوحة مدير المشروع", en: "Project manager dashboard" },
+    SiteEngineer: { ar: "لوحة مهندس الموقع", en: "Site engineer dashboard" },
+    Procurement: { ar: "لوحة المشتريات", en: "Procurement dashboard" },
+    Finance: { ar: "لوحة المالية والمستخلصات", en: "Finance & IPC dashboard" },
+    HR: { ar: "لوحة الموارد البشرية", en: "HR dashboard" },
+    ClientViewer: { ar: "لوحة العميل", en: "Client dashboard" },
+  };
+  const roleTitle = ROLE_TITLES[roleCode] ?? ROLE_TITLES.GeneralManager;
   const [data, setData] = useState<DashboardPayload | null>(null);
   const [unauth, setUnauth] = useState(false);
 
@@ -285,9 +298,7 @@ export default function ReportsDashboardPage() {
         <div className="min-w-0">
           <h1 className="text-xl sm:text-2xl font-extrabold flex items-center gap-2">
             <BarChart3 className="h-6 w-6 text-primary shrink-0" />
-            <span className="break-words">
-              {ar ? "لوحة الإدارة" : "Management Dashboard"}
-            </span>
+            <span className="break-words">{ar ? roleTitle.ar : roleTitle.en}</span>
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground mt-1">
             {ar
