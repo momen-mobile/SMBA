@@ -5,7 +5,7 @@ import Link from "next/link";
 import { FileSpreadsheet, Printer, ArrowRightCircle, CheckCircle2, Lock } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
-import { formatSAR, formatPercent, formatNumber } from "@/lib/dates";
+import { formatSAR, formatPercent, formatNumber, formatAmount } from "@/lib/dates";
 
 interface BoqItemRow {
   id: number;
@@ -335,8 +335,8 @@ export default function QuotationsPage() {
                     <td className="p-2.5">{locale === "ar" ? item.descriptionAr : item.descriptionEn}</td>
                     <td className="p-2.5 text-center">{item.isSection ? "" : item.unit}</td>
                     <td className="p-2.5 text-center font-mono">{item.isSection ? "" : formatNumber(item.quantity, locale)}</td>
-                    <td className="p-2.5 text-end font-mono">{item.isSection ? "" : formatNumber(item.materialsCost, locale)}</td>
-                    <td className="p-2.5 text-end font-mono">{item.isSection ? "" : formatNumber(item.laborCost, locale)}</td>
+                    <td className="p-2.5 text-end font-mono">{item.isSection ? "" : formatAmount(item.materialsCost, locale)}</td>
+                    <td className="p-2.5 text-end font-mono">{item.isSection ? "" : formatAmount(item.laborCost, locale)}</td>
                     <td className="p-2.5 text-end font-mono">{item.isSection ? "" : formatSAR(item.unitPrice, locale)}</td>
                     <td className="p-2.5 text-end font-bold">{formatSAR(item.totalPrice, locale)}</td>
                   </tr>
@@ -350,7 +350,7 @@ export default function QuotationsPage() {
             <div className="p-3 rounded-xl bg-muted/50 border border-border text-xs">
               <div className="text-muted-foreground">{locale === "ar" ? "نسب التحميل (إدارية/ربح/طوارئ)" : "Overhead / Profit / Contingency"}</div>
               <div className="font-bold mt-1 font-mono">
-                {activeQuote.overheadPct}% / {activeQuote.profitPct}% / {activeQuote.contingencyPct}%
+                {formatPercent(activeQuote.overheadPct, locale)} / {formatPercent(activeQuote.profitPct, locale)} / {formatPercent(activeQuote.contingencyPct, locale)}
               </div>
             </div>
             <div className="p-3 rounded-xl bg-muted/50 border border-border text-xs">
@@ -358,7 +358,7 @@ export default function QuotationsPage() {
               <div className="font-bold text-sm mt-1">{formatSAR(activeQuote.totalBeforeVat, locale)}</div>
             </div>
             <div className="p-3 rounded-xl bg-muted/50 border border-border text-xs">
-              <div className="text-muted-foreground">{locale === "ar" ? `ضريبة القيمة المضافة (${activeQuote.vatPct}%)` : `VAT (${activeQuote.vatPct}%)`}</div>
+              <div className="text-muted-foreground">{locale === "ar" ? `ضريبة القيمة المضافة (${formatPercent(activeQuote.vatPct, locale)})` : `VAT (${formatPercent(activeQuote.vatPct, locale)})`}</div>
               <div className="font-bold text-sm mt-1">{formatSAR(activeQuote.vatAmount, locale)}</div>
             </div>
             <div className="p-3 rounded-xl bg-primary text-primary-foreground text-xs">

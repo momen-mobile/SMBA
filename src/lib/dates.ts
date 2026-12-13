@@ -49,6 +49,16 @@ export function formatPercent(val: number | string | null | undefined, locale: A
   return locale === "ar" ? `${formatted}٪` : `${formatted}%`;
 }
 
+/** Money amount without a currency suffix, always two decimals in the app's numeral system. */
+export function formatAmount(val: number | string | null | undefined, locale: AppLocale = "ar"): string {
+  const num = typeof val === "string" ? parseFloat(val) : (val ?? 0);
+  if (Number.isNaN(num)) return locale === "ar" ? "٠٫٠٠" : "0.00";
+  return new Intl.NumberFormat(locale === "ar" ? "ar-SA" : "en-SA", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(num);
+}
+
 export function formatSAR(amount: number | string | null | undefined, locale: AppLocale = "ar"): string {
   const num = typeof amount === "string" ? parseFloat(amount) : (amount ?? 0);
   if (Number.isNaN(num)) return locale === "ar" ? "٠٫٠٠ ر.س" : "SAR 0.00";
