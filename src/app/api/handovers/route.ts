@@ -20,15 +20,15 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
+    if (!hasPermission(user, "handovers", "create")) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
     const parsed = punchCreateSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: "بيانات الملاحظة غير صالحة" }, { status: 400 });
     }
 
-    if (!hasPermission(user, "handovers", "create")) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
-    const authz = authorizeProjectAction(user, "handovers", "create", parsed.data.projectId);
+        const authz = authorizeProjectAction(user, "handovers", "create", parsed.data.projectId);
     if (!authz.allowed) {
       return NextResponse.json({ error: authz.error }, { status: authz.status });
     }

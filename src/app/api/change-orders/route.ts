@@ -87,15 +87,15 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
+    if (!hasPermission(user, "change_orders", "create")) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
     const parsed = coSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: "بيانات أمر التغيير غير صالحة" }, { status: 400 });
     }
 
-    if (!hasPermission(user, "change_orders", "create")) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
-    const authz = authorizeProjectAction(user, "change_orders", "create", parsed.data.projectId);
+        const authz = authorizeProjectAction(user, "change_orders", "create", parsed.data.projectId);
     if (!authz.allowed) {
       return NextResponse.json({ error: authz.error }, { status: authz.status });
     }

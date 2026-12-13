@@ -153,6 +153,7 @@ export const DEFAULT_ROLE_MATRIX: Record<RoleCode, string[]> = {
   SiteEngineer: ["projects:view", "daily_reports:create", "documents:view"],
   Procurement: ["projects:view", "procurement:view", "procurement:award", "contracts:view", "documents:view"],
   Finance: [
+    "change_orders:create",
     "projects:view",
     "projects:view_financials",
     "contracts:view",
