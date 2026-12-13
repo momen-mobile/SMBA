@@ -1,13 +1,14 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LogIn, ArrowLeft, ArrowRight, ShieldCheck, AlertCircle } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { ROLES_CATALOG } from "@/lib/rbac";
 
-const IS_DEMO_MODE = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+// The quick sign-in buttons are governed by a stored setting an administrator can
+// flip from the admin screen, so the demo door closes without a redeploy.
 
 const DEMO_ACCOUNTS = [
   { email: "gm@demo.sa", roleCode: "GeneralManager" },
@@ -26,6 +27,14 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [demoMode, setDemoMode] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/auth/demo-mode")
+      .then((r) => r.json())
+      .then((d) => setDemoMode(Boolean(d?.enabled)))
+      .catch(() => setDemoMode(false));
+  }, []);
   const [error, setError] = useState<string | null>(null);
 
   const BackArrow = locale === "ar" ? ArrowRight : ArrowLeft;
@@ -185,8 +194,8 @@ export default function LoginPage() {
           </button>
         </form>
 
-        {/* Quick Demo Role Buttons (only when NEXT_PUBLIC_DEMO_MODE === "true") */}
-        {IS_DEMO_MODE && (
+        {/* Quick role sign-in, one button per role, shown only while the admin switch is on */}
+        {demoMode && (
           <div className="pt-4 border-t border-border space-y-3">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
               <ShieldCheck className="h-4 w-4 text-accent" />

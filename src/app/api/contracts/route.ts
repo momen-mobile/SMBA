@@ -104,7 +104,7 @@ export async function POST(request: Request) {
   try {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    if (user.roleCode === "ClientViewer" || user.roleCode === "SiteEngineer") {
+    if (!hasPermission(user, "contracts", "create")) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
@@ -114,7 +114,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "بيانات العقد غير صالحة", details: parsed.error.flatten() }, { status: 400 });
     }
 
-    const authz = authorizeProjectAction(user, "contracts", "view", parsed.data.projectId);
+    const authz = authorizeProjectAction(user, "contracts", "create", parsed.data.projectId);
     if (!authz.allowed) {
       return NextResponse.json({ error: authz.error }, { status: authz.status });
     }
@@ -205,7 +205,7 @@ export async function DELETE(request: Request) {
     const [existingContract] = await db.select().from(contracts).where(eq(contracts.id, id)).limit(1);
     if (!existingContract) return NextResponse.json({ error: "العقد غير موجود" }, { status: 404 });
 
-    const authz = authorizeProjectAction(user, "contracts", "view", existingContract.projectId);
+    const authz = authorizeProjectAction(user, "contracts", "create", existingContract.projectId);
     if (!authz.allowed) {
       return NextResponse.json({ error: authz.error }, { status: authz.status });
     }

@@ -62,6 +62,33 @@ export default function AdminPage() {
   const [auditLogs, setAuditLogs] = useState<AuditEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [demoLogin, setDemoLogin] = useState<boolean | null>(null);
+  const [demoSaving, setDemoSaving] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/admin/settings")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setDemoLogin(d ? Boolean(d.demoLoginEnabled) : false))
+      .catch(() => setDemoLogin(false));
+  }, []);
+
+  async function toggleDemoLogin() {
+    if (demoLogin === null) return;
+    setDemoSaving(true);
+    try {
+      const res = await fetch("/api/admin/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ demoLoginEnabled: !demoLogin }),
+      });
+      if (res.ok) {
+        const d = await res.json();
+        setDemoLogin(Boolean(d.demoLoginEnabled));
+      }
+    } finally {
+      setDemoSaving(false);
+    }
+  }
 
   const [newUser, setNewUser] = useState({
     email: "",
@@ -193,6 +220,42 @@ export default function AdminPage() {
 
   return (
     <div className="max-w-7xl mx-auto space-y-6">
+      <div className="rounded-2xl border border-border bg-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="text-sm font-bold">
+            {locale === "ar" ? "دخول تجريبي سريع حسب الدور" : "Quick demo sign-in by role"}
+          </div>
+          <p className="text-[11px] text-muted-foreground mt-1">
+            {locale === "ar"
+              ? "عند تشغيله يظهر في صفحة الدخول زر لكل دور، وكل زر يدخل بمستخدم حقيقي بصلاحيات دوره. أوقفه قبل تسليم الرابط لأي شخص خارج العرض."
+              : "When on, the sign-in page shows one button per role, each signing in as a real user with that role's permissions. Turn it off before the link goes to anyone outside the demo."}
+          </p>
+        </div>
+        <button
+          onClick={toggleDemoLogin}
+          disabled={demoSaving || demoLogin === null}
+          className={`shrink-0 h-10 px-4 rounded-xl text-xs font-bold border transition-colors disabled:opacity-60 ${
+            demoLogin ? "bg-emerald-600 text-white border-emerald-600" : "bg-card border-border"
+          }`}
+        >
+          {demoLogin === null
+            ? locale === "ar"
+              ? "…"
+              : "…"
+            : demoSaving
+            ? locale === "ar"
+              ? "جارٍ الحفظ…"
+              : "Saving…"
+            : demoLogin
+            ? locale === "ar"
+              ? "مفعّل — إيقاف"
+              : "On — turn off"
+            : locale === "ar"
+            ? "متوقف — تشغيل"
+            : "Off — turn on"}
+        </button>
+      </div>
+
       <IntegrityPanel />
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>

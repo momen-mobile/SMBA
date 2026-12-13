@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, punchItems, projects } from "@/db";
-import { authorizeProjectAction, getSessionUser, logAudit } from "@/lib/auth";
+import { authorizeProjectAction, getSessionUser, logAudit, hasPermission } from "@/lib/auth";
 
 const punchCreateSchema = z.object({
   projectId: z.coerce.number().int(),
@@ -25,7 +25,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "بيانات الملاحظة غير صالحة" }, { status: 400 });
     }
 
-    const authz = authorizeProjectAction(user, "projects", "view", parsed.data.projectId);
+    if (!hasPermission(user, "handovers", "create")) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    const authz = authorizeProjectAction(user, "handovers", "create", parsed.data.projectId);
     if (!authz.allowed) {
       return NextResponse.json({ error: authz.error }, { status: authz.status });
     }
@@ -78,7 +81,10 @@ export async function PATCH(request: Request) {
     const [existing] = await db.select().from(punchItems).where(eq(punchItems.id, id)).limit(1);
     if (!existing) return NextResponse.json({ error: "البند غير موجود" }, { status: 404 });
 
-    const authz = authorizeProjectAction(user, "projects", "view", existing.projectId);
+    if (!hasPermission(user, "handovers", "create")) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    const authz = authorizeProjectAction(user, "handovers", "create", existing.projectId);
     if (!authz.allowed) {
       return NextResponse.json({ error: authz.error }, { status: authz.status });
     }

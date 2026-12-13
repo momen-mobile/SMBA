@@ -92,7 +92,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "بيانات أمر التغيير غير صالحة" }, { status: 400 });
     }
 
-    const authz = authorizeProjectAction(user, "contracts", "view", parsed.data.projectId);
+    if (!hasPermission(user, "change_orders", "create")) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    const authz = authorizeProjectAction(user, "change_orders", "create", parsed.data.projectId);
     if (!authz.allowed) {
       return NextResponse.json({ error: authz.error }, { status: authz.status });
     }
