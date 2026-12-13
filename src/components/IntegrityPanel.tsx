@@ -15,6 +15,8 @@ type Finding = {
   link: string | null;
   detailAr?: string;
   detailEn?: string;
+  cleanAr?: string;
+  cleanEn?: string;
 };
 
 const SEVERITY = {
@@ -155,7 +157,9 @@ export function IntegrityPanel() {
       {clean.length > 0 && (
         <p className="text-[11px] text-muted-foreground">
           {locale === "ar" ? "سليم: " : "Clean: "}
-          {clean.map((f) => (locale === "ar" ? f.labelAr : f.labelEn)).join(" · ")}
+          {clean
+            .map((f) => (locale === "ar" ? f.cleanAr ?? f.labelAr : f.cleanEn ?? f.labelEn))
+            .join(" · ")}
         </p>
       )}
     </div>

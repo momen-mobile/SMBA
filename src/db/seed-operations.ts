@@ -18,13 +18,29 @@ import {
 import { ensureCommercialSeeded } from "./seed-commercial";
 
 let opsSeedPromise: Promise<void> | null = null;
+let opsDataPresent = false;
 
+/**
+ * Seeds only an empty database. A populated one answers with a single cheap read, so a
+ * request never pays for the full seed pass. The deploy step `npm run db:init` runs the
+ * same work ahead of time, which is where it belongs.
+ */
 export async function ensureOperationsSeeded() {
+  if (opsDataPresent) return;
+  const [probe] = await db.select({ id: ipcs.id }).from(ipcs).limit(1);
+  if (probe) {
+    opsDataPresent = true;
+    return;
+  }
   if (!opsSeedPromise) {
-    opsSeedPromise = runOpsSeed().catch((err) => {
-      opsSeedPromise = null;
-      throw err;
-    });
+    opsSeedPromise = runOpsSeed()
+      .then(() => {
+        opsDataPresent = true;
+      })
+      .catch((err) => {
+        opsSeedPromise = null;
+        throw err;
+      });
   }
   return opsSeedPromise;
 }

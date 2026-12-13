@@ -15,6 +15,8 @@ type Finding = {
   link: string | null;
   detailAr?: string;
   detailEn?: string;
+  cleanAr: string;
+  cleanEn: string;
 };
 
 async function scalar(query: ReturnType<typeof sql>): Promise<number> {
@@ -53,6 +55,8 @@ export async function GET() {
       severity: "high",
       labelAr: "مستخلصات تشير إلى مشروع غير موجود",
       labelEn: "IPCs pointing at a project that does not exist",
+      cleanAr: "كل مستخلص مرتبط بمشروع موجود",
+      cleanEn: "every IPC points at an existing project",
       count: orphanIpc.length,
       sample: orphanIpc.map((r) => `${r.ipc_no} (id ${r.id}, project_id ${r.project_id})`),
       link: "/ipcs",
@@ -72,6 +76,8 @@ export async function GET() {
       severity: "high",
       labelAr: "المحصّل على المستخلص لا يساوي مجموع تحصيلاته",
       labelEn: "IPC paid amount disagrees with its collection log",
+      cleanAr: "المحصّل على كل مستخلص يساوي مجموع تحصيلاته",
+      cleanEn: "every IPC paid amount equals its collection log",
       count: paidMismatch.length,
       sample: paidMismatch.map(
         (r) => `${r.ipc_no}: المحصّل ${r.paid_amount} / السجل ${r.ledger}`
@@ -93,6 +99,8 @@ export async function GET() {
       severity: "high",
       labelAr: "تحصيلات معلّقة على مستخلص مؤرشف",
       labelEn: "Collections attached to an archived IPC",
+      cleanAr: "لا تحصيلات على سجلات مؤرشفة",
+      cleanEn: "no collections sit on archived records",
       count: moneyOnArchived.reduce((s, r) => s + Number(r.n), 0),
       sample: moneyOnArchived.map((r) => `${r.ipc_no}: ${r.n} تحصيل بمجموع ${r.total}`),
       link: "/ipcs",
@@ -108,6 +116,8 @@ export async function GET() {
       severity: "high",
       labelAr: "تحصيلات تشير إلى مستخلص غير موجود",
       labelEn: "Collections pointing at an IPC that does not exist",
+      cleanAr: "كل تحصيل مرتبط بمستخلص موجود",
+      cleanEn: "every collection points at an existing IPC",
       count: collectionsNoIpc,
       sample: [],
       link: "/ipcs",
@@ -121,6 +131,8 @@ export async function GET() {
       severity: "medium",
       labelAr: "عقود بلا جدول دفعات",
       labelEn: "Contracts with no payment schedule",
+      cleanAr: "كل عقد له جدول دفعات",
+      cleanEn: "every contract has a payment schedule",
       count: noSchedule,
       sample: [],
       link: "/contracts",
@@ -135,6 +147,8 @@ export async function GET() {
       severity: "medium",
       labelAr: "موردون بلا رقم ضريبي",
       labelEn: "Suppliers with no VAT number",
+      cleanAr: "كل الموردين لديهم رقم ضريبي",
+      cleanEn: "every supplier has a VAT number",
       count: supplierVat,
       sample: [],
       link: "/procurement",
@@ -147,6 +161,8 @@ export async function GET() {
       severity: "medium",
       labelAr: "مقاولو باطن بلا رقم ضريبي",
       labelEn: "Subcontractors with no VAT number",
+      cleanAr: "كل مقاولي الباطن لديهم رقم ضريبي",
+      cleanEn: "every subcontractor has a VAT number",
       count: subVat,
       sample: [],
       link: "/procurement",
@@ -159,6 +175,8 @@ export async function GET() {
       severity: "medium",
       labelAr: "عملاء بلا رقم ضريبي",
       labelEn: "Clients with no VAT number",
+      cleanAr: "كل العملاء لديهم رقم ضريبي",
+      cleanEn: "every client has a VAT number",
       count: clientVat.length,
       sample: clientVat.map((r) => `${r.code} (id ${r.id})`),
       link: "/clients",
@@ -173,6 +191,8 @@ export async function GET() {
       severity: "low",
       labelAr: "مستخلصات غير مرتبطة بعقد",
       labelEn: "IPCs not linked to a contract",
+      cleanAr: "كل المستخلصات مرتبطة بعقود",
+      cleanEn: "every IPC is linked to a contract",
       count: ipcNoContract,
       sample: [],
       link: "/ipcs",
@@ -189,6 +209,8 @@ export async function GET() {
       severity: "low",
       labelAr: "سجلات مؤرشفة",
       labelEn: "Archived records",
+      cleanAr: "لا سجلات مؤرشفة",
+      cleanEn: "no archived records",
       count: archivedTotal,
       sample: archived.filter((r) => Number(r.n) > 0).map((r) => `${r.t}: ${r.n}`),
       link: "/contracts",
