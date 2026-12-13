@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { ShieldCheck, AlertCircle, Lock } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
+import { formatNumber } from "@/lib/dates";
 
 export default function ChangePasswordPage() {
   const { locale, user } = useApp();
@@ -26,7 +27,7 @@ export default function ChangePasswordPage() {
     if (next.length < 10) {
       setError(
         ar
-          ? `كلمة المرور الجديدة 10 أحرف على الأقل (أدخلت ${next.length})`
+          ? `كلمة المرور الجديدة ${formatNumber(10, "ar")} أحرف على الأقل (أدخلت ${formatNumber(next.length, "ar")})`
           : `The new password needs at least 10 characters (you typed ${next.length})`
       );
       return;

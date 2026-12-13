@@ -344,7 +344,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   className="flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg bg-secondary text-secondary-foreground hover:bg-secondary/80 text-xs font-medium"
                 >
                   <LogIn className="h-3.5 w-3.5" />
-                  <span>{locale === "ar" ? "تبديل الدور" : "Switch"}</span>
+                  <span>{locale === "ar" ? "الدخول بحساب آخر" : "Switch account"}</span>
                 </Link>
                 <Link
                   href="/account/password"

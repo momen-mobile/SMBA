@@ -29,7 +29,7 @@ import {
 } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
-import { formatSAR, formatNumber } from "@/lib/dates";
+import { formatSAR, formatNumber, formatPercent, formatGregorianDate } from "@/lib/dates";
 
 interface Insights {
   collection: {
@@ -154,17 +154,52 @@ export default function ReportsDashboardPage() {
   const roleTitle = ROLE_TITLES[roleCode] ?? ROLE_TITLES.GeneralManager;
   const [data, setData] = useState<DashboardPayload | null>(null);
   const [unauth, setUnauth] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    fetch("/api/dashboards").then(async (res) => {
-      if (res.status === 401) {
-        setUnauth(true);
-        return;
-      }
-      const json = await res.json();
-      setData(json);
-    });
-  }, []);
+    let cancelled = false;
+    setLoadError(null);
+    fetch("/api/dashboards", { cache: "no-store" })
+      .then(async (res) => {
+        if (cancelled) return;
+        if (res.status === 401) {
+          setUnauth(true);
+          return;
+        }
+        if (!res.ok) {
+          // A failed load has to say so in Arabic and offer a retry, instead of handing
+          // the error body to the renderer and blanking the screen.
+          setLoadError(
+            locale === "ar"
+              ? "تعذر تحميل لوحة المؤشرات. حاول مرة أخرى."
+              : "Could not load the dashboard. Please try again."
+          );
+          return;
+        }
+        const json = await res.json();
+        if (!json?.kpis) {
+          setLoadError(
+            locale === "ar"
+              ? "وصلت بيانات اللوحة ناقصة. أعد المحاولة."
+              : "The dashboard data arrived incomplete. Try again."
+          );
+          return;
+        }
+        setData(json);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setLoadError(
+          locale === "ar"
+            ? "تعذر الاتصال بالخادم. تحقق من الشبكة وأعد المحاولة."
+            : "Could not reach the server. Check the network and retry."
+        );
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [locale, reloadKey]);
 
   function exportCsv() {
     if (!data) return;
@@ -230,6 +265,21 @@ export default function ReportsDashboardPage() {
     );
   }
 
+  if (loadError) {
+    return (
+      <div className="max-w-3xl mx-auto rounded-2xl border border-border bg-card p-8 text-center space-y-4">
+        <Info className="h-10 w-10 mx-auto text-amber-600" />
+        <h1 className="text-lg font-bold">{loadError}</h1>
+        <button
+          onClick={() => setReloadKey((k) => k + 1)}
+          className="inline-flex px-5 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold"
+        >
+          {locale === "ar" ? "إعادة المحاولة" : "Try again"}
+        </button>
+      </div>
+    );
+  }
+
   if (!data) {
     return (
       <SmbaLoader
@@ -246,7 +296,7 @@ export default function ReportsDashboardPage() {
     {
       labelAr: "المشاريع النشطة",
       labelEn: "Active projects",
-      value: String(data.kpis.activeProjects),
+      value: formatNumber(data.kpis.activeProjects, locale),
       sub: `${ar ? "أخضر" : "Green"} ${data.ragSummary.green} · ${ar ? "أصفر" : "Amber"} ${data.ragSummary.amber} · ${ar ? "أحمر" : "Red"} ${data.ragSummary.red}`,
       href: "/projects",
     },
@@ -270,7 +320,7 @@ export default function ReportsDashboardPage() {
         labelAr: "المحصّل",
         labelEn: "Collected",
         value: formatSAR(ins.collection.collected, locale),
-        sub: `${ins.collection.rate.toFixed(1)}% ${ar ? "من المستخلصات" : "of billed"}`,
+        sub: `${formatPercent(ins.collection.rate, locale)} ${ar ? "من المستخلصات" : "of billed"}`,
         href: "/ipcs",
         tone: "text-emerald-600",
       },
@@ -292,9 +342,9 @@ export default function ReportsDashboardPage() {
 
   kpiCards.push(
     {
-      labelAr: "ضمانات تنتهي خلال 60 يوماً",
+      labelAr: `ضمانات تنتهي خلال ${formatNumber(60, "ar")} يوماً`,
       labelEn: "Bonds expiring ≤60d",
-      value: String(data.kpis.expiringGuaranteesCount),
+      value: formatNumber(data.kpis.expiringGuaranteesCount, locale),
       href: "/guarantees",
       tone: "text-amber-600",
     }
@@ -306,7 +356,7 @@ export default function ReportsDashboardPage() {
     kpiCards.push({
       labelAr: "موافقات معلقة",
       labelEn: "Pending approvals",
-      value: String(data.kpis.pendingApprovalsCount),
+      value: formatNumber(data.kpis.pendingApprovalsCount, locale),
       href: "/approvals",
       tone: "text-primary",
     });
@@ -394,7 +444,7 @@ export default function ReportsDashboardPage() {
               <div>
                 <div className="flex items-center justify-between text-[11px] text-muted-foreground mb-1">
                   <span>{ar ? "نسبة التحصيل" : "Collection rate"}</span>
-                  <span className="font-mono">{ins.collection.rate.toFixed(1)}%</span>
+                  <span className="font-mono">{formatPercent(ins.collection.rate, locale)}</span>
                 </div>
                 <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
                   <div
@@ -451,13 +501,13 @@ export default function ReportsDashboardPage() {
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-muted-foreground">{ar ? "مراحل مستحقة ولم تُسدّد" : "Due and unsettled"}</span>
                   <span className="font-bold text-amber-600">
-                    {ins.milestones.overdueCount} · {formatSAR(ins.milestones.overdueAmount, locale)}
+                    {formatNumber(ins.milestones.overdueCount, locale)} · {formatSAR(ins.milestones.overdueAmount, locale)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground">{ar ? "تستحق خلال 30 يوماً" : "Due within 30 days"}</span>
+                  <span className="text-muted-foreground">{ar ? `تستحق خلال ${formatNumber(30, "ar")} يوماً` : "Due within 30 days"}</span>
                   <span className="font-bold">
-                    {ins.milestones.dueSoonCount} · {formatSAR(ins.milestones.dueSoonAmount, locale)}
+                    {formatNumber(ins.milestones.dueSoonCount, locale)} · {formatSAR(ins.milestones.dueSoonAmount, locale)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-xs">
@@ -488,28 +538,28 @@ export default function ReportsDashboardPage() {
                       <span className="font-mono">{g.referenceNo}</span>
                       <span className="font-bold text-amber-700">
                         {g.daysLeft !== null && g.daysLeft >= 0
-                          ? `${g.daysLeft} ${ar ? "يوماً" : "days"}`
+                          ? `${formatNumber(g.daysLeft, locale)} ${ar ? "يوماً" : "days"}`
                           : ar
                           ? "منتهٍ"
                           : "expired"}
                       </span>
                     </div>
                     <div className="text-muted-foreground">
-                      {g.issuerBank} · {formatSAR(g.amount, locale)} · {g.expiryDate}
+                      {g.issuerBank} · {formatSAR(g.amount, locale)} · {formatGregorianDate(g.expiryDate, locale)}
                     </div>
                   </div>
                 ))}
                 <div className="text-[11px] flex items-center justify-between border-t border-border pt-2">
                   <span className="text-muted-foreground">{ar ? "أرقام ضريبية ناقصة (موردون / مقاولو باطن)" : "Missing VAT numbers (suppliers / subcontractors)"}</span>
                   <span className={`font-bold ${ins.compliance.vatMissingSuppliers + ins.compliance.vatMissingSubcontractors > 0 ? "text-red-600" : "text-emerald-600"}`}>
-                    {ins.compliance.vatMissingSuppliers} / {ins.compliance.vatMissingSubcontractors}
+                    {formatNumber(ins.compliance.vatMissingSuppliers, locale)} / {formatNumber(ins.compliance.vatMissingSubcontractors, locale)}
                   </span>
                 </div>
                 {data.kpis.employeesCount !== null && (
                   <div className="text-[11px] flex items-center justify-between">
-                    <span className="text-muted-foreground">{ar ? "إقامات تنتهي خلال 30 يوماً" : "Iqamas expiring ≤30d"}</span>
+                    <span className="text-muted-foreground">{ar ? `إقامات تنتهي خلال ${formatNumber(30, "ar")} يوماً` : "Iqamas expiring ≤30d"}</span>
                     <span className={`font-bold ${ins.compliance.iqamasExpiringCount > 0 ? "text-amber-600" : "text-emerald-600"}`}>
-                      {ins.compliance.iqamasExpiringCount}
+                      {formatNumber(ins.compliance.iqamasExpiringCount, locale)}
                     </span>
                   </div>
                 )}
@@ -591,7 +641,7 @@ export default function ReportsDashboardPage() {
                 <div key={c.nameAr} className="space-y-1">
                   <div className="flex items-center justify-between text-[11px] gap-2">
                     <span className="truncate">{c.nameAr}</span>
-                    <span className="font-mono shrink-0">{c.share.toFixed(1)}%</span>
+                    <span className="font-mono shrink-0">{formatPercent(c.share, locale)}</span>
                   </div>
                   <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
                     <div

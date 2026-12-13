@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Briefcase, Plus, Lock, RotateCcw } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
-import { formatSAR } from "@/lib/dates";
+import { formatSAR, formatGregorianDate } from "@/lib/dates";
 
 interface TenderRow {
   id: number;
@@ -285,7 +285,7 @@ export default function TendersPage() {
                     <td className="p-3 font-semibold">{locale === "ar" ? t.titleAr : t.titleEn}</td>
                     <td className="p-3 text-xs">{t.client ? (locale === "ar" ? t.client.nameAr : t.client.nameEn) : "-"}</td>
                     <td className="p-3 text-xs">{t.region}</td>
-                    <td className="p-3 font-mono text-xs">{t.submissionDeadline ?? "-"}</td>
+                    <td className="p-3 font-mono text-xs">{t.submissionDeadline ? formatGregorianDate(t.submissionDeadline, locale) : "-"}</td>
                     <td className="p-3 font-semibold">{formatSAR(t.estimatedValue, locale)}</td>
                     <td className="p-3">
                       {canEdit ? (

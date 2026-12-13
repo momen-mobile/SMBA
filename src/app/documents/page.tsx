@@ -6,7 +6,7 @@ import { FolderOpen, Search, ExternalLink, Plus, Mail, Lock, Pencil } from "luci
 import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
 import { translateDocCategory } from "@/lib/i18n";
-import { formatNumber } from "@/lib/dates";
+import { formatNumber, formatGregorianDate } from "@/lib/dates";
 import { redirectIfUnauthorized } from "@/lib/unauth";
 
 interface DocRow {
@@ -365,7 +365,7 @@ export default function DocumentsPage() {
                   </td>
                   <td className="p-3 font-semibold">{locale === "ar" ? l.subjectAr : l.subjectEn}</td>
                   <td className="p-3">{l.partyName}</td>
-                  <td className="p-3 font-mono">{l.letterDate}</td>
+                  <td className="p-3 font-mono">{formatGregorianDate(l.letterDate, locale)}</td>
                   <td className="p-3">
                     <div className="flex items-center justify-center gap-2">
                       {l.driveUrl && (

@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ClipboardList, Printer, Eraser, CheckCircle2, Lock, Pencil } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
+import { formatGregorianDate } from "@/lib/dates";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
 
 interface DailyReportRow {
@@ -379,7 +380,7 @@ export default function DailyReportsPage() {
                       {r.reportNo} — {r.project ? (locale === "ar" ? r.project.nameAr : r.project.nameEn) : ""}
                     </div>
                     <div className="text-xs text-muted-foreground font-mono">
-                      {r.reportDate} • {r.weather}
+                      {formatGregorianDate(r.reportDate, locale)} • {r.weather}
                     </div>
                   </div>
                 </div>
