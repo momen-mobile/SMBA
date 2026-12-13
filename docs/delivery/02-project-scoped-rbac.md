@@ -1,0 +1,37 @@
+# البند ٢: ربط الصلاحيات بالمشروع
+
+- **ما الذي انتهى:**
+  - توحيد دوال التحقق من نطاق المشروع والحقول المالية وتجاوز خطوة الاعتماد في `src/lib/rbac.ts` و`src/lib/auth.ts` (`canAccessProject`، `canViewFinancialFields`، `authorizeProjectAction`، `sanitizeProjectRecord`، `canOverrideApprovalStep`).
+  - تطبيق نطاق المشروع وإخفاء الحقول المالية غير المصرح بها على مسارات:
+    - `GET/POST /api/approvals` (حصر مسارات الاعتماد بالمشاريع المسندة ومنع اعتماد/رفض مشروع غير مسند، مع إبقاء تجاوز المرحلة للمدير العام فقط).
+    - `GET/POST/PATCH /api/change-orders`
+    - `GET/POST/DELETE /api/contracts`
+    - `GET/POST /api/guarantees`
+    - `POST/PATCH /api/handovers`
+  - عكس السياسة في واجهة الموافقات (`src/app/approvals/page.tsx`): إخفاء المبلغ للأدوار غير المالية وإظهار أزرار القرار فقط عند أهلية الدور الحالي أو المدير العام.
+- **الملفات التي تغيّرت:**
+  - `src/lib/rbac.ts`
+  - `src/lib/auth.ts`
+  - `src/app/api/approvals/route.ts`
+  - `src/app/api/change-orders/route.ts`
+  - `src/app/api/contracts/route.ts`
+  - `src/app/api/guarantees/route.ts`
+  - `src/app/api/handovers/route.ts`
+  - `src/app/approvals/page.tsx`
+  - `tests/rbac-project-scope.test.ts`
+- **الاختبارات ونتيجتها:**
+  - `npx tsc --noEmit`: نجح (0 أخطاء).
+  - `npm run build`: نجح (بناء الإنتاج كامل 27/27 صفحة دون أخطاء).
+  - `node --experimental-strip-types --test tests/rbac-project-scope.test.ts`: نجح (3/3 اختبارات).
+  - **نتائج المشروع المسند مقابل غير المسند لكل دور معتمد:**
+    - `GeneralManager`: يرى كل المشاريع (المسند وغير المسند) + الحقول المالية + يتجاوز دور المرحلة.
+    - `ProjectsManagement`: يرى كل المشاريع + الحقول المالية + يعتمد مرحلته فقط.
+    - `ProjectManager`: يرى المسند فقط (مرفوض على غير المسند) + الحقول المالية + يعتمد مرحلته فقط.
+    - `SiteEngineer`: يرى المسند فقط (مرفوض على غير المسند) + بدون حقول مالية.
+    - `Procurement`: يرى كل المشاريع + بدون حقول مالية (تُحجب قيم العقود/أوامر التغيير/الضمانات).
+    - `Finance`: يرى كل المشاريع + الحقول المالية + يعتمد مرحلته فقط.
+    - `HR`: يرى كل المشاريع + بدون حقول مالية.
+    - `ClientViewer`: يرى المسند فقط (مرفوض على غير المسند) + بدون حقول مالية.
+- **رقم آخر commit على `main`:** `cf68894`
+- **ما الذي ما زال مفتوحًا:**
+  - لا يوجد على مستوى البند ٢ بعد اعتماد المصفوفة الحالية؛ الاستثناء الوحيد هو استمرار `Procurement` و`HR` برؤية قائمة المشاريع غير المالية وفق المصفوفة المعتمدة.

@@ -1,0 +1,40 @@
+# البند ٣: حماية سلامة المستخلصات والاعتمادات والتحصيل
+
+- **ما الذي انتهى:**
+  - ترقية عميل قاعدة البيانات (`src/db/index.ts`) إلى `drizzle-orm/neon-serverless` (`Pool`) لدعم المعاملات الذرية الكاملة (`db.transaction`) في PostgreSQL، مع تحديث `src/lib/sequences.ts` لاستخدام `db.transaction`.
+  - دعم تمرير المعاملة (`DbOrTx`) إلى `logAudit` و`createApprovalWorkflow` و`cancelPendingWorkflowsForEntity`.
+  - استخراج قواعد السلامة الصافية في `src/lib/ipc-integrity.ts`:
+    - إلزام سبب غير فارغ عند الرفض (`validateApprovalDecisionInput`).
+    - منع أرشفة المستخلص المعتمد أو المدفوع أو المحصّل جزئيًا، وإغلاق مسار الاعتماد المعلّق تلقائيًا بحالة `cancelled` عند أرشفة مستخلص قيد الاعتماد (`canArchiveIpc` + `cancelPendingWorkflowsForEntity`).
+    - التحقق من حالة الاعتماد والرصيد المتبقي قبل التحصيل (`computeCollectionUpdate`).
+  - تطبيق المعاملات الذرية ومنع التكرار والتزامن في:
+    - `POST /api/ipcs`: إنشاء المستخلص + مسار الاعتماد + خطواته + سجل التدقيق في معاملة واحدة.
+    - `PATCH /api/ipcs`: التحقق من رقم المرجع المكرر + تحديث مشروط متفائل (`paidAmount` و`status`) + قيد التحصيل + سجل التدقيق في معاملة واحدة.
+    - `DELETE /api/ipcs`: منع أرشفة المعتمد/المحصّل + إغلاق مسار الاعتماد المعلق في معاملة واحدة.
+    - `POST /api/approvals`: إلزام سبب الرفض + قفل/حجز ذري للخطوة المعلقة (`WHERE id = ... AND decision = 'pending'`) لمنع التكرار عند الطلبات المتزامنة + مزامنة حالة السجل + سجل التدقيق في معاملة واحدة.
+    - `PATCH /api/change-orders`: منع تعديل أمر التغيير المعتمد + إلزام سبب الرفض + سجل التدقيق في معاملة واحدة.
+  - إضافة سكربت فحص قراءة فقط للسجلات القديمة (`scripts/audit-ipc-integrity.ts`).
+- **الملفات التي تغيّرت:**
+  - `src/db/index.ts`
+  - `src/lib/auth.ts`
+  - `src/lib/approvals.ts`
+  - `src/lib/ipc-integrity.ts`
+  - `src/lib/sequences.ts`
+  - `src/app/api/ipcs/route.ts`
+  - `src/app/api/approvals/route.ts`
+  - `src/app/api/change-orders/route.ts`
+  - `tsconfig.json`
+  - `tests/ipc-integrity.test.ts`
+  - `scripts/audit-ipc-integrity.ts`
+- **الاختبارات ونتيجتها:**
+  - `npx tsc --noEmit`: نجح (0 أخطاء).
+  - `npm run build`: نجح (بناء الإنتاج كامل 27/27 صفحة دون أخطاء).
+  - `node --experimental-strip-types --test tests/ipc-integrity.test.ts`: نجح (5/5 اختبارات):
+    - فشل وسط الإنشاء (Rollback): لا يبقى مستخلص أو مسار يتيم.
+    - طلبان متزامنان على خطوة واحدة: ينجح طلب واحد فقط (`200`) ويرفض الثاني (`409`).
+    - تحصيل يتخطى المتبقي أو قبل الاعتماد: مرفوض بدقة.
+    - الأرشفة: مرفوضة للمعتمد/المحصّل، ومسموحة لقيد الاعتماد مع إغلاق المسار المعلق.
+    - الرفض بدون سبب: مرفوض.
+- **رقم آخر commit على `main`:** `3418a34`
+- **ما الذي ما زال مفتوحًا:**
+  - تشغيل `scripts/audit-ipc-integrity.ts` على بيانات العرض/التشغيل كفحص قراءة فقط عند توفر نافذة الفحص، وأي تصحيح لبيانات قديمة يظل خاضعًا لموافقة منفصلة من صاحب المنتج.
