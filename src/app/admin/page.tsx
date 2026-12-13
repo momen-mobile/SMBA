@@ -425,7 +425,7 @@ export default function AdminPage() {
             </div>
             <div>
               <label className="block text-xs font-semibold mb-1">
-                {locale === "ar" ? "كلمة المرور (8+)" : "Password (8+)"}
+                {locale === "ar" ? "كلمة المرور (٨ أحرف على الأقل)" : "Password (8+ characters)"}
               </label>
               <input
                 type="password"
