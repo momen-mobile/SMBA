@@ -5,7 +5,7 @@ import Link from "next/link";
 import { FileSpreadsheet, Printer, ArrowRightCircle, CheckCircle2, Lock } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
-import { formatSAR, formatPercent } from "@/lib/dates";
+import { formatSAR, formatPercent, formatNumber } from "@/lib/dates";
 
 interface BoqItemRow {
   id: number;
@@ -327,9 +327,9 @@ export default function QuotationsPage() {
                     <td className="p-2.5 font-mono">{item.itemCode}</td>
                     <td className="p-2.5">{locale === "ar" ? item.descriptionAr : item.descriptionEn}</td>
                     <td className="p-2.5 text-center">{item.isSection ? "" : item.unit}</td>
-                    <td className="p-2.5 text-center font-mono">{item.isSection ? "" : item.quantity}</td>
-                    <td className="p-2.5 text-end font-mono">{item.isSection ? "" : item.materialsCost}</td>
-                    <td className="p-2.5 text-end font-mono">{item.isSection ? "" : item.laborCost}</td>
+                    <td className="p-2.5 text-center font-mono">{item.isSection ? "" : formatNumber(item.quantity, locale)}</td>
+                    <td className="p-2.5 text-end font-mono">{item.isSection ? "" : formatNumber(item.materialsCost, locale)}</td>
+                    <td className="p-2.5 text-end font-mono">{item.isSection ? "" : formatNumber(item.laborCost, locale)}</td>
                     <td className="p-2.5 text-end font-mono">{item.isSection ? "" : formatSAR(item.unitPrice, locale)}</td>
                     <td className="p-2.5 text-end font-bold">{formatSAR(item.totalPrice, locale)}</td>
                   </tr>

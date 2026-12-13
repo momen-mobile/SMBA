@@ -6,6 +6,7 @@ import { Users, AlertTriangle, Lock, Pencil } from "lucide-react";
 import { RecordEditDialog, RestoreButton } from "@/components/crud/RecordEditDialog";
 import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
+import { formatGregorianDate, formatNumber } from "@/lib/dates";
 
 interface EmployeeRow {
   id: number;
@@ -122,7 +123,12 @@ export default function HrPage() {
                             : "text-muted-foreground"
                         }`}
                       >
-                        {e.iqamaExpiry} ({e.iqamaDaysLeft}d)
+                        {formatGregorianDate(e.iqamaExpiry, locale)}
+                        {e.iqamaDaysLeft !== null && (
+                          <span className="ms-1 text-[11px]">
+                            ({locale === "ar" ? `${formatNumber(e.iqamaDaysLeft, locale)} يوم` : `${e.iqamaDaysLeft}d`})
+                          </span>
+                        )}
                       </span>
                     ) : (
                       "-"
