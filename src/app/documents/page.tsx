@@ -7,6 +7,7 @@ import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
 import { translateDocCategory } from "@/lib/i18n";
 import { formatNumber, formatGregorianDate } from "@/lib/dates";
+import { useProjectFromQuery } from "@/lib/use-project-query";
 import { redirectIfUnauthorized } from "@/lib/unauth";
 
 interface DocRow {
@@ -20,7 +21,7 @@ interface DocRow {
   driveUrl: string | null;
   tags: string | null;
   openCount: number;
-  project?: { code: string; nameAr: string } | null;
+  project?: { id?: number; code: string; nameAr: string } | null;
 }
 
 interface CorrRow {
@@ -33,7 +34,7 @@ interface CorrRow {
   letterDate: string;
   driveUrl: string | null;
   status: string;
-  project?: { code: string } | null;
+  project?: { id?: number; code: string } | null;
 }
 
 export default function DocumentsPage() {
@@ -82,6 +83,7 @@ export default function DocumentsPage() {
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [projectFromQuery, setProjectFromQuery] = useProjectFromQuery();
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
     kind: "correspondence",
@@ -188,7 +190,7 @@ export default function DocumentsPage() {
   }
 
   const q = search.trim().toLowerCase();
-  const filteredDocs = docs.filter(
+  const filteredDocs = docs.filter((d) => !projectFromQuery || String(d.project?.id ?? d.projectId) === projectFromQuery).filter(
     (d) =>
       (catFilter === "all" || d.category === catFilter) &&
       (!q ||
@@ -197,7 +199,7 @@ export default function DocumentsPage() {
         (d.serialNo ?? "").toLowerCase().includes(q) ||
         (d.tags ?? "").toLowerCase().includes(q))
   );
-  const filteredLetters = letters.filter(
+  const filteredLetters = letters.filter((l) => !projectFromQuery || String(l.project?.id) === projectFromQuery).filter(
     (l) =>
       !q ||
       l.serialNo.toLowerCase().includes(q) ||
@@ -306,6 +308,15 @@ export default function DocumentsPage() {
           </div>
         </div>
       </div>
+
+      {projectFromQuery && (
+        <div className="no-print flex items-center justify-between gap-2 rounded-xl bg-secondary/60 border border-border px-3 py-2 text-xs font-semibold">
+          <span>{locale === "ar" ? "معروض لمشروع واحد فقط" : "Showing one project only"}</span>
+          <button onClick={() => setProjectFromQuery("")} className="text-primary underline underline-offset-2">
+            {locale === "ar" ? "عرض الكل" : "Show all"}
+          </button>
+        </div>
+      )}
 
       <div className="rounded-2xl border border-border bg-card overflow-x-auto">
         {loading ? (

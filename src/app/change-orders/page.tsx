@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { GitPullRequest, Plus, Lock, Ban } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
+import { useProjectFromQuery } from "@/lib/use-project-query";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
 import { formatSAR, formatNumber } from "@/lib/dates";
 import { translateStatus } from "@/lib/i18n";
@@ -16,7 +17,7 @@ interface ChangeOrderRow {
   amount: string;
   timeExtensionDays: number;
   status: string;
-  project?: { code: string; nameAr: string } | null;
+  project?: { id?: number; code: string; nameAr: string } | null;
 }
 
 export default function ChangeOrdersPage() {
@@ -28,6 +29,7 @@ export default function ChangeOrdersPage() {
   const [showAdd, setShowAdd] = useState(false);
   const [form, setForm] = useState({ projectId: "", titleAr: "", titleEn: "", amount: "0", timeExtensionDays: "0" });
   const [formError, setFormError] = useState<string | null>(null);
+  const [projectFromQuery, setProjectFromQuery] = useProjectFromQuery();
   const [cancelTarget, setCancelTarget] = useState<ChangeOrderRow | null>(null);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelling, setCancelling] = useState(false);
@@ -178,6 +180,15 @@ export default function ChangeOrdersPage() {
         </form>
       )}
 
+      {projectFromQuery && (
+        <div className="no-print flex items-center justify-between gap-2 rounded-xl bg-secondary/60 border border-border px-3 py-2 text-xs font-semibold">
+          <span>{locale === "ar" ? "معروض لمشروع واحد فقط" : "Showing one project only"}</span>
+          <button onClick={() => setProjectFromQuery("")} className="text-primary underline underline-offset-2">
+            {locale === "ar" ? "عرض الكل" : "Show all"}
+          </button>
+        </div>
+      )}
+
       <div className="rounded-2xl border border-border bg-card overflow-x-auto">
         {loading ? (
           <SmbaLoader compact messageAr="جاري تحميل أوامر التغيير..." messageEn="Loading change orders..." />
@@ -195,7 +206,7 @@ export default function ChangeOrdersPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
-            {items.map((c) => (
+            {items.filter((c) => !projectFromQuery || String(c.project?.id) === projectFromQuery).map((c) => (
               <tr key={c.id}>
                 <td className="p-3 font-mono text-xs">{c.coNo}</td>
                 <td className="p-3 font-mono text-xs">{c.project?.code ?? "-"}</td>

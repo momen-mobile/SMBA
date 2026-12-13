@@ -139,6 +139,30 @@ export default function ProjectDetailPage() {
         </div>
       </div>
 
+      {/* One click from this project to its own records, already narrowed to it. */}
+      <div className="flex flex-wrap items-center gap-2 no-print">
+        <span className="text-xs font-semibold text-muted-foreground">
+          {locale === "ar" ? "سجلات هذا المشروع:" : "This project's records:"}
+        </span>
+        {[
+          { href: `/contracts?project=${project.id}`, ar: "العقود", en: "Contracts" },
+          { href: `/ipcs?project=${project.id}`, ar: "المستخلصات", en: "IPCs" },
+          { href: `/daily-reports?project=${project.id}`, ar: "التقارير اليومية", en: "Daily reports" },
+          { href: `/change-orders?project=${project.id}`, ar: "أوامر التغيير", en: "Change orders" },
+          { href: `/documents?project=${project.id}`, ar: "الوثائق والمراسلات", en: "Documents" },
+          { href: `/guarantees?project=${project.id}`, ar: "الضمانات", en: "Guarantees" },
+        ].map((l) => (
+          <Link
+            key={l.href}
+            href={l.href}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border bg-card text-xs font-semibold hover:bg-muted"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>{locale === "ar" ? l.ar : l.en}</span>
+          </Link>
+        ))}
+      </div>
+
       {/* Early Delay Warning */}
       {isDelayed && (
         <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-300 flex items-center gap-3 text-sm font-semibold">

@@ -5,12 +5,14 @@ import Link from "next/link";
 import { ShieldCheck, AlertTriangle, Lock, Pencil } from "lucide-react";
 import { RecordEditDialog } from "@/components/crud/RecordEditDialog";
 import { useApp } from "@/components/providers/AppProviders";
+import { useProjectFromQuery } from "@/lib/use-project-query";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
 import { formatSAR, formatNumber, formatGregorianDate } from "@/lib/dates";
 import { translateGuaranteeType } from "@/lib/i18n";
 
 interface GuaranteeRow {
   id: number;
+  contractId?: number | null;
   guaranteeType: string;
   referenceNo: string;
   issuerBank: string;
@@ -26,7 +28,8 @@ interface GuaranteeRow {
 export default function GuaranteesPage() {
   const { locale, user, showToast } = useApp();
   const [items, setItems] = useState<GuaranteeRow[]>([]);
-  const [contracts, setContracts] = useState<{ id: number; contractNo: string }[]>([]);
+  const [projectFromQuery, setProjectFromQuery] = useProjectFromQuery();
+  const [contracts, setContracts] = useState<{ id: number; contractNo: string; projectId?: number | null }[]>([]);
   const [unauth, setUnauth] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
@@ -224,7 +227,7 @@ export default function GuaranteesPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {items.map((g) => (
+              {items.filter((g) => !projectFromQuery || String(contracts.find((c) => c.id === g.contractId)?.projectId) === projectFromQuery).map((g) => (
                 <tr key={g.id} className="hover:bg-muted/30">
                   <td className="p-3 font-mono text-xs">{g.referenceNo}</td>
                   <td className="p-3 text-xs font-semibold">{translateGuaranteeType(g.guaranteeType, locale)}</td>

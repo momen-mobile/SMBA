@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { FileCheck2, Lock, Archive, Pencil } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
+import { useProjectFromQuery } from "@/lib/use-project-query";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { formatSAR } from "@/lib/dates";
@@ -23,6 +24,8 @@ interface ContractRow {
   retentionPct: string | null;
   status: string;
   notes: string | null;
+  projectId?: number | null;
+  project?: { id?: number; code: string; nameAr: string; nameEn: string } | null;
   paymentSchedule?: {
     id: number;
     milestoneAr: string;
@@ -52,6 +55,7 @@ export default function ContractsPage() {
   const [unauth, setUnauth] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
+  const [projectFromQuery, setProjectFromQuery] = useProjectFromQuery();
   const [archiveTarget, setArchiveTarget] = useState<ContractRow | null>(null);
   const [editTarget, setEditTarget] = useState<ContractRow | null>(null);
   const [editForm, setEditForm] = useState({
@@ -284,6 +288,15 @@ export default function ContractsPage() {
         </form>
       )}
 
+      {projectFromQuery && (
+        <div className="no-print flex items-center justify-between gap-2 rounded-xl bg-secondary/60 border border-border px-3 py-2 text-xs font-semibold">
+          <span>{locale === "ar" ? "معروض لمشروع واحد فقط" : "Showing one project only"}</span>
+          <button onClick={() => setProjectFromQuery("")} className="text-primary underline underline-offset-2">
+            {locale === "ar" ? "عرض الكل" : "Show all"}
+          </button>
+        </div>
+      )}
+
       <div className="rounded-2xl border border-border bg-card overflow-x-auto">
         {loading ? (
           <SmbaLoader compact messageAr="جاري تحميل العقود..." messageEn="Loading contracts..." />
@@ -304,7 +317,7 @@ export default function ContractsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {contracts.map((c) => {
+              {contracts.filter((c) => !projectFromQuery || String(c.projectId ?? c.project?.id) === projectFromQuery).map((c) => {
                 const tp = TYPE_LABELS[c.contractType] ?? TYPE_LABELS.lump_sum;
                 return (
                   <tr key={c.id} className="hover:bg-muted/30">

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Receipt, Plus, Printer, Banknote, AlertTriangle, Lock, Archive, FileText } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
+import { useProjectFromQuery } from "@/lib/use-project-query";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { formatSAR, formatNumber, formatPercent } from "@/lib/dates";
@@ -40,7 +41,7 @@ export default function IpcsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [query, setQuery] = useState("");
-  const [projectFilter, setProjectFilter] = useState("");
+  const [projectFilter, setProjectFilter] = useProjectFromQuery();
   const [statusFilter, setStatusFilter] = useState("");
   const [showAdd, setShowAdd] = useState(false);
   const [form, setForm] = useState({

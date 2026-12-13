@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ClipboardList, Printer, Eraser, CheckCircle2, Lock, Pencil } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { formatGregorianDate } from "@/lib/dates";
+import { useProjectFromQuery } from "@/lib/use-project-query";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
 
 interface DailyReportRow {
@@ -19,7 +20,7 @@ interface DailyReportRow {
   notes: string | null;
   signatureDataUrl: string | null;
   status: string;
-  project?: { code: string; nameAr: string; nameEn: string } | null;
+  project?: { id?: number; code: string; nameAr: string; nameEn: string } | null;
 }
 
 export default function DailyReportsPage() {
@@ -73,6 +74,7 @@ export default function DailyReportsPage() {
     notes: "",
   });
 
+  const [projectFromQuery, setProjectFromQuery] = useProjectFromQuery();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawingRef = useRef(false);
   // A blank canvas still exports a PNG, so the report used to be saved with a signature
@@ -365,12 +367,21 @@ export default function DailyReportsPage() {
         </form>
       )}
 
+      {projectFromQuery && (
+        <div className="no-print flex items-center justify-between gap-2 rounded-xl bg-secondary/60 border border-border px-3 py-2 text-xs font-semibold">
+          <span>{locale === "ar" ? "معروض لمشروع واحد فقط" : "Showing one project only"}</span>
+          <button onClick={() => setProjectFromQuery("")} className="text-primary underline underline-offset-2">
+            {locale === "ar" ? "عرض الكل" : "Show all"}
+          </button>
+        </div>
+      )}
+
       {/* Printable Reports List */}
       <div className="space-y-4">
         {loading ? (
           <SmbaLoader compact messageAr="جاري تحميل التقارير اليومية..." messageEn="Loading daily reports..." />
         ) : (
-          reports.map((r) => (
+          reports.filter((r) => !projectFromQuery || String(r.project?.id) === projectFromQuery).map((r) => (
             <div key={r.id} className="rounded-2xl border border-border bg-card p-5 space-y-3">
               <div className="flex items-center justify-between border-b border-border pb-3">
                 <div className="flex items-center gap-3">
