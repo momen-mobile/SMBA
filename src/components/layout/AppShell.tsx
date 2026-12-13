@@ -312,6 +312,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <LogIn className="h-3.5 w-3.5" />
                   <span>{locale === "ar" ? "تبديل الدور" : "Switch"}</span>
                 </Link>
+                <Link
+                  href="/account/password"
+                  className="col-span-2 flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg border border-border hover:bg-muted text-xs font-medium"
+                >
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  <span>{locale === "ar" ? "تغيير كلمة المرور" : "Change password"}</span>
+                </Link>
                 <button
                   onClick={logout}
                   className="flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg border border-border hover:bg-muted text-xs font-medium text-red-600 dark:text-red-400"

@@ -28,6 +28,13 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [demoMode, setDemoMode] = useState(false);
+  // When the server says the password must change, the form below replaces the sign-in
+  // form until the user sets a new one. The session is already valid at that point.
+  const [pendingChange, setPendingChange] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [changeError, setChangeError] = useState<string | null>(null);
+  const [changing, setChanging] = useState(false);
 
   useEffect(() => {
     fetch("/api/auth/demo-mode")
@@ -76,6 +83,10 @@ export default function LoginPage() {
         setError(json.error || "فشل تسجيل الدخول");
         return;
       }
+      if (json?.user?.mustChangePassword) {
+        setPendingChange(true);
+        return;
+      }
       await refreshUser();
       const nextParam = new URLSearchParams(window.location.search).get("next");
       const safeNext =
@@ -87,6 +98,36 @@ export default function LoginPage() {
       setError(locale === "ar" ? "تعذر الاتصال بالخادم" : "Network error");
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function submitPasswordChange(e: React.FormEvent) {
+    e.preventDefault();
+    setChangeError(null);
+    if (newPassword.length < 10) {
+      setChangeError(locale === "ar" ? "كلمة المرور الجديدة 10 أحرف على الأقل" : "The new password needs at least 10 characters");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setChangeError(locale === "ar" ? "الكلمتان غير متطابقتين" : "The two passwords do not match");
+      return;
+    }
+    setChanging(true);
+    try {
+      const res = await fetch("/api/auth/change-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPassword: password, newPassword }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setChangeError(json.error || (locale === "ar" ? "تعذر تغيير كلمة المرور" : "Could not change the password"));
+        return;
+      }
+      await refreshUser();
+      router.push("/reports");
+    } finally {
+      setChanging(false);
     }
   }
 
@@ -171,6 +212,61 @@ export default function LoginPage() {
           </p>
         </div>
 
+        {pendingChange ? (
+          <form onSubmit={submitPasswordChange} className="space-y-4">
+            <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3 text-xs text-amber-800 dark:text-amber-300">
+              {locale === "ar"
+                ? "هذا الحساب يعمل بكلمة مرور مؤقتة. اختر كلمة مرور خاصة بك قبل المتابعة."
+                : "This account is on a temporary password. Choose your own before continuing."}
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1.5">
+                {locale === "ar" ? "كلمة المرور الجديدة" : "New password"}
+              </label>
+              <input
+                type="password"
+                dir="ltr"
+                required
+                minLength={10}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                className="w-full h-11 px-3 rounded-xl border border-input bg-card text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1.5">
+                {locale === "ar" ? "تأكيد كلمة المرور" : "Confirm password"}
+              </label>
+              <input
+                type="password"
+                dir="ltr"
+                required
+                minLength={10}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                className="w-full h-11 px-3 rounded-xl border border-input bg-card text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+              />
+            </div>
+            {changeError && (
+              <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-xs flex items-center gap-2">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{changeError}</span>
+              </div>
+            )}
+            <button
+              type="submit"
+              disabled={changing}
+              className="w-full h-11 rounded-xl bg-primary text-primary-foreground font-semibold text-sm flex items-center justify-center gap-2 hover:opacity-90 disabled:opacity-50"
+            >
+              <ShieldCheck className="h-4 w-4" />
+              <span>
+                {changing
+                  ? locale === "ar" ? "جارٍ الحفظ…" : "Saving…"
+                  : locale === "ar" ? "حفظ كلمة المرور والمتابعة" : "Save and continue"}
+              </span>
+            </button>
+          </form>
+        ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold mb-1.5">
@@ -216,6 +312,7 @@ export default function LoginPage() {
             <span>{loading ? "..." : t.login}</span>
           </button>
         </form>
+        )}
 
         {/* Quick role sign-in, one button per role, shown only while the admin switch is on */}
         {demoMode && (
