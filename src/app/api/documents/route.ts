@@ -21,7 +21,7 @@ const createDocSchema = z.object({
   tags: z.string().optional(),
 });
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     await ensureOperationsSeeded();
     const user = await getSessionUser();
@@ -31,7 +31,20 @@ export async function GET() {
     }
 
     const allAccess = seesAllProjects(user.roleCode);
-    const accessibleProjects = allAccess
+    const { searchParams } = new URL(request.url);
+    const projectIdParam = searchParams.get("projectId");
+    let requestedProjectId: number | null = null;
+    if (projectIdParam !== null && projectIdParam !== "") {
+      requestedProjectId = Number(projectIdParam);
+      if (!Number.isInteger(requestedProjectId) || requestedProjectId <= 0) {
+        return NextResponse.json({ error: "رقم المشروع غير صالح" }, { status: 400 });
+      }
+      if (!allAccess && !user.assignedProjectIds.includes(requestedProjectId)) {
+        return NextResponse.json({ error: "غير مصرح لك بهذا المشروع" }, { status: 403 });
+      }
+    }
+
+    let accessibleProjects = allAccess
       ? await db.select().from(projects).where(eq(projects.isArchived, false))
       : user.assignedProjectIds.length > 0
       ? await db
@@ -39,6 +52,13 @@ export async function GET() {
           .from(projects)
           .where(and(inArray(projects.id, user.assignedProjectIds), eq(projects.isArchived, false)))
       : [];
+
+    if (requestedProjectId !== null) {
+      accessibleProjects = accessibleProjects.filter((p) => p.id === requestedProjectId);
+      if (accessibleProjects.length === 0) {
+        return NextResponse.json({ error: "المشروع غير موجود" }, { status: 404 });
+      }
+    }
 
     const projIds = accessibleProjects.map((p) => p.id);
     const docs =
@@ -85,6 +105,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "بيانات الوثيقة غير صالحة" }, { status: 400 });
     }
 
+    const allAccess = seesAllProjects(user.roleCode);
+
     if (parsed.data.projectId) {
       const [proj] = await db
         .select({ id: projects.id })
@@ -94,6 +116,11 @@ export async function POST(request: Request) {
       if (!proj) {
         return NextResponse.json({ error: "المشروع غير موجود" }, { status: 400 });
       }
+      if (!allAccess && !user.assignedProjectIds.includes(parsed.data.projectId)) {
+        return NextResponse.json({ error: "غير مصرح لك بهذا المشروع" }, { status: 403 });
+      }
+    } else if (!allAccess) {
+      return NextResponse.json({ error: "يجب تحديد المشروع" }, { status: 400 });
     }
 
     if (parsed.data.kind === "correspondence") {
@@ -163,7 +190,7 @@ export async function PATCH(request: Request) {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     if (!hasPermission(user, "documents", "view") || user.roleCode === "ClientViewer") {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      return NextResponse.json({ error: "غير مصرح لك بتعديل الوثيقة" }, { status: 403 });
     }
     const body = await request.json();
     const docId = Number(body.docId);
@@ -174,10 +201,9 @@ export async function PATCH(request: Request) {
 
     if (
       !seesAllProjects(user.roleCode) &&
-      doc.projectId &&
-      !user.assignedProjectIds.includes(doc.projectId)
+      (!doc.projectId || !user.assignedProjectIds.includes(doc.projectId))
     ) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      return NextResponse.json({ error: "غير مصرح لك بهذا المشروع" }, { status: 403 });
     }
 
     await db
@@ -199,7 +225,7 @@ export async function DELETE(request: Request) {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     if (!hasPermission(user, "documents", "view") || user.roleCode === "ClientViewer") {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      return NextResponse.json({ error: "غير مصرح لك بأرشفة الوثيقة" }, { status: 403 });
     }
     const { searchParams } = new URL(request.url);
     const id = Number(searchParams.get("id"));
@@ -209,10 +235,9 @@ export async function DELETE(request: Request) {
     if (!existingDoc) return NextResponse.json({ error: "الوثيقة غير موجودة" }, { status: 404 });
     if (
       !seesAllProjects(user.roleCode) &&
-      existingDoc.projectId &&
-      !user.assignedProjectIds.includes(existingDoc.projectId)
+      (!existingDoc.projectId || !user.assignedProjectIds.includes(existingDoc.projectId))
     ) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      return NextResponse.json({ error: "غير مصرح لك بهذا المشروع" }, { status: 403 });
     }
 
     const [updated] = await db

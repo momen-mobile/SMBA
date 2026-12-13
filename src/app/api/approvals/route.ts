@@ -1,10 +1,17 @@
 import { NextResponse } from "next/server";
 import { asc, desc, eq } from "drizzle-orm";
+import { z } from "zod";
 import { db, approvalsWorkflow, approvalSteps, ipcs, changeOrders } from "@/db";
 import { ensureOperationsSeeded } from "@/db/seed-operations";
 import { getSessionUser, hasPermission, logAudit } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
+
+const decisionSchema = z.object({
+  workflowId: z.coerce.number().int().positive(),
+  decision: z.enum(["approved", "rejected"]).default("approved"),
+  comment: z.string().max(2000).optional().nullable(),
+});
 
 export async function GET() {
   try {
@@ -51,10 +58,18 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "غير مصرح لك باعتماد الموافقات" }, { status: 403 });
     }
 
-    const body = await request.json();
-    const workflowId = Number(body.workflowId);
-    const decision = body.decision === "rejected" ? "rejected" : "approved";
-    const comment = body.comment ? String(body.comment) : null;
+    const body = await request.json().catch(() => null);
+    const parsed = decisionSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "بيانات الموافقة غير صالحة", details: parsed.error.flatten() },
+        { status: 400 }
+      );
+    }
+
+    const { workflowId } = parsed.data;
+    const decision = parsed.data.decision;
+    const comment = parsed.data.comment ? String(parsed.data.comment) : null;
 
     const [wf] = await db
       .select()
@@ -63,6 +78,9 @@ export async function POST(request: Request) {
       .limit(1);
 
     if (!wf) return NextResponse.json({ error: "طلب الموافقة غير موجود" }, { status: 404 });
+    if (wf.status !== "pending") {
+      return NextResponse.json({ error: "تمت معالجة هذا الطلب بالفعل" }, { status: 400 });
+    }
 
     const steps = await db
       .select()

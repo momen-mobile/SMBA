@@ -21,7 +21,7 @@ const dailyReportSchema = z.object({
   signatureDataUrl: z.string().optional(),
 });
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     await ensureExecutionSeeded();
     const user = await getSessionUser();
@@ -31,11 +31,31 @@ export async function GET() {
     }
 
     const allAccess = seesAllProjects(user.roleCode);
-    const accessibleProjects = allAccess
+    const { searchParams } = new URL(request.url);
+    const projectIdParam = searchParams.get("projectId");
+    let requestedProjectId: number | null = null;
+    if (projectIdParam !== null && projectIdParam !== "") {
+      requestedProjectId = Number(projectIdParam);
+      if (!Number.isInteger(requestedProjectId) || requestedProjectId <= 0) {
+        return NextResponse.json({ error: "رقم المشروع غير صالح" }, { status: 400 });
+      }
+      if (!allAccess && !user.assignedProjectIds.includes(requestedProjectId)) {
+        return NextResponse.json({ error: "غير مصرح لك بهذا المشروع" }, { status: 403 });
+      }
+    }
+
+    let accessibleProjects = allAccess
       ? await db.select().from(projects)
       : user.assignedProjectIds.length > 0
       ? await db.select().from(projects).where(inArray(projects.id, user.assignedProjectIds))
       : [];
+
+    if (requestedProjectId !== null) {
+      accessibleProjects = accessibleProjects.filter((p) => p.id === requestedProjectId);
+      if (accessibleProjects.length === 0) {
+        return NextResponse.json({ error: "المشروع غير موجود" }, { status: 404 });
+      }
+    }
 
     const projIds = accessibleProjects.map((p) => p.id);
     const reports =
