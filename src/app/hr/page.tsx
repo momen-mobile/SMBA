@@ -68,6 +68,23 @@ export default function HrPage() {
 
   const expiringSoon = employees.filter((e) => e.iqamaDaysLeft !== null && e.iqamaDaysLeft <= 30);
 
+  const NATIONALITY_EN: Record<string, string> = {
+    "سعودي": "Saudi",
+    "مقيم": "Resident",
+    "مصري": "Egyptian",
+    "سوداني": "Sudanese",
+    "يمني": "Yemeni",
+    "هندي": "Indian",
+    "باكستاني": "Pakistani",
+    "فلبيني": "Filipino",
+    "بنغلاديشي": "Bangladeshi",
+    "سوري": "Syrian",
+    "أردني": "Jordanian",
+    "لبناني": "Lebanese",
+  };
+  const nationalityLabel = (value: string) =>
+    locale === "ar" ? value : NATIONALITY_EN[value.trim()] ?? value;
+
   const projectCodes = useMemo(
     () => [...new Set(employees.map((e) => e.project?.code).filter((c): c is string => Boolean(c)))].sort(),
     [employees]
@@ -191,7 +208,7 @@ export default function HrPage() {
                   <td className="p-3 font-semibold">{locale === "ar" ? e.fullNameAr : e.fullNameEn}</td>
                   <td className="p-3">{locale === "ar" ? e.jobTitleAr : e.jobTitleEn}</td>
                   <td className="p-3 font-mono">{e.project?.code ?? "-"}</td>
-                  <td className="p-3">{e.nationality}</td>
+                  <td className="p-3">{nationalityLabel(e.nationality)}</td>
                   <td className="p-3">
                     {e.iqamaExpiry ? (
                       <span
