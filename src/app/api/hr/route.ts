@@ -150,6 +150,7 @@ export async function DELETE(request: Request) {
 }
 
 const employeeUpdateSchema = z.object({
+  isArchived: z.boolean().optional(),
   id: z.coerce.number().int().positive(),
   fullNameAr: z.string().min(2).optional(),
   fullNameEn: z.string().min(2).optional(),

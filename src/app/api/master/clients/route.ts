@@ -120,6 +120,7 @@ export async function DELETE(request: Request) {
 }
 
 const clientUpdateSchema = z.object({
+  isActive: z.boolean().optional(),
   id: z.coerce.number().int().positive(),
   nameAr: z.string().min(2).max(255).optional(),
   nameEn: z.string().min(2).max(255).optional(),

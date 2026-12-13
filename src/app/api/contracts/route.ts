@@ -232,6 +232,7 @@ export async function DELETE(request: Request) {
 }
 
 const contractUpdateSchema = z.object({
+  isArchived: z.boolean().optional(),
   id: z.coerce.number().int().positive(),
   titleAr: z.string().min(2).max(255).optional(),
   titleEn: z.string().min(2).max(255).optional(),

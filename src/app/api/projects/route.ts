@@ -209,6 +209,7 @@ export async function POST(request: Request) {
 }
 
 const projectUpdateSchema = z.object({
+  isArchived: z.boolean().optional(),
   id: z.coerce.number().int().positive(),
   nameAr: z.string().min(2).max(255).optional(),
   nameEn: z.string().min(2).max(255).optional(),
