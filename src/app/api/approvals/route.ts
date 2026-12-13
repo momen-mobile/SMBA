@@ -16,6 +16,10 @@ import { ensurePendingChangeOrderWorkflows } from "@/lib/approvals";
 
 export const dynamic = "force-dynamic";
 
+// Seeding and the change-order reconcile only need to run once per server instance.
+// The first request used to pay that cost, which is what made the first load slow.
+let approvalsWarm = false;
+
 const decisionSchema = z.object({
   workflowId: z.coerce.number().int().positive(),
   decision: z.enum(["approved", "rejected"]).default("approved"),
@@ -36,9 +40,10 @@ export async function GET() {
 
     // F4: change orders awaiting approval that predate the workflow fix get their workflow
     // here, so they appear in the list, in the count and in the alerts (idempotent).
-    if (hasPermission(user, "approvals", "approve")) {
+    if (!approvalsWarm && hasPermission(user, "approvals", "approve")) {
       try {
         await ensurePendingChangeOrderWorkflows();
+        approvalsWarm = true;
       } catch (reconcileError) {
         console.error("approvals reconcile failed:", reconcileError);
       }

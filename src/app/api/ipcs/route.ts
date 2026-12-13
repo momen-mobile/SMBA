@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, ipcs, collections, projects, contracts, approvalsWorkflow, approvalSteps } from "@/db";
 import { ensureOperationsSeeded } from "@/db/seed-operations";
@@ -78,12 +78,20 @@ export async function GET() {
       else collectionsByIpc.set(collection.ipcId, [collection]);
     }
 
-    const data = ipcList.map((i) => ({
-      ...i,
-      project: projMap.get(i.projectId) ?? null,
-      approvalWorkflow: workflowsByIpc.get(i.id) ?? null,
-      collections: collectionsByIpc.get(i.id) ?? [],
-    }));
+    const data = ipcList.map((i) => {
+      const rows = collectionsByIpc.get(i.id) ?? [];
+      const ledgerCollected = rows.reduce((sum, c) => sum + Number(c.amount), 0);
+      return {
+        ...i,
+        project: projMap.get(i.projectId) ?? null,
+        approvalWorkflow: workflowsByIpc.get(i.id) ?? null,
+        collections: rows,
+        ledgerCollected: ledgerCollected.toFixed(2),
+        // A paid amount that disagrees with the collection log is a money figure the
+        // screens disagree about, so the row says so instead of hiding it.
+        paidMismatch: Math.abs(ledgerCollected - Number(i.paidAmount)) > 0.005,
+      };
+    });
 
     return NextResponse.json({ data, projects: allProjects });
   } catch (error) {
@@ -294,9 +302,32 @@ export async function PATCH(request: Request) {
         };
       }
 
+      // The collection log is the record of money received; the paid amount is derived
+      // from it, never incremented on its own, so the two can never drift apart.
+      await tx.insert(collections).values({
+        ipcId: existing.id,
+        projectId: existing.projectId,
+        paymentDate: new Date().toISOString().slice(0, 10),
+        amount: collectAmount.toFixed(2),
+        referenceNo,
+        paymentMethod,
+      });
+
+      const [ledger] = await tx
+        .select({ total: sql<string>`coalesce(sum(${collections.amount}), 0)` })
+        .from(collections)
+        .where(eq(collections.ipcId, ipcId));
+      const ledgerTotal = Number(ledger?.total ?? 0);
+      const derivedStatus =
+        ledgerTotal >= Number(existing.netPayable)
+          ? "paid"
+          : existing.status === "overdue"
+          ? "overdue"
+          : "approved";
+
       const [updated] = await tx
         .update(ipcs)
-        .set({ paidAmount: calc.nextPaid, status: calc.nextStatus })
+        .set({ paidAmount: ledgerTotal.toFixed(2), status: derivedStatus })
         .where(
           and(
             eq(ipcs.id, ipcId),
@@ -313,15 +344,6 @@ export async function PATCH(request: Request) {
           status: 409 as const,
         };
       }
-
-      await tx.insert(collections).values({
-        ipcId: existing.id,
-        projectId: existing.projectId,
-        paymentDate: new Date().toISOString().slice(0, 10),
-        amount: collectAmount.toFixed(2),
-        referenceNo,
-        paymentMethod,
-      });
 
       await logAudit(
         {

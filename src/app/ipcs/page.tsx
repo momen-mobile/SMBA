@@ -21,6 +21,8 @@ interface IpcRow {
   vatAmount: string;
   netPayable: string;
   paidAmount: string;
+  ledgerCollected?: string;
+  paidMismatch?: boolean;
   dueDate: string | null;
   status: string;
   approvalWorkflow: { status: string; currentStep: number; currentRole: string | null } | null;
@@ -370,7 +372,21 @@ export default function IpcsPage() {
                   <td className="p-3 text-end font-mono">{formatSAR(ipc.netBeforeVat, locale)}</td>
                   <td className="p-3 text-end font-mono">{formatSAR(ipc.vatAmount, locale)}</td>
                   <td className="p-3 text-end font-bold">{formatSAR(ipc.netPayable, locale)}</td>
-                  <td className="p-3 text-end font-bold text-emerald-600">{formatSAR(ipc.paidAmount, locale)}</td>
+                  <td className="p-3 text-end font-bold text-emerald-600">
+                    {formatSAR(ipc.paidAmount, locale)}
+                    {ipc.paidMismatch && (
+                      <span
+                        title={
+                          locale === "ar"
+                            ? `المحصّل المسجّل لا يطابق سجل التحصيل (السجل: ${ipc.ledgerCollected ?? "0.00"})`
+                            : `Paid amount does not match the collection log (log: ${ipc.ledgerCollected ?? "0.00"})`
+                        }
+                        className="ms-1 inline-flex items-center rounded bg-amber-500/20 px-1 text-[10px] font-bold text-amber-700 dark:text-amber-300"
+                      >
+                        !
+                      </span>
+                    )}
+                  </td>
                   <td className="p-3 text-center">{renderStatus(ipc)}</td>
                   <td className="p-3 text-center no-print">{renderActions(ipc)}</td>
                 </tr>

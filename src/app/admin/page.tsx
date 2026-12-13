@@ -6,6 +6,7 @@ import { Lock, Users, Shield, History, UserPlus, Check } from "lucide-react";
 import { useApp } from "@/components/providers/AppProviders";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
 import { ROLES_CATALOG } from "@/lib/rbac";
+import { IntegrityPanel } from "@/components/IntegrityPanel";
 
 interface UserRow {
   id: number;
@@ -192,6 +193,7 @@ export default function AdminPage() {
 
   return (
     <div className="max-w-7xl mx-auto space-y-6">
+      <IntegrityPanel />
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold">

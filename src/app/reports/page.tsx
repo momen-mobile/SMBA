@@ -85,9 +85,31 @@ export default function ReportsDashboardPage() {
 
   function exportCsv() {
     if (!data) return;
-    const headers = ["ProjectCode", "PlannedPct", "ActualPct", "RAG"];
-    const rows = data.projectProgressChart.map((p) => [p.code, p.planned, p.actual, p.ragStatus].join(","));
-    const blob = new Blob([[headers.join(","), ...rows].join("\n")], { type: "text/csv;charset=utf-8;" });
+    const headers = [
+      "ProjectCode",
+      "ProjectNameAr",
+      "PlannedPct",
+      "ActualPct",
+      "RAG",
+      "ContractValue",
+      "ActualCost",
+      "ExpectedProfit",
+    ];
+    const rows = data.projectProgressChart.map((p) =>
+      [
+        p.code,
+        `"${(p.nameAr ?? "").replace(/"/g, '""')}"`,
+        p.planned,
+        p.actual,
+        p.ragStatus,
+        p.contractValue ?? "",
+        p.actualCost ?? "",
+        p.expectedProfit ?? "",
+      ].join(",")
+    );
+    // The BOM makes Excel read the Arabic columns as UTF-8 instead of mojibake.
+    const csv = "\uFEFF" + [headers.join(","), ...rows].join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;

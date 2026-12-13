@@ -102,7 +102,6 @@ async function runOpsSeed() {
     // Collections for paid & partial overdue IPCs
     const colRows = insertedIpcs
       .filter((i) => Number(i.paidAmount) > 0)
-      .slice(0, 12)
       .map((i, idx) => ({
         ipcId: i.id,
         projectId: i.projectId,
