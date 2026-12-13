@@ -36,7 +36,9 @@ interface CorrRow {
 }
 
 export default function DocumentsPage() {
-  const { locale } = useApp();
+  const { locale, user } = useApp();
+  const canWrite = !!user && (user.roleCode === "GeneralManager" ||
+    (user.roleCode !== "ClientViewer" && user.permissions.includes("documents:view")));
   const [tab, setTab] = useState<"docs" | "letters">("docs");
   const [docs, setDocs] = useState<DocRow[]>([]);
   const [letters, setLetters] = useState<CorrRow[]>([]);
@@ -84,6 +86,7 @@ export default function DocumentsPage() {
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
+    if (!canWrite) return;
     const res = await fetch("/api/documents", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -97,6 +100,7 @@ export default function DocumentsPage() {
   }
 
   async function trackOpen(docId: number) {
+    if (!canWrite) return;
     await fetch("/api/documents", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -149,13 +153,13 @@ export default function DocumentsPage() {
           </p>
         </div>
 
-        <button onClick={() => setShowAdd((v) => !v)} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold self-start">
+        {canWrite && <button onClick={() => setShowAdd((v) => !v)} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold self-start">
           <Plus className="h-4 w-4" />
           <span>{locale === "ar" ? "إضافة وثيقة / خطاب" : "Add Document / Letter"}</span>
-        </button>
+        </button>}
       </div>
 
-      {showAdd && (
+      {canWrite && showAdd && (
         <form onSubmit={handleCreate} className="rounded-2xl border border-border bg-card p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })} className="h-10 px-3 rounded-lg border border-input bg-background text-sm">
             <option value="correspondence">{locale === "ar" ? "خطاب مسلسل (صادر/وارد)" : "Serial Letter"}</option>
