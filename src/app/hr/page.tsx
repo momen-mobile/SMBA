@@ -196,7 +196,11 @@ export default function HrPage() {
               {visible.length === 0 && (
                 <tr>
                   <td colSpan={7} className="p-6 text-center text-sm text-muted-foreground">
-                    {locale === "ar"
+                    {showArchived
+                      ? locale === "ar"
+                        ? "لا توجد سجلات مؤرشفة حالياً. استخدم زر «عرض النشط» للعودة إلى الموظفين العاملين."
+                        : 'No archived records right now. Use "Show active" to return to current employees.'
+                      : locale === "ar"
                       ? "لا يوجد موظفون مطابقون لهذا التصفية. جرّب تغيير المشروع أو نطاق الإقامة."
                       : "No employees match this filter. Try a different project or iqama range."}
                   </td>
