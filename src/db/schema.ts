@@ -176,6 +176,7 @@ export const suppliers = pgTable("suppliers", {
   vatNumber: varchar("vat_number", { length: 50 }),
   rating: integer("rating").default(4).notNull(),
   isActive: boolean("is_active").default(true).notNull(),
+  isArchived: boolean("is_archived").default(false).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -193,6 +194,7 @@ export const subcontractors = pgTable("subcontractors", {
   vatNumber: varchar("vat_number", { length: 50 }),
   rating: integer("rating").default(4).notNull(),
   isActive: boolean("is_active").default(true).notNull(),
+  isArchived: boolean("is_archived").default(false).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -249,6 +251,7 @@ export const tenders = pgTable("tenders", {
   estimatedValue: numeric("estimated_value", { precision: 14, scale: 2 }).default("0"),
   status: varchar("status", { length: 32 }).default("under_study").notNull(),
   notes: text("notes"),
+  isArchived: boolean("is_archived").default(false).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

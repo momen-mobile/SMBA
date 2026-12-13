@@ -127,3 +127,41 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "تعذر تحديث السجل" }, { status: 500 });
   }
 }
+
+/** Archiving keeps the record and its history; the restore button on the screen reverses it. */
+export async function DELETE(request: Request) {
+  try {
+    const user = await getSessionUser();
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!hasPermission(user, "procurement", "view") || user.roleCode === "ClientViewer") {
+      return NextResponse.json({ error: "غير مصرح لك بأرشفة السجل" }, { status: 403 });
+    }
+    const { searchParams } = new URL(request.url);
+    const id = Number(searchParams.get("id"));
+    if (!id) return NextResponse.json({ error: "Invalid id" }, { status: 400 });
+
+    const [row] = await db.select().from(subcontractors).where(eq(subcontractors.id, id)).limit(1);
+    if (!row) return NextResponse.json({ error: "السجل غير موجود" }, { status: 404 });
+
+    const [updated] = await db
+      .update(subcontractors)
+      .set({ isArchived: true })
+      .where(eq(subcontractors.id, id))
+      .returning();
+
+    await logAudit({
+      userId: user.id,
+      userEmail: user.email,
+      action: "DELETE",
+      entityType: "subcontractor",
+      entityId: row.code,
+      oldValues: { isArchived: false },
+      newValues: { isArchived: true },
+    });
+
+    return NextResponse.json({ data: updated });
+  } catch (error) {
+    console.error("DELETE error:", error);
+    return NextResponse.json({ error: "تعذر أرشفة السجل" }, { status: 500 });
+  }
+}
