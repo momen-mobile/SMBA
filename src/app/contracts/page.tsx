@@ -7,7 +7,7 @@ import { useApp } from "@/components/providers/AppProviders";
 import { useProjectFromQuery, useIdFromQuery } from "@/lib/use-project-query";
 import { SmbaLoader } from "@/components/ui/SmbaLoader";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { formatSAR, formatPercent } from "@/lib/dates";
+import { formatSAR, formatPercent, formatNumber } from "@/lib/dates";
 import { translateStatus } from "@/lib/i18n";
 import { redirectIfUnauthorized } from "@/lib/unauth";
 
@@ -344,7 +344,7 @@ export default function ContractsPage() {
                     <td className="p-3 text-xs">{locale === "ar" ? tp.ar : tp.en}</td>
                     <td className="p-3 font-bold">{formatSAR(c.value, locale)}</td>
                     <td className="p-3 font-mono text-xs">{formatPercent(c.advancePct, locale)} / {formatPercent(c.retentionPct, locale)}</td>
-                    <td className="p-3 text-xs">{c.durationDays} {locale === "ar" ? "يوم" : "days"}</td>
+                    <td className="p-3 text-xs">{formatNumber(c.durationDays, locale)} {locale === "ar" ? "يوم" : "days"}</td>
                     <td className="p-3">
                       <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-semibold">
                         {translateStatus(c.status, locale)}
