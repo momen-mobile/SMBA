@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, company } from "@/db";
-import { ensureCompanySeeded } from "@/db/seed-company";
 import { getSessionUser, hasPermission, logAudit } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -42,7 +41,8 @@ const companyUpdateSchema = z.object({
 
 export async function GET() {
   try {
-    const data = await ensureCompanySeeded();
+    const [data] = await db.select().from(company).limit(1);
+    if (!data) return NextResponse.json({ error: "ملف الشركة غير مهيأ بعد" }, { status: 404 });
     return NextResponse.json({ data });
   } catch (error) {
     console.error("GET /api/company error:", error);
