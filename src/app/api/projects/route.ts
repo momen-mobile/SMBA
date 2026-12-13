@@ -153,7 +153,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "غير مصرح لك بإنشاء مشروع" }, { status: 403 });
     }
 
-    const body = await request.json();
+    const body = await request.json().catch(() => ({}));
     const parsed = projectCreateSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: "بيانات المشروع غير صالحة", details: parsed.error.flatten() }, { status: 400 });
@@ -233,7 +233,7 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "غير مصرح لك بتعديل المشروع" }, { status: 403 });
     }
 
-    const body = await request.json();
+    const body = await request.json().catch(() => ({}));
     const parsed = projectUpdateSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: "بيانات التعديل غير صالحة", details: parsed.error.flatten() }, { status: 400 });

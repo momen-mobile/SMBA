@@ -58,7 +58,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "غير مصرح لك بإنشاء مناقصة" }, { status: 403 });
     }
 
-    const body = await request.json();
+    const body = await request.json().catch(() => ({}));
     const parsed = tenderSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: "Validation failed", details: parsed.error.flatten() }, { status: 400 });
@@ -95,7 +95,7 @@ export async function PATCH(request: Request) {
     if (!hasPermission(user, "approvals", "approve")) {
       return NextResponse.json({ error: "غير مصرح لك بتغيير حالة المناقصة" }, { status: 403 });
     }
-    const body = await request.json();
+    const body = await request.json().catch(() => ({}));
     const id = Number(body.id);
 
     // Restore path: an archived tender comes back without touching its status.

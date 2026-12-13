@@ -104,7 +104,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "غير مصرح لك بإنشاء عرض سعر" }, { status: 403 });
     }
 
-    const body = await request.json();
+    const body = await request.json().catch(() => ({}));
     const parsed = quoteSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: "Validation failed", details: parsed.error.flatten() }, { status: 400 });

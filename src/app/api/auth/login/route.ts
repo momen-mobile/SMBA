@@ -22,7 +22,7 @@ const LOCK_MINUTES = 15;
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
+    const body = await request.json().catch(() => ({}));
     const parsed = loginSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(

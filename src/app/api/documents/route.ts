@@ -99,7 +99,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "غير مصرح لك بإضافة وثيقة" }, { status: 403 });
     }
 
-    const body = await request.json();
+    const body = await request.json().catch(() => ({}));
     const parsed = createDocSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: "بيانات الوثيقة غير صالحة" }, { status: 400 });
@@ -192,7 +192,7 @@ export async function PATCH(request: Request) {
     if (!hasPermission(user, "documents", "view") || user.roleCode === "ClientViewer") {
       return NextResponse.json({ error: "غير مصرح لك بتعديل الوثيقة" }, { status: 403 });
     }
-    const body = await request.json();
+    const body = await request.json().catch(() => ({}));
 
     // Editing a serial letter's content: subject and party only. The serial number,
     // direction, project and date are immutable once issued.

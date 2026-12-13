@@ -19,7 +19,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    const body = await request.json();
+    const body = await request.json().catch(() => ({}));
     if (!hasPermission(user, "handovers", "create")) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
@@ -71,7 +71,7 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "غير مصرح لك بتعديل بنود الملاحظات" }, { status: 403 });
     }
 
-    const body = await request.json();
+    const body = await request.json().catch(() => ({}));
     const id = Number(body.id);
     const status = String(body.status ?? "");
     if (!id || !["open", "rectified", "verified"].includes(status)) {

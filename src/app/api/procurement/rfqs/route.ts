@@ -43,7 +43,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "غير مصرح لك بترسية عروض الموردين" }, { status: 403 });
     }
 
-    const body = await request.json();
+    const body = await request.json().catch(() => ({}));
     const rfqId = Number(body.rfqId);
     const quoteId = Number(body.quoteId);
     const supplierId = Number(body.supplierId);
@@ -88,7 +88,7 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "غير مصرح لك بترسية أو إغلاق طلب التسعير" }, { status: 403 });
     }
 
-    const body = await request.json();
+    const body = await request.json().catch(() => ({}));
     const parsed = rfqUpdateSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: "بيانات التعديل غير صالحة", details: parsed.error.flatten() }, { status: 400 });

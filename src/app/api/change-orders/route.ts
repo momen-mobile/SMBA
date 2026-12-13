@@ -86,7 +86,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "غير مصرح لك بإنشاء أمر تغيير" }, { status: 403 });
     }
 
-    const body = await request.json();
+    const body = await request.json().catch(() => ({}));
     if (!hasPermission(user, "change_orders", "create")) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
@@ -172,7 +172,7 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "غير مصرح لك باعتماد أوامر التغيير" }, { status: 403 });
     }
 
-    const body = await request.json();
+    const body = await request.json().catch(() => ({}));
     const id = Number(body.id);
     const status = String(body.status ?? "");
     const reason = typeof body.reasonAr === "string" ? body.reasonAr.trim() : typeof body.comment === "string" ? body.comment.trim() : "";
