@@ -275,12 +275,18 @@ export default function ClientsPage() {
         >
           {showArchived
             ? locale === "ar"
-              ? "عرض النشطين"
+              ? "عرض النشط"
               : "Show active"
             : locale === "ar"
             ? "الأرشيف"
             : "Archived"}
         </button>
+        <span className="self-center text-[11px] text-muted-foreground">
+          {locale === "ar"
+            ? "الأرشيف مخفي عن القوائم افتراضياً؛ افتح زر الأرشيف لعرض السجلات المؤرشفة، ومن هناك يعيد زر استرجاع أي سجل."
+            : "Archived records are hidden by default; open the Archive toggle to see them, and Restore brings any record back."}
+        </span>
+
       </div>
 
       <div className="rounded-2xl border border-border bg-card overflow-x-auto">

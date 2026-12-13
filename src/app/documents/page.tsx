@@ -226,6 +226,13 @@ export default function DocumentsPage() {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="bg-card border border-border p-1 rounded-xl flex gap-1">
+          <button
+            onClick={() => setTab("letters")}
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-border hover:bg-muted"
+            title={locale === "ar" ? "الخطابات تُعدَّل من تبويب المراسلات المسلسلة" : "Letters are edited in the serial correspondence tab"}
+          >
+            {locale === "ar" ? "تعديل خطاب" : "Edit a letter"}
+          </button>
           <button onClick={() => setTab("docs")} className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${tab === "docs" ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}>
             {locale === "ar" ? `الوثائق والمخططات (${filteredDocs.length})` : `Documents (${filteredDocs.length})`}
           </button>

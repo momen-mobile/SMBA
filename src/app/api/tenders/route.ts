@@ -122,9 +122,17 @@ export async function PATCH(request: Request) {
     if (!id || !["under_study", "submitted", "won", "lost", "cancelled"].includes(status)) {
       return NextResponse.json({ error: "Invalid tender status update" }, { status: 400 });
     }
+    const reason = typeof body.reasonAr === "string" ? body.reasonAr.trim() : "";
+
+    const [existingTender] = await db.select().from(tenders).where(eq(tenders.id, id)).limit(1);
+    const notesWithReason =
+      status === "cancelled" && reason
+        ? [existingTender?.notes, `سبب الإلغاء: ${reason}`].filter(Boolean).join(" | ")
+        : existingTender?.notes ?? null;
+
     const [updated] = await db
       .update(tenders)
-      .set({ status })
+      .set({ status, notes: notesWithReason })
       .where(eq(tenders.id, id))
       .returning();
     await logAudit({

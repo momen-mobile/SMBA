@@ -37,6 +37,10 @@ export default function TendersPage() {
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
+  const [cancelTarget, setCancelTarget] = useState<{ id: number; tenderNo: string } | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState(false);
   const [form, setForm] = useState({
     tenderNo: "",
     titleAr: "",
@@ -86,15 +90,11 @@ export default function TendersPage() {
   }
 
   async function updateStatus(id: number, status: string) {
-    if (
-      status === "cancelled" &&
-      !window.confirm(
-        locale === "ar"
-          ? "إلغاء المناقصة يوقف متابعتها ويُبقي سجلها. هل تريد المتابعة؟"
-          : "Cancelling a tender keeps its record but stops it. Continue?"
-      )
-    ) {
-      loadData();
+    // Cancelling asks for a reason in a dialog, the same way a change order does.
+    if (status === "cancelled") {
+      const target = tenders.find((t) => t.id === id) ?? null;
+      setCancelTarget(target ? { id, tenderNo: target.tenderNo } : { id, tenderNo: "" });
+      setCancelReason("");
       return;
     }
     await fetch("/api/tenders", {
@@ -103,6 +103,32 @@ export default function TendersPage() {
       body: JSON.stringify({ id, status }),
     });
     loadData();
+  }
+
+  async function confirmCancel() {
+    if (!cancelTarget) return;
+    if (!cancelReason.trim()) {
+      setCancelError(locale === "ar" ? "سبب الإلغاء مطلوب" : "A cancellation reason is required");
+      return;
+    }
+    setCancelling(true);
+    setCancelError(null);
+    try {
+      const res = await fetch("/api/tenders", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: cancelTarget.id, status: "cancelled", reasonAr: cancelReason.trim() }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setCancelError(json?.error ?? (locale === "ar" ? "تعذر الإلغاء" : "Cancellation failed"));
+        return;
+      }
+      setCancelTarget(null);
+      loadData();
+    } finally {
+      setCancelling(false);
+    }
   }
 
   if (unauth) {
@@ -174,12 +200,18 @@ export default function TendersPage() {
         >
           {showArchived
             ? locale === "ar"
-              ? "عرض المناقصات النشطة"
+              ? "عرض النشط"
               : "Show active"
             : locale === "ar"
-            ? "المناقصات المؤرشفة"
+            ? "الأرشيف"
             : "Archived"}
         </button>
+        <span className="self-center text-[11px] text-muted-foreground">
+          {locale === "ar"
+            ? "الأرشيف مخفي عن القوائم افتراضياً؛ افتح زر الأرشيف لعرض السجلات المؤرشفة، ومن هناك يعيد زر استرجاع أي سجل."
+            : "Archived records are hidden by default; open the Archive toggle to see them, and Restore brings any record back."}
+        </span>
+
         {["all", "under_study", "submitted", "won", "lost", "cancelled"].map((st) => (
           <button
             key={st}
@@ -262,6 +294,43 @@ export default function TendersPage() {
           </table>
         )}
       </div>
+
+      {cancelTarget && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-5 space-y-3">
+            <div className="text-sm font-bold">
+              {locale === "ar" ? `إلغاء المناقصة ${cancelTarget.tenderNo}` : `Cancel tender ${cancelTarget.tenderNo}`}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {locale === "ar"
+                ? "الإلغاء لا يحذف السجل: يبقى سجل المناقصة مع سبب الإلغاء في ملاحظاتها."
+                : "Cancelling keeps the record: the tender stays with the reason saved in its notes."}
+            </p>
+            <label className="block text-xs font-semibold">
+              {locale === "ar" ? "سبب الإلغاء" : "Cancellation reason"}
+              <textarea
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                rows={3}
+                className="mt-1 w-full rounded-lg border border-input bg-background p-2 text-sm"
+              />
+            </label>
+            {cancelError && <div className="rounded-lg bg-red-500/10 p-2 text-xs text-red-700">{cancelError}</div>}
+            <div className="flex justify-end gap-2 pt-1">
+              <button onClick={() => setCancelTarget(null)} className="rounded-lg border border-border px-3 py-2 text-xs font-semibold">
+                {locale === "ar" ? "رجوع" : "Back"}
+              </button>
+              <button
+                onClick={confirmCancel}
+                disabled={cancelling}
+                className="rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-60"
+              >
+                {cancelling ? (locale === "ar" ? "جارٍ الإلغاء…" : "Cancelling…") : locale === "ar" ? "تأكيد الإلغاء" : "Confirm cancel"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

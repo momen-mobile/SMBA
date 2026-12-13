@@ -23,6 +23,15 @@ interface ContractRow {
   retentionPct: string | null;
   status: string;
   notes: string | null;
+  paymentSchedule?: {
+    id: number;
+    milestoneAr: string;
+    milestoneEn: string;
+    percentage: string;
+    amount: string;
+    dueDate: string | null;
+    status: string;
+  }[];
   client?: { nameAr: string; nameEn: string } | null;
 }
 
@@ -369,6 +378,55 @@ export default function ContractsPage() {
                 <input type="number" value={editForm.retentionPct} onChange={(e) => setEditForm({ ...editForm, retentionPct: e.target.value })} className="mt-1 w-full rounded-lg border border-input bg-background p-2 text-sm" />
               </label>
             </div>
+            <div className="rounded-xl border border-border">
+              <div className="border-b border-border bg-muted/50 px-3 py-2 text-xs font-bold">
+                {locale === "ar" ? "جدول الدفعات" : "Payment schedule"}
+              </div>
+              {editTarget.paymentSchedule && editTarget.paymentSchedule.length > 0 ? (
+                <table className="w-full text-[11px]">
+                  <thead>
+                    <tr className="text-muted-foreground">
+                      <th className="p-2 text-start">{locale === "ar" ? "المرحلة" : "Milestone"}</th>
+                      <th className="p-2 text-end">{locale === "ar" ? "النسبة %" : "Percent"}</th>
+                      <th className="p-2 text-end">{locale === "ar" ? "المبلغ" : "Amount"}</th>
+                      <th className="p-2 text-start">{locale === "ar" ? "الاستحقاق" : "Due"}</th>
+                      <th className="p-2 text-start">{locale === "ar" ? "الحالة" : "Status"}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {editTarget.paymentSchedule.map((m) => (
+                      <tr key={m.id}>
+                        <td className="p-2">{locale === "ar" ? m.milestoneAr : m.milestoneEn}</td>
+                        <td className="p-2 text-end font-mono">{Number(m.percentage).toFixed(2)}</td>
+                        <td className="p-2 text-end font-mono">{formatSAR(m.amount, locale)}</td>
+                        <td className="p-2 font-mono">{m.dueDate ?? "-"}</td>
+                        <td className="p-2">{m.status}</td>
+                      </tr>
+                    ))}
+                    <tr className="bg-muted/40 font-bold">
+                      <td className="p-2">{locale === "ar" ? "الإجمالي" : "Total"}</td>
+                      <td className="p-2 text-end font-mono">
+                        {editTarget.paymentSchedule.reduce((sum, m) => sum + Number(m.percentage), 0).toFixed(2)}
+                      </td>
+                      <td className="p-2 text-end font-mono">
+                        {formatSAR(
+                          editTarget.paymentSchedule.reduce((sum, m) => sum + Number(m.amount), 0).toFixed(2),
+                          locale
+                        )}
+                      </td>
+                      <td className="p-2" colSpan={2} />
+                    </tr>
+                  </tbody>
+                </table>
+              ) : (
+                <div className="p-3 text-[11px] text-muted-foreground">
+                  {locale === "ar"
+                    ? "لا يوجد جدول دفعات مسجّل لهذا العقد."
+                    : "No payment schedule recorded for this contract."}
+                </div>
+              )}
+            </div>
+
             <p className="text-[11px] text-amber-700">
               {locale === "ar"
                 ? "تغيير القيمة أو النسب يمس مستخلصات قادمة. المستخلصات المعتمدة سابقاً لا تتغير."
