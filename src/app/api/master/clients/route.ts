@@ -16,7 +16,12 @@ const clientSchema = z.object({
   phone: z.string().optional(),
   email: z.string().optional(),
   city: z.string().optional(),
-  vatNumber: z.string().optional(),
+  vatNumber: z
+    .string()
+    .optional()
+    .refine((v) => !v || /^3\d{13}3$/.test(v.trim()), {
+      message: "الرقم الضريبي يجب أن يكون 15 رقماً ويبدأ وينتهي بـ 3",
+    }),
 });
 
 export async function GET() {

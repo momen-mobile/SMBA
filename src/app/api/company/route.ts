@@ -19,8 +19,22 @@ const companyUpdateSchema = z.object({
   website: z.string().max(255).nullable().optional(),
   phone: z.string().max(50).nullable().optional(),
   email: z.string().max(255).nullable().optional(),
-  crNumber: z.string().max(50).nullable().optional(),
-  vatNumber: z.string().max(50).nullable().optional(),
+  crNumber: z
+    .string()
+    .max(50)
+    .nullable()
+    .optional()
+    .refine((v) => !v || /^[12]\d{9}$/.test(v.trim()), {
+      message: "رقم السجل التجاري يجب أن يكون 10 أرقام ويبدأ بـ 1 أو 2",
+    }),
+  vatNumber: z
+    .string()
+    .max(50)
+    .nullable()
+    .optional()
+    .refine((v) => !v || /^3\d{13}3$/.test(v.trim()), {
+      message: "الرقم الضريبي يجب أن يكون 15 رقماً ويبدأ وينتهي بـ 3",
+    }),
   foundedYear: z.coerce.number().int().min(1900).max(2100).nullable().optional(),
   employeesRange: z.string().max(50).nullable().optional(),
   classification: z.string().max(100).nullable().optional(),
