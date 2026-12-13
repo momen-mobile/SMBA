@@ -124,7 +124,7 @@ export default function GuaranteesPage() {
           </h1>
           <p className="text-sm text-muted-foreground">
             {locale === "ar"
-              ? "مراقبة ضمانات حسن التنفيذ والدفعات المقدمة والصيانة مع تنبيهات 30 / 60 / 90 يوماً"
+              ? "مراقبة ضمانات حسن التنفيذ والدفعات المقدمة والصيانة مع تنبيهات ٣٠ / ٦٠ / ٩٠ يوماً"
               : "Monitor performance, advance, maintenance bonds & insurance with 30/60/90-day expiry alerts"}
           </p>
         </div>
@@ -183,7 +183,7 @@ export default function GuaranteesPage() {
         <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-4 flex items-center justify-between">
           <div>
             <div className="text-xs font-semibold text-red-700 dark:text-red-300">
-              {locale === "ar" ? "تنتهي خلال ≤ 30 يوماً (عاجل)" : "Expiring ≤ 30 Days (Critical)"}
+              {locale === "ar" ? "تنتهي خلال ٣٠ يوماً أو أقل (عاجل)" : "Expiring ≤ 30 Days (Critical)"}
             </div>
             <div className="text-2xl font-extrabold text-red-700 dark:text-red-300 mt-1">{count30}</div>
           </div>
@@ -192,7 +192,7 @@ export default function GuaranteesPage() {
         <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 flex items-center justify-between">
           <div>
             <div className="text-xs font-semibold text-amber-700 dark:text-amber-300">
-              {locale === "ar" ? "تنتهي خلال 31–60 يوماً" : "Expiring 31–60 Days"}
+              {locale === "ar" ? "تنتهي خلال ٣١–٦٠ يوماً" : "Expiring 31–60 Days"}
             </div>
             <div className="text-2xl font-extrabold text-amber-700 dark:text-amber-300 mt-1">{count60}</div>
           </div>

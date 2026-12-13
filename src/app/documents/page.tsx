@@ -282,11 +282,11 @@ export default function DocumentsPage() {
             {locale === "ar" ? "تعديل خطاب" : "Edit a letter"}
           </button>
           <button onClick={() => setTab("docs")} className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${tab === "docs" ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}>
-            {locale === "ar" ? `الوثائق والمخططات (${filteredDocs.length})` : `Documents (${filteredDocs.length})`}
+            {locale === "ar" ? `الوثائق والمخططات (${formatNumber(filteredDocs.length, locale)})` : `Documents (${filteredDocs.length})`}
           </button>
           <button onClick={() => setTab("letters")} className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 ${tab === "letters" ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}>
             <Mail className="h-3.5 w-3.5" />
-            <span>{locale === "ar" ? `المراسلات المسلسلة (${filteredLetters.length})` : `Serial Letters (${filteredLetters.length})`}</span>
+            <span>{locale === "ar" ? `المراسلات المسلسلة (${formatNumber(filteredLetters.length, locale)})` : `Serial Letters (${filteredLetters.length})`}</span>
           </button>
         </div>
 

@@ -272,7 +272,7 @@ export default function IpcsPage() {
           </h1>
           <p className="text-sm text-muted-foreground">
             {locale === "ar"
-              ? "إعداد المستخلصات بخصم الدفعة المقدمة والمحجوز وضريبة 15% ومتابعة التحصيل الفعلي"
+              ? "إعداد المستخلصات بخصم الدفعة المقدمة والمحجوز وضريبة القيمة المضافة ومتابعة التحصيل الفعلي"
               : "Interim & final IPCs with advance/retention deductions, 15% VAT, collections & overdue alerts"}
           </p>
         </div>
@@ -417,7 +417,7 @@ export default function IpcsPage() {
                   <div><dt className="text-muted-foreground">{locale === "ar" ? "الدفعة المقدمة (10%)" : "Advance (10%)"}</dt><dd className="text-red-600">-{formatSAR(ipc.advanceDeduction, locale)}</dd></div>
                   <div><dt className="text-muted-foreground">{locale === "ar" ? "المحجوز (10%)" : "Retention (10%)"}</dt><dd className="text-red-600">-{formatSAR(ipc.retentionDeduction, locale)}</dd></div>
                   <div><dt className="text-muted-foreground">{locale === "ar" ? "الصافي قبل الضريبة" : "Net before VAT"}</dt><dd>{formatSAR(ipc.netBeforeVat, locale)}</dd></div>
-                  <div><dt className="text-muted-foreground">{locale === "ar" ? "الضريبة (15%)" : "VAT (15%)"}</dt><dd>{formatSAR(ipc.vatAmount, locale)}</dd></div>
+                  <div><dt className="text-muted-foreground">{locale === "ar" ? `الضريبة (${formatPercent(15, locale)})` : "VAT (15%)"}</dt><dd>{formatSAR(ipc.vatAmount, locale)}</dd></div>
                   <div><dt className="text-muted-foreground">{locale === "ar" ? "الصافي المستحق" : "Net payable"}</dt><dd className="font-bold">{formatSAR(ipc.netPayable, locale)}</dd></div>
                   <div><dt className="text-muted-foreground">{locale === "ar" ? "المحصّل" : "Collected"}</dt><dd>{formatSAR(ipc.paidAmount, locale)}</dd></div>
                 </dl>
