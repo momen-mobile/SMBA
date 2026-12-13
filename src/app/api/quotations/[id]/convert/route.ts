@@ -64,7 +64,7 @@ export async function POST(
 
           return NextResponse.json({
             alreadyConverted: true,
-            message: "العرض ده اتحوّل قبل كده",
+            message: "تم تحويل هذا العرض مسبقاً",
             project: existingProj ?? null,
             contract: existingCnt ?? null,
           });
@@ -74,7 +74,7 @@ export async function POST(
 
       return NextResponse.json({
         alreadyConverted: true,
-        message: "العرض ده اتحوّل قبل كده",
+        message: "تم تحويل هذا العرض مسبقاً",
         project: null,
         contract: null,
       });

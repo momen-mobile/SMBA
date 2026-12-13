@@ -47,6 +47,7 @@ export default function ProcurementPage() {
     equipment: "معدات",
   };
   const [tab, setTab] = useState<"suppliers" | "subcontractors" | "rfqs">("rfqs");
+  const [toast, setToast] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
   const [suppliersList, setSuppliersList] = useState<SupplierRow[]>([]);
   const [subsList, setSubsList] = useState<SubcontractorRow[]>([]);
   const [rfqList, setRfqList] = useState<{
@@ -157,6 +158,21 @@ export default function ProcurementPage() {
 
   return (
     <div className="max-w-7xl mx-auto space-y-6">
+      {toast && (
+        <div
+          role="status"
+          className={`fixed bottom-6 start-6 z-50 flex max-w-sm items-start gap-2 rounded-xl border px-4 py-3 text-sm font-semibold shadow-lg ${
+            toast.tone === "ok"
+              ? "border-emerald-500/40 bg-emerald-50 text-emerald-900"
+              : "border-red-500/40 bg-red-50 text-red-900"
+          }`}
+        >
+          <span className="flex-1">{toast.text}</span>
+          <button onClick={() => setToast(null)} className="text-xs opacity-70 hover:opacity-100" aria-label={locale === "ar" ? "إغلاق" : "Dismiss"}>
+            ✕
+          </button>
+        </div>
+      )}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold flex items-center gap-2">
@@ -284,12 +300,45 @@ export default function ProcurementPage() {
                       {!q.isSelected && (
                         <button
                           onClick={async () => {
-                            await fetch("/api/procurement/rfqs", {
-                              method: "POST",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({ rfqId: rfq.id, quoteId: q.id, supplierId: q.supplierId }),
-                            });
-                            loadData();
+                            const supplierName = q.supplier
+                              ? locale === "ar"
+                                ? q.supplier.nameAr
+                                : q.supplier.nameEn
+                              : "-";
+                            const ok = window.confirm(
+                              locale === "ar"
+                                ? `ترسية طلب التسعير ${rfq.rfqNo} على ${supplierName}؟ سيصبح هذا العرض هو العرض الفائز.`
+                                : `Award RFQ ${rfq.rfqNo} to ${supplierName}? This quote becomes the winning offer.`
+                            );
+                            if (!ok) return;
+                            try {
+                              const res = await fetch("/api/procurement/rfqs", {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ rfqId: rfq.id, quoteId: q.id, supplierId: q.supplierId }),
+                              });
+                              const json = await res.json().catch(() => ({}));
+                              if (!res.ok) {
+                                setToast({
+                                  tone: "err",
+                                  text: json.error || (locale === "ar" ? "تعذر ترسية العرض" : "Could not award the quote"),
+                                });
+                                return;
+                              }
+                              setToast({
+                                tone: "ok",
+                                text:
+                                  locale === "ar"
+                                    ? `تمت ترسية ${rfq.rfqNo} على ${supplierName}`
+                                    : `Awarded ${rfq.rfqNo} to ${supplierName}`,
+                              });
+                              loadData();
+                            } catch {
+                              setToast({
+                                tone: "err",
+                                text: locale === "ar" ? "تعذر الاتصال بالخادم" : "Network error",
+                              });
+                            }
                           }}
                           className="mt-1 px-2.5 py-1 rounded-lg bg-primary text-primary-foreground text-[11px] font-semibold"
                         >

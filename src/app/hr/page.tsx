@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Users, AlertTriangle, Lock, Pencil } from "lucide-react";
 import { RecordEditDialog, RestoreButton } from "@/components/crud/RecordEditDialog";
@@ -31,6 +31,9 @@ export default function HrPage() {
   const [loading, setLoading] = useState(true);
   const [showArchived, setShowArchived] = useState(false);
   const [editTarget, setEditTarget] = useState<EmployeeRow | null>(null);
+  const [search, setSearch] = useState("");
+  const [projectFilter, setProjectFilter] = useState("");
+  const [expiryFilter, setExpiryFilter] = useState<"all" | "soon" | "expired" | "valid">("all");
 
   async function loadEmployees() {
     setLoading(true);
@@ -65,6 +68,26 @@ export default function HrPage() {
 
   const expiringSoon = employees.filter((e) => e.iqamaDaysLeft !== null && e.iqamaDaysLeft <= 30);
 
+  const projectCodes = useMemo(
+    () => [...new Set(employees.map((e) => e.project?.code).filter((c): c is string => Boolean(c)))].sort(),
+    [employees]
+  );
+
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return employees.filter((e) => {
+      if (projectFilter && e.project?.code !== projectFilter) return false;
+      if (expiryFilter === "soon" && !(e.iqamaDaysLeft !== null && e.iqamaDaysLeft >= 0 && e.iqamaDaysLeft <= 30)) return false;
+      if (expiryFilter === "expired" && !(e.iqamaDaysLeft !== null && e.iqamaDaysLeft < 0)) return false;
+      if (expiryFilter === "valid" && !(e.iqamaDaysLeft === null || e.iqamaDaysLeft > 30)) return false;
+      if (!q) return true;
+      return [e.empNo, e.fullNameAr, e.fullNameEn, e.iqamaNumber ?? "", e.jobTitleAr, e.jobTitleEn, e.nationality]
+        .join(" ")
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [employees, search, projectFilter, expiryFilter]);
+
   return (
     <div className="max-w-7xl mx-auto space-y-6">
       <div>
@@ -90,6 +113,52 @@ export default function HrPage() {
         </div>
       )}
 
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder={locale === "ar" ? "ابحث بالاسم أو الرقم أو رقم الإقامة..." : "Search by name, number or iqama..."}
+          className="h-10 w-full sm:w-72 rounded-lg border border-input bg-background px-3 text-sm"
+        />
+        <select
+          value={projectFilter}
+          onChange={(e) => setProjectFilter(e.target.value)}
+          className="h-10 rounded-lg border border-input bg-background px-3 text-sm"
+        >
+          <option value="">{locale === "ar" ? "كل المشاريع" : "All projects"}</option>
+          {projectCodes.map((code) => (
+            <option key={code} value={code}>
+              {code}
+            </option>
+          ))}
+        </select>
+        <div className="flex flex-wrap gap-1.5">
+          {([
+            { key: "all", ar: "الكل", en: "All" },
+            { key: "soon", ar: "تنتهي خلال ٣٠ يوماً", en: "Expiring in 30 days" },
+            { key: "expired", ar: "منتهية", en: "Expired" },
+            { key: "valid", ar: "سارية", en: "Valid" },
+          ] as const).map((chip) => (
+            <button
+              key={chip.key}
+              onClick={() => setExpiryFilter(chip.key)}
+              className={`min-h-9 rounded-lg border px-2.5 text-xs font-semibold ${
+                expiryFilter === chip.key
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border hover:bg-muted"
+              }`}
+            >
+              {locale === "ar" ? chip.ar : chip.en}
+            </button>
+          ))}
+        </div>
+        <span className="text-xs text-muted-foreground sm:ms-auto">
+          {locale === "ar"
+            ? `عرض ${formatNumber(visible.length, locale)} من ${formatNumber(employees.length, locale)}`
+            : `${visible.length} of ${employees.length}`}
+        </span>
+      </div>
+
       <div className="rounded-2xl border border-border bg-card overflow-x-auto">
         {loading ? (
           <SmbaLoader compact messageAr="جاري تحميل بيانات الموظفين..." messageEn="Loading employees..." />
@@ -107,7 +176,16 @@ export default function HrPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {employees.map((e) => (
+              {visible.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="p-6 text-center text-sm text-muted-foreground">
+                    {locale === "ar"
+                      ? "لا يوجد موظفون مطابقون لهذا التصفية. جرّب تغيير المشروع أو نطاق الإقامة."
+                      : "No employees match this filter. Try a different project or iqama range."}
+                  </td>
+                </tr>
+              )}
+              {visible.map((e) => (
                 <tr key={e.id} className="hover:bg-muted/30">
                   <td className="p-3 font-mono">{e.empNo}</td>
                   <td className="p-3 font-semibold">{locale === "ar" ? e.fullNameAr : e.fullNameEn}</td>

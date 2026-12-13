@@ -47,11 +47,31 @@ export async function POST(request: Request) {
     const quoteId = Number(body.quoteId);
     const supplierId = Number(body.supplierId);
 
+    if (!Number.isInteger(rfqId) || rfqId <= 0 || !Number.isInteger(quoteId) || quoteId <= 0) {
+      return NextResponse.json({ error: "طلب التسعير أو العرض غير صالح" }, { status: 400 });
+    }
+
+    const [rfq] = await db.select().from(rfqs).where(eq(rfqs.id, rfqId)).limit(1);
+    if (!rfq) return NextResponse.json({ error: "طلب التسعير غير موجود" }, { status: 404 });
+    if (rfq.status === "cancelled") {
+      return NextResponse.json({ error: "لا يمكن ترسية طلب تسعير ملغى" }, { status: 409 });
+    }
+
+    const [quote] = await db.select().from(rfqQuotes).where(eq(rfqQuotes.id, quoteId)).limit(1);
+    if (!quote) return NextResponse.json({ error: "العرض غير موجود" }, { status: 404 });
+    if (quote.rfqId !== rfqId) {
+      return NextResponse.json({ error: "هذا العرض لا يتبع طلب التسعير المحدد" }, { status: 400 });
+    }
+    const resolvedSupplierId = quote.supplierId;
+    if (Number.isInteger(supplierId) && supplierId > 0 && supplierId !== resolvedSupplierId) {
+      return NextResponse.json({ error: "المورد لا يطابق العرض المختار" }, { status: 400 });
+    }
+
     await db.update(rfqQuotes).set({ isSelected: false }).where(eq(rfqQuotes.rfqId, rfqId));
     await db.update(rfqQuotes).set({ isSelected: true }).where(eq(rfqQuotes.id, quoteId));
     const [updated] = await db
       .update(rfqs)
-      .set({ status: "awarded", awardedSupplierId: supplierId })
+      .set({ status: "awarded", awardedSupplierId: resolvedSupplierId })
       .where(eq(rfqs.id, rfqId))
       .returning();
 
@@ -61,7 +81,7 @@ export async function POST(request: Request) {
       action: "UPDATE",
       entityType: "rfq_award",
       entityId: rfqId,
-      newValues: { awardedSupplierId: supplierId },
+      newValues: { awardedSupplierId: resolvedSupplierId },
     });
 
     return NextResponse.json({ data: updated });

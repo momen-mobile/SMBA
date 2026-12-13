@@ -130,6 +130,13 @@ export default function QuotationsPage() {
 
   async function handleConvert(quoteId: number) {
     if (converting) return;
+    const quote = quotes.find((q) => q.id === quoteId);
+    const ok = window.confirm(
+      locale === "ar"
+        ? `تحويل العرض ${quote?.quoteNo ?? ""} إلى عقد ومشروع؟ سيُنشأ عقد ومشروع جديدان من بنود هذا العرض.`
+        : `Convert quote ${quote?.quoteNo ?? ""} into a contract and a project? A new contract and project will be created from its items.`
+    );
+    if (!ok) return;
     setConverting(true);
     setConvertMsg(null);
     try {
@@ -138,7 +145,7 @@ export default function QuotationsPage() {
       if (res.ok) {
         const msg = json.alreadyConverted
           ? locale === "ar"
-            ? `العرض ده اتحوّل قبل كده (${json.contract?.contractNo ?? ""} / ${json.project?.code ?? ""})`
+            ? `تم تحويل هذا العرض مسبقاً (${json.contract?.contractNo ?? ""} / ${json.project?.code ?? ""})`
             : `Already converted (${json.contract?.contractNo ?? ""})`
           : locale === "ar"
           ? `تم تحويل العرض بنجاح إلى عقد (${json.contract?.contractNo ?? ""}) ومشروع (${json.project?.code ?? ""})!`

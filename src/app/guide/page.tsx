@@ -896,7 +896,7 @@ export default function GuidePage() {
           <div className="no-print flex flex-col sm:flex-row items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
             <div className="text-xs text-muted-foreground">
               {locale === "ar"
-                ? "الدليل يُحدَّث مع كل إصدار من النظام. لو لقيت خطوة ناقصة، ده مكانها."
+                ? "الدليل يُحدَّث مع كل إصدار من النظام. وإذا لاحظت خطوة ناقصة فهذا موضع إضافتها."
                 : "This guide is updated with each release. If a step is missing, this is where it belongs."}
             </div>
             <div className="flex items-center gap-2">
