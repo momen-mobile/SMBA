@@ -104,6 +104,33 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     localStorage.setItem("smba_theme", theme);
   }, [theme]);
 
+  // Native browser validation bubbles follow the browser language, not the app language.
+  // Translate them to the active locale so a required field never complains in English
+  // inside an Arabic form. The custom message is cleared as soon as the field is edited.
+  useEffect(() => {
+    const message = locale === "ar" ? "يرجى تعبئة هذا الحقل المطلوب" : "Please fill out this field";
+    const onInvalid = (event: Event) => {
+      const el = event.target as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null;
+      if (!el || typeof (el as HTMLInputElement).setCustomValidity !== "function") return;
+      const field = el as HTMLInputElement;
+      if (field.validity.valueMissing) field.setCustomValidity(message);
+    };
+    const clear = (event: Event) => {
+      const el = event.target as HTMLInputElement | null;
+      if (el && typeof el.setCustomValidity === "function" && el.validationMessage === message) {
+        el.setCustomValidity("");
+      }
+    };
+    document.addEventListener("invalid", onInvalid, true);
+    document.addEventListener("input", clear, true);
+    document.addEventListener("change", clear, true);
+    return () => {
+      document.removeEventListener("invalid", onInvalid, true);
+      document.removeEventListener("input", clear, true);
+      document.removeEventListener("change", clear, true);
+    };
+  }, [locale]);
+
   const setLocale = (loc: Locale) => setLocaleState(loc);
   const toggleLocale = () => setLocaleState((prev) => (prev === "ar" ? "en" : "ar"));
   const toggleTheme = () => setTheme((prev) => (prev === "light" ? "dark" : "light"));

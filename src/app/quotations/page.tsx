@@ -43,6 +43,8 @@ interface QuotationRow {
   convertedProjectId: number | null;
   convertedProjectArchived?: boolean | null;
   convertedContractArchived?: boolean | null;
+  convertedProjectCode?: string | null;
+  convertedContractNo?: string | null;
   client?: { nameAr: string; nameEn: string } | null;
   items: BoqItemRow[];
 }
@@ -298,8 +300,26 @@ export default function QuotationsPage() {
                       : "Converted — target project/contract is archived"}
                   </span>
                 ) : (
-                  <span className="inline-block px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold">
-                    {locale === "ar" ? "تم التحويل لعقد ومشروع" : "Converted to Contract & Project"}
+                  <span className="flex flex-wrap items-center justify-end gap-1.5">
+                    <span className="inline-block px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold">
+                      {locale === "ar" ? "تم التحويل" : "Converted"}
+                    </span>
+                    {activeQuote.convertedProjectId && (
+                      <Link
+                        href={`/projects/${activeQuote.convertedProjectId}`}
+                        className="inline-block px-2 py-0.5 rounded-full border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 font-mono hover:bg-emerald-500/10"
+                      >
+                        {activeQuote.convertedProjectCode ?? `#${activeQuote.convertedProjectId}`}
+                      </Link>
+                    )}
+                    {activeQuote.convertedContractId && (
+                      <Link
+                        href={`/contracts?contract=${activeQuote.convertedContractId}`}
+                        className="inline-block px-2 py-0.5 rounded-full border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 font-mono hover:bg-emerald-500/10"
+                      >
+                        {activeQuote.convertedContractNo ?? `#${activeQuote.convertedContractId}`}
+                      </Link>
+                    )}
                   </span>
                 )
               )}

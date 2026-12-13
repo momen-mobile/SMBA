@@ -4,6 +4,7 @@ import { z } from "zod";
 import { db, quotations, boqItems, clients, projects, contracts } from "@/db";
 import { ensureCommercialSeeded } from "@/db/seed-commercial";
 import { getSessionUser, hasPermission, logAudit } from "@/lib/auth";
+import { arabicZodError } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +21,18 @@ const boqInputSchema = z.object({
   expensesCost: z.coerce.number().min(0).default(0),
   isSection: z.boolean().default(false),
 });
+
+const QUOTE_FIELDS_AR: Record<string, string> = {
+  quoteNo: "رقم عرض السعر",
+  titleAr: "عنوان العرض بالعربية",
+  titleEn: "عنوان العرض بالإنجليزية",
+  clientId: "العميل",
+  overheadPct: "نسبة المصاريف الإدارية",
+  profitPct: "نسبة الربح",
+  contingencyPct: "نسبة الطوارئ",
+  vatPct: "نسبة ضريبة القيمة المضافة",
+  items: "بنود جدول الكميات",
+};
 
 const quoteSchema = z.object({
   quoteNo: z.string().min(2).max(64),
@@ -84,6 +97,8 @@ export async function GET() {
         items: allItems.filter((i) => i.quotationId === q.id),
         convertedProjectArchived: q.convertedProjectId ? !convProject || convProject.isArchived : null,
         convertedContractArchived: q.convertedContractId ? !convContract || convContract.isArchived : null,
+        convertedProjectCode: convProject?.code ?? null,
+        convertedContractNo: convContract?.contractNo ?? null,
       };
     });
 
@@ -105,7 +120,8 @@ export async function POST(request: Request) {
     const body = await request.json().catch(() => ({}));
     const parsed = quoteSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: "Validation failed", details: parsed.error.flatten() }, { status: 400 });
+      const arabic = arabicZodError(parsed.error, QUOTE_FIELDS_AR, "بيانات عرض السعر غير مكتملة");
+      return NextResponse.json({ error: arabic.error, fields: arabic.fields }, { status: 400 });
     }
 
     const { overheadPct, profitPct, contingencyPct, vatPct, items } = parsed.data;
