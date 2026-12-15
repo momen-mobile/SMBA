@@ -290,7 +290,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           href={item.href}
                           onClick={() => setSidebarOpen(false)}
                           className={cn(
-                            "flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-sm transition-colors",
+                            "flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-sm",
                             active
                               ? "bg-primary text-primary-foreground font-semibold shadow-sm"
                               : "text-foreground/80 hover:bg-muted hover:text-foreground"
@@ -518,7 +518,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             <button
               onClick={toggleLocale}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border hover:bg-muted text-xs font-medium transition-colors"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border hover:bg-muted text-xs font-medium"
             >
               <Globe className="h-3.5 w-3.5" />
               <span>{t.language}</span>
@@ -526,7 +526,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             <button
               onClick={toggleTheme}
-              className="p-2 rounded-lg border border-border hover:bg-muted transition-colors"
+              className="p-2 rounded-lg border border-border hover:bg-muted"
               aria-label={theme === "light" ? t.darkMode : t.lightMode}
             >
               {theme === "light" ? (
